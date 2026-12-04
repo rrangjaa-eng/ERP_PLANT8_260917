@@ -9,9 +9,8 @@ import { describe, expect, it } from "vitest";
 // 내용이 고정 sha256과 다르면 설치하지 않고, 깨진 기존 파일은 다시 받는다. 어떤 실패도 세션을 막지 않는다.
 const SCRIPT = resolve(process.cwd(), "scripts/install-eli5.sh");
 
-// anthropics/claude-plugins-community@f60f045 eli5/skills/eli5/SKILL.md 원문.
-const UPSTREAM =
-  "---\nname: eli5\ndescription: Explain a topic like I'm a 5 year old. Use when the user types /eli5 <topic> or asks for a dead-simple picture explainer of how something works.\n---\n\n# eli5\n\nExplain like I'm someone who knows nothing about this topic, using a HTML artifact with big pictures and few words.\n\nTopic: $ARGUMENTS\n";
+// dreambigou/eli5@a766623 skills/eli5/SKILL.md 원문(test/fixtures/eli5/SKILL.md에 그대로 둔다).
+const UPSTREAM = readFileSync(resolve(process.cwd(), "test/fixtures/eli5/SKILL.md"), "utf8");
 
 function run(opts: { remote: boolean; served?: string; existing?: string }) {
   const home = mkdtempSync(join(tmpdir(), "install-eli5-"));

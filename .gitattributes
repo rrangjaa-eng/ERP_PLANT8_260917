@@ -5,3 +5,6 @@
 # Gate logs are append-only; every merged PR used to conflict the next one.
 # union keeps both sides' lines so main merges stop conflicting.
 .claude/gates/*.log merge=union
+
+# sha256으로 고정한 서드파티 원문 — 줄바꿈이 바뀌면 해시가 달라진다.
+test/fixtures/eli5/SKILL.md -text

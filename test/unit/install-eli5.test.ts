@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -10,17 +11,19 @@ import { describe, expect, it } from "vitest";
 const SCRIPT = resolve(process.cwd(), "scripts/install-eli5.sh");
 
 // dreambigou/eli5@a766623 skills/eli5/SKILL.md 원문(test/fixtures/eli5/SKILL.md에 그대로 둔다).
-const UPSTREAM = readFileSync(resolve(process.cwd(), "test/fixtures/eli5/SKILL.md"), "utf8");
+const FIXTURE = resolve(process.cwd(), "test/fixtures/eli5/SKILL.md");
+const UPSTREAM = readFileSync(FIXTURE, "utf8");
 
 function run(opts: { remote: boolean; served?: string; existing?: string }) {
   const home = mkdtempSync(join(tmpdir(), "install-eli5-"));
   const bin = join(home, "stub-bin");
   mkdirSync(bin);
   const body = join(home, "served-body");
+  const args = join(home, "curl-args");
   // 네트워크 대신 -o 대상에 served-body를 복사하는 curl. served가 없으면 실패(22)를 흉내 낸다.
   writeFileSync(
     join(bin, "curl"),
-    `#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do [ "$1" = "-o" ] && { shift; out="$1"; }; shift; done\n[ -f "${body}" ] || exit 22\ncp "${body}" "$out"\n`,
+    `#!/bin/sh\necho "$@" > "${args}"\nout=""\nwhile [ $# -gt 0 ]; do [ "$1" = "-o" ] && { shift; out="$1"; }; shift; done\n[ -f "${body}" ] || exit 22\ncp "${body}" "$out"\n`,
   );
   chmodSync(join(bin, "curl"), 0o755);
   if (opts.served !== undefined) writeFileSync(body, opts.served);
@@ -32,7 +35,7 @@ function run(opts: { remote: boolean; served?: string; existing?: string }) {
   const env: NodeJS.ProcessEnv = { NODE_ENV: "test", PATH: `${bin}:/usr/bin:/bin`, HOME: home };
   if (opts.remote) env.CLAUDE_CODE_REMOTE = "true";
   const result = spawnSync("/bin/bash", [SCRIPT], { env, encoding: "utf8" });
-  return { result, file, output: `${result.stdout}${result.stderr}` };
+  return { result, file, args, output: `${result.stdout}${result.stderr}` };
 }
 
 describe("scripts/install-eli5.sh", () => {
@@ -46,6 +49,18 @@ describe("scripts/install-eli5.sh", () => {
     const { result, file } = run({ remote: true, served: UPSTREAM });
     expect(result.status).toBe(0);
     expect(readFileSync(file, "utf8")).toBe(UPSTREAM);
+  });
+
+  it("고정 커밋의 dreambigou/eli5 SKILL.md 주소를 요청한다", () => {
+    const { args } = run({ remote: true, served: UPSTREAM });
+    expect(readFileSync(args, "utf8")).toContain(
+      "https://raw.githubusercontent.com/dreambigou/eli5/a766623b062331fdde53467001379b4ddf3acc2f/skills/eli5/SKILL.md",
+    );
+  });
+
+  it("fixture 원문의 sha256이 스크립트의 고정 해시와 같다", () => {
+    const pinned = /ELI5_SHA256="([0-9a-f]{64})"/.exec(readFileSync(SCRIPT, "utf8"))?.[1];
+    expect(createHash("sha256").update(readFileSync(FIXTURE)).digest("hex")).toBe(pinned);
   });
 
   it("받은 내용이 고정 해시와 다르면 설치하지 않는다", () => {

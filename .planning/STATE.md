@@ -1,40 +1,33 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 08
-current_phase_name: 전환
-current_plan: 4
-status: executing
-stopped_at: Completed 08-04-PLAN.md
-last_updated: "2026-11-16T00:36:23.888Z"
-last_activity: 2026-11-15
-last_activity_desc: Phase 08 execution started
-state_head: c336316eddabc023804827db7169839a53276b78
+milestone: v2.0
+milestone_name: 개인 ERP로 전환
+status: planning
+last_updated: "2026-12-05T13:20:37.572Z"
+last_activity: 2026-12-05
 progress:
-  total_phases: 29
-  completed_phases: 7
-  total_plans: 343
-  completed_plans: 338
-  percent: 24
+  total_phases: 7
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-09-30)
+See: .planning/PROJECT.md (updated 2026-12-05)
 
-**Core value:** 기획본부와 경영관리본부가 프로젝트마다 같은 숫자(견적·예상 비용·확정 비용·손익)를 본다. 기획본부는 계산식·근거 없이 결과 숫자로 납득하고, 경영관리·대표는 근거 줄까지 본다.
-**Current focus:** Phase 08 — 전환
+**Core value:** 코드 수정 없이 설정만 바꿔 어느 회사에서든 그 회사 규칙에 맞춰 바로 쓴다. 기능과 이식성이 부딪히면 이식성을 택한다.
+**Current focus:** Phase 12 — 기준 정리
 
 ## Current Position
 
-Phase: 08 (전환) — EXECUTING
-Current Plan: 4
-Total Plans in Phase: 8
-Status: Ready to execute
-Last activity: 2026-11-15 — Phase 08 execution started
-
-Progress: [██░░░░░░░░] 24%
+Phase: 12 (기준 정리) — 시작 전
+Plan: —
+Status: 로드맵(Phase 12~18, 요구사항 39개) 사용자 확인됨(2026-12-05). 다음은 Phase 12 계획
+Last activity: 2026-12-05 — v2.0 요구사항 39개·로드맵 확정·비교 보고서·/plan-ceo-review 반영
 
 ## Performance Metrics
 

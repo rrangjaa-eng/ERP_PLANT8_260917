@@ -1,174 +1,143 @@
-# Stack Research
+# Technology Stack — v2.0 신규 기능 한정
 
-**Domain:** 사내 소규모 ERP (프로젝트·지출·손익 관리) — BTL 광고대행사, 10→30명, 비개발자 1인 + Claude Code 운영
-**Researched:** 2026-09-17
-**Confidence:** MEDIUM-HIGH (호스팅 가격·리전은 공식 페이지/2026년 최신 기사로 교차 확인. 일부 패키지 버전은 npm 스냅샷 시점 기준이라 설치 시 재확인 필요)
+**Project:** PLANT8 ERP → 개인 소유 ERP (v2.0)
+**Researched:** 2026-12-05
+**범위:** v2.0 신규 능력(써 보기·AI 직무 역할 시험, 기능 켜고 끄기, 회사 프리셋)에 필요한 스택 추가·변경만. 기존 스택(Next.js 16.4.3, Drizzle 0.45.2, better-auth, next-safe-action, Playwright 1.63.0, Vitest 5.0.1, zod 4.6.7 등)은 다시 조사하지 않았다.
 
----
+## 결론 (먼저)
 
-## Part A. 호스팅 플랫폼
+**새 의존성 0개로 간다.** 세 능력 모두 기존 스택과 기존 코드(설정 레지스트리, `exportSettings`/`importSettings`, `scripts/demo-data.ts`, 행동 로그, Playwright)로 충분하다. 추가가 필요한 것은 라이브러리가 아니라 **코드 조각 몇 개와 문서 폴더**다(아래 「통합 지점」). 선택 후보 하나(`@faker-js/faker`)만 「지금은 안 넣고, 분량이 모자랄 때 승인 요청」으로 남긴다.
 
-### 결론 먼저
+| 능력 | 답 | 새 의존성 |
+|------|-----|-----------|
+| AI 직무 역할 시험 + 영구 기록 | Claude Code 서브에이전트(직무별) + 기존 `/browse` + 기존 Playwright(추적 기록) + `docs/trial/` 마크다운 기록 + 기존 행동 로그 | 없음 |
+| 가짜 회사 자료 | `scripts/demo-data.ts`를 중립 회사 시나리오로 확장(domain 서비스 호출 방식 유지) | 없음 (faker는 보류) |
+| 기능 켜고 끄기(규모별) | 기존 설정 레지스트리에 `modules.*` 불리언 키 + 규모 프리셋 | 없음 |
+| 회사 프리셋 내보내기·가져오기 | 기존 `exportSettings`/`importSettings` 위에 마스터 데이터 구역을 더한 JSON 봉투 + zod 검증 | 없음 |
 
-**1순위 추천: Cloud Run (asia-northeast3, Seoul) + Neon Postgres (Free/Launch, Singapore)**
-**2순위(런너업): Cloud Run (asia-northeast3) + Cloud SQL for PostgreSQL Enterprise, db-f1-micro/shared-core 단일 존**
+## Recommended Stack
 
-사용자가 정한 우선순위(비용 > 유지보수 쉬움 > 단순함 > 이식성) 순서를 그대로 따르면, Cloud SQL의 "죽지 않는 최소 비용"이 나머지 세 기준을 전부 앞선다. Cloud SQL은 야간·주말에 아무도 안 써도 인스턴스가 계속 떠 있어야 과금이 멈추지 않는다(스케일-투-제로 불가) — 사용자가 이미 "Cloud SQL의 최소 비용 바닥이 우려된다"고 짚은 지점이 실제로 맞다. 반면 Neon은 컴퓨트뿐 아니라 DB 자체가 5분 유휴 후 완전히 멈추고, 2025년 12월부터 월 최소 과금이 없어졌다. Cloud Run은 이미 스케일-투-제로다. 즉 **Cloud Run + Neon 조합은 앱 전체가 진짜 0원에 가깝게 내려간다** — 사용자가 명시한 "밤·주말엔 0에 가깝게" 요구사항을 인프라 두 층 모두에서 만족하는 유일한 조합이다.
+### 1. 써 보기: AI 직무 역할 시험 + 영구 기록
 
-Seoul 리전이 없다는 게 Neon의 유일한 실질 약점이다(가장 가까운 곳이 Singapore, ap-southeast-1). 10~30명이 낮 시간에 CRUD 위주로 쓰는 사내 시스템에서 DB 왕복 지연 70~100ms 추가는 체감상 크지 않다(실시간 협업·초저지연이 필요한 서비스가 아님). 이 손해와 맞바꾸는 이득 — 월 비용이 사실상 0원, DB 유지보수(백업·PITR·버전 패치) 완전 위임, 그리고 뒤에서 설명하듯 "회사 GCP로 이식"이 오히려 더 쉬워지는 것 — 이 훨씬 크다고 판단한다.
+| Technology | Version | Purpose | Why |
+|------------|---------|---------|-----|
+| Claude Code 서브에이전트(직무별 프롬프트) | 해당 없음(도구) | 대표·경영관리·팀장·PM·관리자 역할로 실제 화면을 써 봄 | 이 마일스톤의 「AI가 직무별로 쓴다」는 설계 도구 쪽이지 앱 기능이 아니다. 앱에 AI SDK를 넣으면 API 키·비용·시크릿이 생긴다. 모델은 CLAUDE.md §8대로 Sonnet(실행), 결과 판정·요약은 Opus |
+| gstack `/browse` (기존) | 해당 없음 | 에이전트가 로컬 앱을 브라우저로 조작 | CLAUDE.md §4: 웹 브라우징은 `/browse`만, `mcp__claude-in-chrome__*` 금지. 새 브라우저 도구를 들이지 않는다 |
+| `@playwright/test` (기존) | 1.63.0 설치됨 (npm 최신 1.65.2) | 결정적 구간(로그인·기본 흐름) 스크립트화 + 추적(trace) 기록 | 이미 3계층 테스트의 E2E 축. 업그레이드 필요 없음(아래 「업그레이드 안 함」) |
+| `scripts/demo-data.ts` (기존, 628줄) | 해당 없음 | 시험용 가짜 회사 시드/정리(`seed`·`purge`) | 모든 쓰기를 domain 서비스 함수로 호출하므로 권한·게이트·문서 번호·결재선이 그대로 적용된다 — 재생성 불가능한 「그럴듯한 가짜 상태」를 DB에 직접 박지 않는다 |
+| `action_log` 표 (기존) | 해당 없음 | 에이전트·사람이 한 모든 행동의 자동 기록(누가·언제·무엇) | 시험 중 로그인 계정이 곧 직무이므로 행동 로그가 「역할별 행동 기록」을 공짜로 남긴다 |
+| `docs/trial/` 마크다운 (신규 폴더, 의존성 아님) | 해당 없음 | 일자별·역할별 실행 기록 + 막힌 곳 표 + 수정 링크 | 문서만 바뀌는 PR은 게이트 없음(CLAUDE.md §4). `.planning/`은 수동 편집 금지이므로 여기 두지 않는다. DB 스냅샷은 기존 `scripts/restore-rehearsal.sh`·`docs/RESTORE.md` 절차를 재사용할 수 있는지 계획 단계에서 확인 |
 
-이식성(우선순위 4번째, 즉 최하위)에서는 Cloud SQL 쪽이 형식적으로는 더 매끈해 보이지만(같은 GCP 프로젝트 안에서 `gcloud alpha projects move` + 결제 계정 연결 스크립트 하나로 끝), Neon 조합도 사실상 더 간단하다: DB가 애초에 GCP 계정에 속하지 않으므로 "이관할 DB가 없다" — Cloud Run 앱만 옮기고 같은 `DATABASE_URL` 환경 변수를 그대로 쓰면 된다. Neon 프로젝트 자체를 회사 소유 계정으로 옮기고 싶다면 Neon 콘솔에서 별도로 소유권을 이전하는 절차가 있으나(스크립트라기보다 콘솔 조작 1회), 이건 선택 사항이지 필수가 아니다. 이 프로젝트가 이미 "DB 접속은 환경 변수"를 원칙으로 세웠으므로(PROJECT.md 제약), 이 구조와 정확히 맞아떨어진다.
+**기록 방식(권장):**
+- `docs/trial/personas/<직무>.md` — 직무별 에이전트 지시서(권한 범위·그 직무가 매일 하는 일·막히면 하는 일). **`.claude/agents/`에 두지 않는다** — `.claude/`는 위험 경로라 PR을 사용자가 직접 머지해야 한다(CLAUDE.md §4). 서브에이전트를 띄울 때 이 파일을 프롬프트로 넘긴다.
+- `docs/trial/runs/<날짜>.md` — 그날 한 일, 역할별 막힌 곳(재현 단계·화면 경로·기대와 실제), 고친 PR 번호.
+- 결정적 구간은 Playwright 전용 프로젝트(예: `trial`)에서 `trace: "on"` + 스크린샷을 켜 추적 zip을 남긴다. 현재 `playwright.config.ts`에는 trace 설정이 없다(grep 확인) — 설정 추가만으로 된다.
 
-돈을 다루는 결재 시스템이므로 백업 신뢰성도 짚어야 한다. 두 조합 모두 관리형 자동 백업/PITR을 제공한다(Cloud SQL은 GCP 네이티브 일 단위 백업 + WAL 기반 PITR로 가장 검증된 방식, Neon은 브랜칭 기반 PITR을 무료 티어에도 일부 제공하되 보존 기간이 짧다). 이 차이가 걱정되면 실행 초기엔 Neon Launch 플랜(사용량 기반, 최소 과금 없음)으로 한 단계 올려 PITR 보존 기간을 늘리는 것으로 충분하며, 그래도 Cloud SQL 최소 사양보다 여전히 싸다.
+### 2. 가짜 회사 자료
 
-### 비교표
+| Technology | Version | Purpose | Why |
+|------------|---------|---------|-----|
+| 손으로 쓴 시나리오 상수(TypeScript) | 해당 없음 | 한 달 치 이야기(프로젝트 5~8건, 거래처, 직원 5~8명, 카드, 증빙) | 시험의 목적은 「그럴듯하고 일관된 한 달 흐름」이다. 무작위 값은 손익 숫자가 왜 그런지 사람이 검산할 수 없다. 이미 `demo-data.ts`가 이 방식이다 |
+| 기존 `createAccount`·`createProject`·`createExpenseFromLines`·`submitExpense` 등 domain 함수 | 해당 없음 | 시드를 서비스 계층으로 | `drizzle-seed`는 규칙·번호·결재를 우회한다(아래 「넣지 말 것」) |
 
-| 옵션 | 월 예상 비용 (10~30명, 저트래픽) | 스케일-투-제로 | 콜드스타트 | 백업 | Seoul(asia-northeast3) | 개인→회사 GCP 1스크립트 이관 |
-|---|---|---|---|---|---|---|
-| **Cloud Run + Neon Postgres** (추천) | **$0~3** (Cloud Run 무료 티어 내 $0, Neon Free 0.5GB/100 CU-h 내 $0; 초과 시 Launch $0.106/CU-h + $0.35/GB, 최소 과금 없음) — 약 0~4,000원 | 앱·DB 모두 완전 스케일-투-제로 (Neon 5분 유휴 후 정지) | Cloud Run: 수백ms~1~2초(경량 컨테이너면 짧음). Neon: 정지 상태에서 첫 쿼리 시 300~500ms 재개 | Neon PITR(브랜칭 기반), 무료 티어는 보존 기간 짧음 — 필요 시 Launch로 승급 | Cloud Run 됨(asia-northeast3). **Neon은 Seoul 없음, 최근접 Singapore(ap-southeast-1)** | GCP 부분은 `gcloud alpha projects move` 한 스크립트로 충분. Neon은 DB 자체가 GCP 밖이라 **이관할 게 없음**(환경 변수 그대로 재사용). Neon 소유권만 옮기려면 콘솔에서 별도 1회 이전 |
-| **Cloud Run + Cloud SQL(db-f1-micro/shared-core, HA 없음)** (런너업) | **$10~15** 컴퓨트(공유 코어 최저가 약 $7~10) + 스토리지·백업 소액. HA 켜면 **약 2배($20~30)** — 약 14,000~21,000원 | Cloud Run만 스케일-투-제로. **Cloud SQL은 유휴여도 인스턴스가 계속 과금됨(진짜 0원 불가)** | Cloud Run 동일. Cloud SQL은 상시 기동이라 콜드스타트 없음 | GCP 네이티브 자동 일 단위 백업 + PITR, 가장 검증된 방식 | 됨(asia-northeast3, Enterprise Plus는 C4 머신까지 지원) | 같은 GCP 프로젝트 통째로 `gcloud alpha projects move` + `gcloud billing projects link` — 가장 매끈함 |
-| Firebase / Firestore | 소규모면 $0~소액이나 구조 문제로 비추천 | 완전 서버리스 | 낮음 | 자동(Firestore 백업 별도 설정) | Firestore 리전 asia-northeast3 지원 | GCP 프로젝트라 이관은 쉬움 |
-| Fly.io | Postgres 자체 관리(Machines)면 소액이나 백업·장애조치 직접 처리 필요. Managed Postgres는 **$38부터**(Basic) | 앱 Machines는 정지 가능, Managed Postgres는 상시 | 보통 | 자체 관리 Postgres는 백업 직접 구성 필요 — 비개발자에게 부적합 | Seoul 리전 있음(nrt/icn 계열 확인 필요) | 계정 자체를 옮기는 개념이 약함(조직 초대 방식) |
-| Railway | Hobby $5 구독 + 사용량(리소스 사용 시 vCPU $20/월, RAM $10GB/월 식 종량) → DB까지 얹으면 쉽게 $10~20+ | 유휴 시 컨테이너 슬립 가능(플랜별 상이) | 슬립 후 재기동 지연 있음 | 관리형이나 세밀한 PITR 통제는 제한적 | **Seoul 리전 없음**(가까운 곳 Singapore/Tokyo) | 팀/프로젝트 이전은 콘솔 기반, "1스크립트"에 못 미침 |
-| Render | Free Postgres는 **30일 후 자동 삭제**(운영 불가) → 유료 Starter 웹 $7 + Basic Postgres 얹으면 약 **$13~20** | 무료 웹서비스는 15분 유휴 후 슬립(콜드스타트 큼), 유료는 상시 | 무료 티어 슬립 후 수십초 지연 | 무료 티어엔 자동 백업 없음. 유료부터 제공 | **Seoul 리전 없음** | 팀 이전은 콘솔 기반 |
-| Vercel + 관리형 Postgres(Neon) | Hobby는 무료지만 **ToS상 비상업적 개인 프로젝트 전용** — 실제 회사 업무용이면 Pro **$20/시트/월**부터 | Vercel Functions 자체는 서버리스, DB는 Neon과 동일 | Vercel Functions 콜드스타트 짧음 | Neon과 동일 | Vercel 자체엔 리전 개념 없음(엣지), DB는 Neon과 동일하게 Seoul 없음 | GCP와 무관한 별도 계정 체계 — "회사 GCP로 이식" 요건과 안 맞음 |
-| 단일 VPS (예: Hetzner CX22 €4.35 ≈ $4.7, 2vCPU/4GB) | 컴퓨트 자체는 **가장 쌈**($4~5) | 없음(상시 과금) | 없음(상시 기동) | **직접 구성해야 함**(cron+pg_dump 등) — 비개발자에게 가장 위험한 지점 | 대체로 EU/US 위주, Seoul 리전 자체가 없는 사업자가 많음 | 서버 이전은 이미지/백업 복사 작업 — 스크립트화는 가능하나 OS 패치·보안까지 전부 사용자 책임 |
-| GCP e2-micro Always Free VPS | 무료지만 **us-west1/us-central1/us-east1에서만** 무료 | 없음 | 없음 | 직접 구성 | **Seoul 대상 아님**(무료 조건 자체가 미국 리전 한정) | GCP 프로젝트라 이관 자체는 쉬우나, 리전이 미국이라 한국 사용자에게 지연 발생 + 서버 운영 부담은 VPS와 동일 |
+**보류(승인 요청 후보): `@faker-js/faker` 10.6.0** — 한국어 로케일(`ko`) 존재를 패키지 안에서 확인(`dist/locale/ko.js`). 쓸 때는 `faker.seed()`로 고정해 재현 가능하게. 한 줄 정당화: 「직원·거래처 수십 건을 손으로 쓰는 비용이 클 때만 devDependency로」. 지금 시나리오 규모(직원 10명 안팎, 거래처 수십 곳)에는 손 작성이 더 낫다. 판단은 시험 계획 단계의 몫.
 
-가격은 각 벤더 공식 가격 페이지·2026년 최신 비교 글 기준(조사 시점 2026-09-17, 위 표의 각 셀이 근거). KRW는 약 1,400원/$ 환산 개략치.
+**미결(시간 문제, 중요):** 「한 달 치 흐름」에는 마감 14시·지급일 자동계산·알림 tick·연차 등 **시간이 지나야 생기는 일**이 있다. 서버 도메인 코드는 `new Date()`를 직접 쓴다(`domain/` 51개 파일에서 확인) — 중앙 시계가 없다(`lib/dates.ts`의 `seoulToday(now = new Date())`는 인자로 받을 뿐). 선택지:
+1. **날짜를 인자로 받는 domain 함수를 시나리오가 직접 호출**해 일자를 밀며 진행(`demo-data.ts`의 `addDays` 방식, `importSettings`의 `deps.now` 주입처럼). 새 의존성 없음. **권장.**
+2. 사람·에이전트가 UI로 하는 구간은 실제 시각으로 진행하고 날짜 의존 구간(마감·알림)만 시나리오 스크립트로 처리.
+3. 중앙 시계(`lib/clock.ts` + `APP_ENV=local` 한정 오프셋)는 51곳 개조라 이번 마일스톤 범위를 키운다 — 시험에서 날짜 의존 막힘이 반복될 때만 별도 결정. `libfaketime`·sinon 가짜 타이머는 DB `now()`와 어긋나므로 쓰지 않는다. (Playwright `page.clock`은 브라우저 쪽만 바꾼다는 점은 기억에 의존 — 이 세션에서 문서를 못 읽어 **미확인**.)
 
-### 왜 나머지를 제외했나
+### 3. 기능 켜고 끄기(혼자·팀·회사 전체)
 
-- **Firebase/Firestore**: 비용·스케일링은 매력적이지만, 이 시스템의 핵심 요구(손익 숫자를 근거 줄까지 조인해서 내려가기, 계급×메뉴×동작 권한표, 설정 기반 결재 라우팅, 연도 귀속 집계)는 관계형 조인·트랜잭션·복잡한 집계 쿼리에 강하게 의존한다. Firestore의 문서 모델로 이걸 구현하면 비정규화·클라이언트 집계 코드가 늘어나 "비개발자가 유지할 수 있는 단순함"을 정면으로 해친다. 채택하지 않음.
-- **Fly.io**: 무료 티어가 사라졌고(2026년 기준), Postgres를 직접 Machines로 운영하면 백업·장애조치를 사용자가 관리해야 해 "서버 패치 없음" 요구와 어긋난다. Managed Postgres는 안전하지만 $38부터 시작해 Cloud SQL보다도 비싸다.
-- **Railway/Render**: 저비용처럼 보이지만 종량제 리소스 요금이 예측하기 어렵고(Railway), 무료 Postgres가 30일 뒤 삭제된다(Render) — 운영 데이터가 있는 ERP엔 치명적. 둘 다 Seoul 리전이 없다.
-- **Vercel**: Next.js 배포 자체는 훌륭하지만 Hobby 플랜은 ToS상 비상업 용도로 한정되어 회사 업무 시스템에 그대로 쓰면 약관 위반 소지가 있고, 유료 전환 시 시트당 과금이라 Cloud Run 무료 티어보다 비용 우위가 없다. "회사 GCP로 이식"이라는 요건과도 계정 체계가 아예 다르다.
-- **단일 VPS / GCP 무료 VPS**: raw 컴퓨트 자체는 가장 싸지만, OS 패치·Postgres 백업·TLS 인증서 갱신을 전부 사용자가 손으로 해야 한다. 이건 이 프로젝트가 가장 경계하는 실패 패턴("비개발자가 유지 못 하는 복잡함")을 인프라 레이어에서 재현하는 것이라 순위 2번(유지보수 쉬움) 기준에서 탈락한다.
+| Technology | Version | Purpose | Why |
+|------------|---------|---------|-----|
+| 설정 레지스트리 `SettingDef<boolean>` (기존, `domain/settings/keys.ts`) | 해당 없음 | `modules.approval.enabled` 같은 모듈 스위치 | 이미 `cert.enabled`가 같은 방식이고, 키는 이력·행동 로그·내보내기·「화면에 있는 키는 서버가 반드시 읽는다」 테스트(registry-coverage)를 공짜로 얻는다. 레지스트리는 캐시가 없다(grep 확인) — Cloud Run 여러 인스턴스에서도 즉시 일관된다 |
+| 결재선 단계 on/off 키 (기존) | 해당 없음 | `approval_route.{leave,expense,settlement}.step{1..4}.enabled` 12개가 이미 있다 | 「결재 끄기」의 큰 부분이 이미 설정으로 존재한다 — 혼자 모드의 결재 처리 방식(자기 승인 허용 등)은 도메인 규칙 문제라 아키텍처 조사 몫 |
+| 메뉴 게이트 함수 (기존 패턴 `withCertMenusGated`) | 해당 없음 | 꺼진 모듈의 메뉴 키를 `allowedMenus`에서 걷음 | `domain/certs/feature.ts`의 패턴을 모듈 이름→메뉴 접두어 표로 일반화. `ui`는 `domain`을 import할 수 없으므로(D-26) 판정은 호출부(`app/(app)/layout.tsx`)에서 하고 결과만 넘긴다 |
+| 두 겹 게이트 `CERT_FEATURE_ALLOWED` (기존, 환경 변수) | 해당 없음 | **개인정보 기능(확인증)에만 유지** | 환경 게이트는 「배포가 허용하지 않은 곳에서는 설정으로도 못 켠다」는 안전장치. 일반 모듈에는 불필요 — 설정 한 겹이면 충분 |
 
----
+**규모 프리셋(solo/team/company) = 모듈 키 묶음 + 결재선 단계 키 묶음 + 알림 규칙 기본값.** 별도 「라이선스·플랜」 개념을 만들지 않는다. 규모 전환은 프리셋 적용(= 아래 4번)으로 같은 길을 쓴다.
 
-## Part B. 애플리케이션 스택
+### 4. 회사 프리셋(내보내기·가져오기)
 
-### Core Technologies
+| Technology | Version | Purpose | Why |
+|------------|---------|---------|-----|
+| `exportSettings`/`importSettings` (기존, `domain/settings/export.ts`) | 해당 없음 | 설정 키 전부의 JSON 입출력 (`schemaVersion: "1"`) | 전 항목 선검증 → 한 트랜잭션 적용, 권한 확인, `excel_export` 행동 로그까지 이미 있다. 이력형 키(적용 시작일 배열)도 다룬다 |
+| `importSettings`의 `afterApply(viewer, tx)` 훅 (기존) | 해당 없음 | 같은 트랜잭션 안에서 마스터 데이터를 함께 적용 | 훅이 던지면 전체 롤백된다(코드 주석 확인). 프리셋의 마스터 구역을 이 훅으로 붙이면 「반만 적용된 프리셋」이 생기지 않는다 |
+| zod | 4.6.7 (기존) | 프리셋 봉투 검증 + JSON Schema 생성 | zod 4는 `z.toJSONSchema`를 내장한다(패키지 타입 정의 `v4/core/json-schema-generator.d.ts`로 확인; 실행 동작은 미실행). `ajv` 같은 검증기·`yaml` 파서가 필요 없다 |
 
-| Technology | Version | Purpose | Why Recommended |
-|------------|---------|---------|-----------------|
-| Next.js | 16.2.x (App Router, Turbopack 기본) | 풀스택 웹 프레임워크 — 화면(App Router)과 서버 로직(Server Actions/Route Handlers)을 한 앱·한 배포물로 통합 | 세 번의 실패한 재구현이 전부 "Hono API 서버 + React SPA"를 별도 두 코드베이스로 유지하다 비대해졌다(285K~349K줄). Next.js는 프런트·백을 한 TypeScript 앱에 합쳐 "동기화해야 할 계약"을 하나 줄인다. Cloud Run에는 `output: 'standalone'` 빌드로 얇은 컨테이너 하나만 올리면 되어 인프라도 단순해진다 |
-| React | 19.2 (Next.js 16.2.6 기본 포함) | UI 라이브러리 | Next.js 16 계열의 기본 의존성. 별도 선택 불필요 |
-| TypeScript | 6.0.x (strict) | 정적 타입 | 2026-03 출시된 6.0은 "기존 JS 기반 컴파일러의 마지막 릴리스"로 안정적이다. 7.0(Go 네이티브 컴파일러, `tsgo`)은 같은 해 여름에 나온 지 얼마 안 됐고 drizzle-kit·ESLint 플러그인 등 생태계 도구 호환이 아직 다 검증되지 않았을 위험이 있다 — 이 프로젝트처럼 검토자 없이 혼자 유지하는 코드베이스는 최신 메이저보다 검증된 버전을 우선한다. 6개월 뒤 생태계가 7.x로 넘어갔는지 재확인 권장 |
-| PostgreSQL | 16.x/17.x (Neon/Cloud SQL 관리형) | 관계형 DB | 손익 드릴다운, 승인 이력, 코드표 조인이 전부 관계형 쿼리라 문서형 DB보다 자연스럽다 |
-| Drizzle ORM | drizzle-orm ^0.44 / ^0.45 (1.0은 아직 beta, 안정판 대기) + drizzle-kit | 타입 안전 스키마·쿼리·마이그레이션 | 스키마 자체가 TypeScript 코드라 별도 DSL이 없다(Prisma의 `.prisma` 파일과 대조). 생성되는 SQL이 실제 쿼리와 거의 1:1이라 세율·손익 계산 버그를 추적하기 쉽다. `drizzle-orm/postgres-js`(Cloud SQL 경로)와 `drizzle-orm/neon-http`(Neon 경로)를 환경 변수로 스위칭하면 Part A의 두 호스팅 안 모두 코드 변경 없이 지원된다 |
+**중요한 사실(코드로 확인):** 현재 `exportSettings`는 `SETTING_DEFS`(설정 키)만 내보낸다. 계급(roles)·권한표(`permission_matrix`)·정보 노출표(`visibility_matrix`)·조직(본부·팀)·코드표(`code_items`)는 **내보내기에 포함되지 않는다**(`export.ts`에 permission/code_table/org 참조 없음). 즉 지금 설정 JSON만으로는 「회사 한 곳의 모양」이 옮겨지지 않는다 — 프리셋은 이 구역을 더해야 한다.
 
-### Supporting Libraries
+**권장 프리셋 형식(새 코드, 새 의존성 없음):**
+```
+{ presetVersion: "1", name, scale: "solo"|"team"|"company"|null,
+  settings: <기존 SettingsExport.settings 그대로>,   // importSettings가 처리
+  master: { roles, permissions, visibility, codeTables, org }   // afterApply 훅이 처리 }
+```
+- 파일 위치: 예시 프리셋 `presets/*.json`(PLANT8 예시 `example-btl-agency`, 중립 `solo`·`team`·`company`) + 적용 로직 `domain/presets/`. PLANT8 값은 현재 시드·설정에서 한 번 뽑아 JSON으로 고정한다(코드의 이름 하드코딩 제거는 별도 작업 — 조사 노트 B가 「경영관리본부」 문자열 약 206줄, 시드 계급 id 상수 약 102줄을 지적).
+- JSON을 택하는 이유: 사용자(비개발자)가 읽고 diff할 수 있고, 기존 내보내기와 같은 형식이며, 의존성이 필요 없다.
+- 가져오기 제약(기존 동작): 과거 연도 이력형 행은 「미설정 키 + 올해 이전 업무 기록 없음」일 때만 받는다 — **새 환경(빈 DB)에 프리셋을 입히는 용도에는 맞고, 운영 중인 환경 위에 덮는 용도에는 막힌다.** 운영 중 규모 전환은 설정 키만 바꾸는 별도 경로로 다룬다.
 
-| Library | Version | Purpose | When to Use |
-|---------|---------|---------|-------------|
-| better-auth | ^1.7 | 인증(이메일+비밀번호, 소셜 로그인 플러그인) | 기본 요건인 "이메일+비밀번호, 관리자가 계정 발급"을 그대로 지원하고, Google OAuth/OIDC는 플러그인 설정 한 줄 + 환경 변수 토글로 추가된다 — "회사 GCP에서 Google 로그인 추가, 전환은 환경 변수" 요건과 정확히 맞다. Drizzle 어댑터 공식 지원 |
-| zod | ^4.x (설치 시 `npm view zod version`으로 재확인) | 런타임 스키마 검증 | 설정 JSON(승인 단계, 세율, 알림 규칙), 관리자 정의 커스텀 필드의 JSON 스키마, Server Action 입력 검증에 전부 사용. `drizzle-zod`로 DB 스키마에서 zod 스키마를 자동 생성해 "타입과 검증 로직이 따로 논다"는 이중 유지보수를 없앤다 |
-| @google-cloud/storage | ^8.1 | 증빙 첨부파일·확인증 서명 파일 저장(GCS) | 서명 URL로 외부 확인증 제출 링크(`/g/:token` 유형)를 만들 때 사용. 버킷은 asia-northeast3(Seoul)에 둬서 DB가 Singapore(Neon)에 있어도 파일 접근 지연은 최소화 |
-| Brevo (API, `@getbrevo/brevo` 또는 REST) | 최신 | 알림 이메일 발송 | 무료 티어가 **일 300통, 카드 없이 영구 무료**라 Resend(월 3,000통/일 100통)보다 알림형 트래픽(결재 대기·마감 임박 등 다발성 알림)에 여유가 크다. 신용카드 없이 시작 가능해 개인 계정→회사 계정 이전 시 결제 정보 승계 문제도 없음 |
-| Resend | 최신 | (대안) 알림 이메일 | 개발자 경험(React Email 템플릿)이 더 좋지만 무료 티어가 하루 100통으로 더 빡빡함. 발송량이 적게 유지될 확신이 있으면 대안으로 고려 |
-| @react-pdf/renderer | 최신 3.x/4.x | 정산서·확인증·견적서 PDF 생성 | 순수 JS라 Puppeteer처럼 Chromium을 컨테이너에 번들할 필요가 없다 — Cloud Run 이미지 크기·콜드스타트에 유리하다(스케일-투-제로 아키텍처와 궁합이 좋음). 표 형태 재무 문서에 적합(flexbox 레이아웃) |
-| pdf-lib | 최신 | 기존 PDF에 서명·도장 이미지 오버레이 | 기타소득 확인증처럼 정해진 위치에 서명 이미지를 얹어야 할 때만 보조로 사용(react-pdf가 절대 위치 지정에 약함) |
-| exceljs | 4.4.0 (⚠ 3년째 릴리스 없음, 유지보수 정체) | Excel 내보내기(견적/손익/지출 목록) | 주간 다운로드 190만+로 사실상 업계 표준이고 서식·병합 셀·수식까지 지원해 한국 업무 관행(엑셀 산출물)에 맞다. SheetJS(xlsx)의 무료판은 미해결 고위험 취약점이 있고 유료 모델로 전환돼 "구독·라이선스 도구 금지" 제약과 충돌한다 — 대안으로 부적합. exceljs는 버전을 고정하고 6개월마다 유지보수 상태를 재점검할 것 |
-| Vitest | ^4.1 | 단위/통합 테스트 | ESM 네이티브, Next.js/Vite 생태계와 궁합이 좋고 실행 속도가 빨라 TDD 루프(실패 테스트→최소 구현)에 적합 |
-| Playwright | ^1.63 (`@playwright/test`) | E2E 테스트 | 결재선(팀장→본부→경영관리→대표) 같은 다단계 흐름을 실제 브라우저로 검증. Next.js 공식 권장 E2E 도구 |
-| shadcn/ui + Radix + Tailwind | 최신 | UI 컴포넌트 | 컴포넌트 소스 코드를 그대로 프로젝트에 복사해오는 방식이라 Claude Code가 블랙박스 npm 패키지가 아니라 실제 코드를 읽고 고칠 수 있다. `docs/design/tokens.css` 토큰 체계와 결합하기 쉬움(CLAUDE.md의 "새 색·서체·radius 생성 금지" 규칙과 자연스럽게 맞음) |
-| TanStack Table | 최신 v8 | 권한표(계급×메뉴×동작), 정보 노출표, 코드표 관리 그리드 | 체크박스 그리드·정렬·필터가 필요한 관리자 화면(권한·설정) 전부에 재사용 가능한 한 컴포넌트로 통일 |
-| react-hook-form + @hookform/resolvers(zod) | 최신 | 폼 상태 관리 | zod 스키마 하나로 서버 검증과 클라이언트 폼 검증을 공유 |
+## Alternatives Considered
 
-### Development Tools
+| Category | Recommended | Alternative | Why Not |
+|----------|-------------|-------------|---------|
+| 역할 시험 도구 | Claude Code 서브에이전트 + `/browse` | Playwright Test Agents (`playwright init-agents --loop claude`, planner/generator/healer) | 소스(1.65.2)로 확인: `.claude/agents/*.md`와 `.mcp.json`을 만들고 MCP 서버 `playwright-test`를 등록한다. 목적이 회귀 테스트 **작성**이지 직무 역할극이 아니고, `.claude/`는 위험 경로(사용자 직접 머지)이며, 브라우징은 `/browse`만이라는 규칙과 겹친다. 나중에 E2E 스펙이 낡을 때 healer만 쓸지 별도 판단 |
+| 역할 시험 도구 | 위 | `@playwright/mcp` 0.0.86, `@playwright/cli` 0.1.25 | 같은 이유 — 새 MCP·CLI 표면을 들이지 않는다 |
+| 시드 | domain 서비스 호출 | `drizzle-seed` 0.3.1 | 표에 직접 행을 넣어 규칙·문서 번호·결재선·스냅샷을 우회 → 앱이 만들 수 없는 상태가 시험 대상이 된다 |
+| 가짜 값 | 손으로 쓴 시나리오 | `@faker-js/faker` 10.6.0 | 무작위 값은 손익 검산 불가. 규모가 커지면 그때 재검토(위 「보류」) |
+| 기능 스위치 | 설정 레지스트리 불리언 키 | OpenFeature `@openfeature/server-sdk` 1.23.0 | 공급자 중립 API일 뿐 저장소가 아니다 — 저장·이력·감사·내보내기는 이미 레지스트리가 한다 |
+| 기능 스위치 | 위 | Unleash·GrowthBook·LaunchDarkly 등 | 별도 서버 또는 구독이 필요 — 「구독·라이선스 도구 없음」 제약 위반. 대상이 개발자 롤아웃이 아니라 사용자(관리자)가 화면에서 고르는 규모 설정이다 |
+| 프리셋 형식 | zod 검증 JSON | YAML + `yaml` 패키지, `ajv` | 의존성 추가 이득이 없다. zod가 이미 검증기이고 JSON Schema도 내보낸다 |
+| 시계 제어 | 날짜 인자 주입 | `libfaketime`, sinon fake timers | Postgres `now()`와 시계가 갈라진다 |
 
-| Tool | Purpose | Notes |
-|------|---------|-------|
-| Node.js 24 (Active LTS) | 런타임 | 2025-10-28부터 Active LTS, EOL 2028-04-30. 22는 이제 Maintenance LTS(EOL 2027-04-30)라 신규 프로젝트는 24를 기준으로 시작해 지원 기간을 최대한 확보한다. Cloud Run 컨테이너는 `node:24-slim` 베이스 이미지 사용 |
-| ESLint + typescript-eslint | 린트 | `any` 금지 규칙(`@typescript-eslint/no-explicit-any`)을 CLAUDE.md 규칙 그대로 강제 설정에 반영 |
-| Docker (멀티스테이지) | Cloud Run 배포 이미지 | `next build`의 standalone 출력물만 최종 이미지에 복사해 이미지 크기 최소화 → 콜드스타트 단축 |
+## 넣지 말 것 (What NOT to add)
+
+- 앱 안의 AI SDK(`@anthropic-ai/sdk` 등): 에이전트는 개발 세션에서 도는 도구다. 앱에 넣으면 키·비용·개인정보 경로가 생긴다.
+- 테스트 하네스 프레임워크 추가(Cypress, Stagehand, browser-use 등): Playwright + `/browse`로 충분.
+- 기능 플래그 SaaS·SDK 일체, 플랜/라이선스 개념.
+- 프리셋 마켓·공유 기능, 프리셋 편집 전용 화면: 파일 입출력 + 기존 설정 화면이면 된다(「또 너무 많이 만드는 것」 방지).
+- 중앙 시계 개조(51곳)는 시험이 요구할 때까지 하지 않는다.
+
+## 업그레이드 안 함
+
+`@playwright/test` 1.63.0 → 1.65.2는 이번 능력에 필요한 기능이 없어 올리지 않는다(CI 전체 E2E 위험 대비 이득 없음). `zod`·`drizzle-orm`(npm 최신 0.45.4, 설치 0.45.2)도 건드리지 않는다.
 
 ## Installation
 
 ```bash
-# Core
-npm install next@16.2 react@19.2 react-dom@19.2 drizzle-orm drizzle-kit typescript@6
-
-# DB 드라이버 (환경 변수로 전환)
-npm install postgres          # Cloud SQL 등 표준 Postgres 경로 (drizzle-orm/postgres-js)
-npm install @neondatabase/serverless  # Neon 경로 (drizzle-orm/neon-http)
-
-# 인증 · 검증 · 스토리지 · 이메일 · 문서
-npm install better-auth zod drizzle-zod @google-cloud/storage
-npm install @react-pdf/renderer pdf-lib exceljs
-
-# UI
-npm install @radix-ui/react-* tailwindcss @tanstack/react-table react-hook-form @hookform/resolvers
-
-# Dev dependencies
-npm install -D vitest @playwright/test eslint typescript-eslint
+# 새 의존성 없음.
+# (보류) 직원·거래처 수십 건 이상이 필요해질 때만, 사용자 승인 후:
+# pnpm add -D @faker-js/faker
 ```
 
-## Alternatives Considered
+## 통합 지점 (기존 코드와 만나는 곳)
 
-| Recommended | Alternative | When to Use Alternative |
-|-------------|-------------|--------------------------|
-| Next.js (풀스택, 단일 앱) | Hono + React SPA(별도 두 앱) | 절대 이 조합으로 돌아가지 않는다 — 세 번의 실패한 재구현이 정확히 이 구조였다. API 계약과 프런트 타입을 손으로 맞추는 작업 자체가 비대화의 원인이었다 |
-| Next.js | Remix (현재 React Router 7 "framework mode"로 흡수됨), SvelteKit, Nuxt | 팀·생태계 자료가 Next.js보다 훨씬 적어 Claude Code가 참고할 맥락도 적다. 이 프로젝트처럼 검토자 없이 AI에 크게 의존하는 구조에선 생태계 크기 자체가 유지보수 리스크를 낮추는 요인이다 |
-| Drizzle ORM | Prisma | 스키마가 별도 DSL(`schema.prisma`)이라 실제 실행되는 SQL과 한 단계 거리가 생긴다. 팀 규모가 커지고 코드 생성 파이프라인을 갖출 여력이 있다면 Prisma의 생산성이 나을 수 있음 |
-| Drizzle ORM | Kysely | 타입 안전성은 Drizzle과 동급 이상이지만 마이그레이션 도구가 기본 내장이 아니라 별도 조립이 필요하다 — 혼자 유지하는 프로젝트엔 결정할 것이 하나 더 느는 셈이라 제외 |
-| better-auth | NextAuth.js(Auth.js) | Next.js 네이티브 통합은 좋지만, 유지팀이 공식적으로 Credentials(이메일+비밀번호) 프로바이더를 "프로덕션 비밀번호 인증용으로 설계되지 않았다"고 명시해왔다 — 직접 해싱·세션 로직을 더 많이 짜야 한다. Google 로그인만 붙일 계획이 명확하면 Auth.js도 무방 |
-| Brevo | Resend | 발송량이 적고(하루 100통 미만) 개발자 경험(React Email)을 더 중시하면 Resend가 나음 |
-| Cloud Run + Neon | Cloud Run + Cloud SQL | 모든 인프라를 한 GCP 계정/리전 안에 두고 싶거나, Seoul 리전 지연을 조금도 허용하지 않으려면 런너업 조합 선택 |
+| 위치 | 변경 성격 |
+|------|-----------|
+| `domain/settings/keys.ts` | `modules.*` 불리언 키 추가(namespace 「기능」), 각 키는 서버가 읽어야 한다(registry-coverage 테스트) |
+| `domain/certs/feature.ts` 패턴 → `domain/modules/` | 모듈명 → 메뉴 접두어·라우트·알림 규칙 매핑 + `isModuleEnabled`/`withModuleMenusGated` |
+| `app/(app)/layout.tsx`, `admin/page.tsx` | 메뉴 게이트 호출 (cert와 같은 자리) |
+| `domain/settings/export.ts` | `afterApply` 훅 재사용. `SCHEMA_VERSION`은 설정 구역 형식 그대로 두고 프리셋 봉투에 `presetVersion`을 따로 둔다 |
+| `domain/seed/`(role-defaults·index) | 시드의 PLANT8 이름("경영관리본부" 등)을 프리셋 데이터로 이동(분리 단계) |
+| `scripts/demo-data.ts` | PLANT8 접두어·`@plant8-demo.test` 이메일을 중립 이름으로, 시나리오 일자 진행 추가 |
+| `playwright.config.ts` | `trial` 프로젝트 + trace 설정 추가(기존 프로젝트의 testIgnore는 건드리지 않는다 — `playwright-config.test.ts`가 고정) |
+| `docs/trial/` | 지시서·실행 기록(문서만 → 게이트 없음) |
 
-## What NOT to Use
+## 신뢰도와 한계
 
-| Avoid | Why | Use Instead |
-|-------|-----|-------------|
-| Hono + 별도 React SPA(Vite) 이중 코드베이스 | 260807·260907·plant8-erp-rebuild 세 번 모두 이 구조에서 API 계약·타입 동기화 비용이 누적되어 63만 줄까지 불어났다 | Next.js 단일 앱(App Router + Server Actions) |
-| Firestore/Firebase | 손익 드릴다운·권한표·결재 라우팅에 필요한 관계형 조인·트랜잭션을 문서 모델로 흉내내면 코드가 더 복잡해진다 | Postgres(Neon 또는 Cloud SQL) |
-| SheetJS(xlsx) 무료판 | 미해결 고위험 취약점 2건 + 유료 모델 전환 — "구독·라이선스 도구 금지" 제약과 충돌 | exceljs (버전 고정 + 주기적 점검) |
-| Puppeteer로 PDF 생성 | 컨테이너에 Chromium을 번들해야 해 이미지가 커지고 콜드스타트가 늘어난다 — Cloud Run 스케일-투-제로 전략과 상충 | @react-pdf/renderer (+ pdf-lib 보조) |
-| Lucia(라이브러리로서) | 메인테이너가 라이브러리 배포를 접고 "직접 구현하는 법을 문서로만 안내"하는 방향으로 전환했다 — 신규 프로젝트가 의존하기엔 미래가 불확실 | better-auth |
-| Vercel Hobby 플랜에 회사 업무 시스템 배포 | ToS상 비상업적 개인 프로젝트 전용 조항 — 회사 ERP는 상업적 사용에 해당 | Cloud Run(무료 티어가 상업적 사용 제한 없음) |
-| Gmail SMTP를 운영 알림 채널로 사용 | 개인 계정에 종속되어 "회사 GCP로 이관" 방향과 충돌하고, 소비자 Gmail의 발송 한도·스팸 처리 정책이 예고 없이 바뀔 수 있어 결재·마감 알림처럼 반드시 도착해야 하는 메일엔 부적합 | Brevo(또는 Resend) — 초기 개발·테스트 단계의 임시 발송에만 Gmail SMTP 허용 |
-| TypeScript 7.0(tsgo, Go 네이티브 컴파일러)을 지금 바로 채택 | 출시된 지 몇 달 안 됐고 drizzle-kit·ESLint 플러그인 등 생태계 도구의 완전한 호환이 아직 안정화 중일 위험 | TypeScript 6.0.x, 6개월 뒤 생태계 상황 재확인 후 승급 |
-
-## Stack Patterns by Variant
-
-**호스팅으로 Cloud Run + Neon을 선택한 경우:**
-- `drizzle-orm/neon-http` 드라이버 사용, `DATABASE_URL`은 Neon 연결 문자열
-- GCS 버킷은 asia-northeast3에 둬서 DB 지연(Singapore)과 무관하게 파일 접근은 Seoul 지연 유지
-- 스케일-투-제로 특성상 "첫 요청 300~500ms 지연"을 사용자에게 로딩 상태로 자연스럽게 보여주는 UI 처리 필요(스켈레톤 등)
-
-**호스팅으로 Cloud Run + Cloud SQL을 선택한 경우:**
-- `drizzle-orm/postgres-js` 드라이버 + Cloud SQL Auth Proxy(Cloud Run은 Unix 소켓 연결 방식 지원) 사용
-- HA(고가용성)는 기본 끔 — 결재 시스템 특성상 몇 분의 다운타임은 감내 가능하다고 판단되면 비용을 2배로 늘리지 않는다. 실제 장애 빈도를 보고 나중에 켤지 결정
-
-**두 경우 공통:**
-- 세율(부가세 10%, 기타소득 원천징수 8.8%)은 코드 상수가 아니라 `settings`/`formulas` 테이블 값으로 저장 — PROJECT.md의 "세율·수식을 설정 화면에서 변경" 요건 직접 대응
-- 모든 타임스탬프는 `timestamptz`(UTC)로 저장하고, 화면 표시 시점에만 Asia/Seoul로 변환. 네이티브 로컬 시각을 DB에 저장하지 않는다
-
-## Version Compatibility
-
-| Package A | Compatible With | Notes |
-|-----------|-----------------|-------|
-| next@16.2 | react@19.2, typescript@6 | Next.js 16.2.6부터 React 19.2·Turbopack 기본, `proxy.ts`로 미들웨어 파일명이 바뀌었으므로 이전 튜토리얼의 `middleware.ts` 명칭에 의존하지 말 것 |
-| drizzle-orm | drizzle-kit(동일 마이너 버전 유지 권장) | 0.44/0.45 계열로 고정하고 1.0 stable 출시 후 마이그레이션 가이드를 보고 이전 |
-| drizzle-orm/neon-http | @neondatabase/serverless | Neon 서버리스 드라이버는 HTTP 기반이라 커넥션 풀링을 신경 쓸 필요가 없음(전통적 pg pool과 다른 모델) |
-| @react-pdf/renderer | Node 20+ | Cloud Run node:24-slim 이미지에서 문제없이 동작 |
+| 항목 | 신뢰도 | 근거 |
+|------|--------|------|
+| 새 의존성 불필요 | HIGH | 리포 코드 직접 확인(export.ts, keys.ts, certs/feature.ts, demo-data.ts, playwright.config.ts) |
+| Playwright Test Agents 동작·산출물 | HIGH(1.65.2 소스) / 1.63.0은 직접 보지 않음 — **미확인** | npm 패키지를 내려받아 `lib/agents/generateAgents.js`·`lib/program.js` 확인 |
+| zod 4.6.7 `z.toJSONSchema` | HIGH(타입 정의 존재) — 실행 결과는 미확인 | 패키지 내 `v4/core/json-schema-generator.d.ts` |
+| faker 10.6.0 `ko` 로케일 | HIGH | 패키지 안 `dist/locale/ko.js` 확인 |
+| 버전 번호(playwright 1.65.2, faker 10.6.0, drizzle-seed 0.3.1, openfeature 1.23.0, @playwright/mcp 0.0.86, @playwright/cli 0.1.25) | HIGH | 2026-12-05 npm 레지스트리 조회 |
+| `page.clock` 범위 등 Playwright 공식 문서 내용 | LOW — **미확인** | playwright.dev·zod.dev·fakerjs.dev가 이 세션 네트워크에서 열리지 않아 공식 문서를 읽지 못했다. Context7·`research-plan` 시임도 쓰지 못했다. 위 근거는 패키지 소스·리포 코드·npm 조회다 |
+| 시계(시간 경과) 처리 방식 | LOW | 계획 단계에서 날짜 의존 흐름 목록을 만들어 확정해야 한다 |
 
 ## Sources
 
-- Google Cloud — [Cloud SQL pricing](https://cloud.google.com/sql/pricing), [Cloud Run pricing](https://cloud.google.com/run/pricing), Bytebase Cloud SQL pricing breakdown, Security Boulevard "Google Cloud SQL Pricing 2026" — 확인일 2026-09-17
-- Neon — [Pricing](https://neon.com/pricing), Neon 리전 목록(Koyeb 비교 글), Neon 2025-12 최소 과금 폐지 공지 반영 — 확인일 2026-09-17
-- Supabase — [Pricing & Fees](https://supabase.com/pricing), free tier 1주 비활성 후 일시정지 정책 — 확인일 2026-09-17
-- Fly.io — [Resource Pricing](https://fly.io/docs/about/pricing/), [Managed Postgres](https://fly.io/docs/mpg/) — 확인일 2026-09-17
-- Railway — [Pricing Plans](https://docs.railway.com/pricing/plans) — 확인일 2026-09-17
-- Render — Kuberns "Render Pricing Guide 2026" — 확인일 2026-09-17
-- Vercel — [Hobby Plan](https://vercel.com/docs/plans/hobby), [Pricing](https://vercel.com/pricing) — 확인일 2026-09-17
-- Hetzner — [Cloud pricing](https://www.hetzner.com/cloud/regular-performance/) — 확인일 2026-09-17
-- npm registry — next, drizzle-orm, better-auth, exceljs, vitest, playwright, typescript, @google-cloud/storage 각 패키지 페이지 — 확인일 2026-09-17
-- Node.js — [Release schedule](https://github.com/nodejs/release) — 확인일 2026-09-17
-- 프로젝트 내부: `.planning/PROJECT.md`, `docs/research/repo-audit-260917.md`(세 번의 실패한 재구현이 왜 비대해졌는지의 근거) — 신뢰도 HIGH(1차 자료, 직접 리포 감사)
-
----
-*Stack research for: PLANT8 ERP (사내 프로젝트·지출·손익 관리 시스템)*
-*Researched: 2026-09-17*
+- 리포: `/home/user/ERP_PLANT8_260917/domain/settings/{export,keys,registry}.ts`, `domain/certs/feature.ts`, `scripts/demo-data.ts`, `scripts/settings-import.ts`, `playwright.config.ts`, `lib/dates.ts`, `package.json`, `docs/ARCHITECTURE.md`
+- 참고 노트: `/mnt/project-files/generalization-proposal/notes/{A-domain,B-org-perm,C-money-infra}.md`
+- npm 패키지 소스(내려받아 확인): `playwright@1.65.2`(`lib/program.js`, `lib/agents/generateAgents.js`), `zod@4.6.7`, `@faker-js/faker@10.6.0`

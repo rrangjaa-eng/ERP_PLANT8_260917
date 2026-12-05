@@ -24,6 +24,7 @@
 - [ ] **PL-03**: 손익 메뉴(`/pnl`)에 프로젝트별 손익 목록이 뜬다. 손익 보기 권한이 없는 사람에겐 보이지 않고, 근거를 볼 수 있는 사람은 숫자에서 근거 줄(견적 줄·지출결의·증빙)까지 내려가며, 나머지는 결과 숫자만 본다 (PNL-04·05)
 - [ ] **PL-04**: 정산 결재가 승인되는 순간 그 프로젝트의 손익이 스냅샷으로 고정되고, 이후 설정 변경이 소급되지 않는다 (PNL-06)
 - [ ] **PL-05**: 매출 기준은 지금 수익 요약이 쓰는 기준(정산·완료에 발행 줄이 있으면 발행 합계, 아니면 견적 합계) 하나를 그대로 쓰고, 화면에 현재 기준이 표시된다. 금액은 공급가액 기준이다 (PNL-09)
+- [ ] **PL-06**: 손익 숫자마다 얼마나 굳은 값인지(증빙으로 확정 / 승인됨 / 견적 실행가 추정)가 화면에 구분되어 보이고, 숫자를 누르면 그 구분별 금액과 근거 줄로 내려간다. 구분은 PL-02 계산이 고른 값에서 그대로 나온다(2026-12-05 /office-hours, 사용자 카드 「B」)
 
 ### 써 보기 (TRY)
 
@@ -59,6 +60,7 @@
 - [ ] **SIZE-04**: 혼자 묶음에서 한 사람이 프로젝트 등록부터 손익까지 끝낸 실행 기록이 있다(결재는 본인이 한 번 눌러 승인하는 지금 방식). 불편했던 곳이 기록에 적힌다
 - [ ] **SIZE-05**: 같은 가짜 회사 흐름을 팀·회사 묶음으로 다시 돌린 실행 기록이 있다
 - [ ] **SIZE-06**: 혼자 → 팀 → 회사로 올릴 때 달라지는 것(메뉴·권한·결재선)을 적용 전에 보여 주고, 적용은 행동 로그에 남는다
+- [ ] **SIZE-07**: 새 회사에 처음 설치하는 절차(빈 서버에 올리기 → 설정 묶음 적용 → 첫 관리자 만들기)가 문서로 있고, 그 문서만 보고 빈 환경에 한 번 설치해 로그인까지 간 기록이 남아 있다(2026-12-05 /office-hours, 사용자 카드 「B」)
 
 ### 새 기능 (NEW)
 
@@ -112,6 +114,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PL-03 | Phase 13 | Pending |
 | PL-04 | Phase 13 | Pending |
 | PL-05 | Phase 13 | Pending |
+| PL-06 | Phase 13 | Pending |
 | TRY-01 | Phase 14 | Pending |
 | TRY-02 | Phase 14 | Pending |
 | TRY-03 | Phase 14 | Pending |
@@ -135,13 +138,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SIZE-04 | Phase 17 | Pending |
 | SIZE-05 | Phase 17 | Pending |
 | SIZE-06 | Phase 17 | Pending |
+| SIZE-07 | Phase 17 | Pending |
 | NEW-01 | Phase 18 | Pending |
 | NEW-02 | Phase 18 | Pending |
 | NEW-03 | Phase 18 | Pending |
 
 **Coverage:**
-- v2.0 requirements: 34 total
-- Mapped to phases: 34
+- v2.0 requirements: 36 total
+- Mapped to phases: 36
 - Unmapped: 0 ✓
 
 ---

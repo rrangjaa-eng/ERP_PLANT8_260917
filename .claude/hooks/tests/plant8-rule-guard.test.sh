@@ -187,6 +187,7 @@ r3_case() {  # $1=설명 $2=기대 rc $3=명령 $4=세션
 }
 r3_case "R3-1: codex exec, 스킬 기록 없음 -> 2" 2 'codex exec "review"' "$r3_none"
 expect_contains "R3-1: 디자인 검토 안내" "$HOOK_STDERR" "디자인 검토"
+expect_contains "R3-1: 계획 검토 안내" "$HOOK_STDERR" "계획 검토"
 r3_case "R3-2: codex exec, design-review 기록 -> 0" 0 'codex exec "review"' "$r3_dr"
 r3_case "R3-3: codex exec, plan-design-review 기록 -> 0" 0 'codex exec "review"' "$r3_pdr"
 r3_case "R3-3b: codex exec, plan-ceo-review 기록 -> 0" 0 'codex exec "review"' "$r3_pcr"

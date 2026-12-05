@@ -104,40 +104,40 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| BASE-01 | — | Pending |
-| BASE-02 | — | Pending |
-| BASE-03 | — | Pending |
-| PL-01 | — | Pending |
-| PL-02 | — | Pending |
-| PL-03 | — | Pending |
-| PL-04 | — | Pending |
-| PL-05 | — | Pending |
-| TRY-01 | — | Pending |
-| TRY-02 | — | Pending |
-| TRY-03 | — | Pending |
-| TRY-04 | — | Pending |
-| TRY-05 | — | Pending |
-| TRY-06 | — | Pending |
-| TRY-07 | — | Pending |
-| TRY-08 | — | Pending |
-| TRY-09 | — | Pending |
-| ANL-01 | — | Pending |
-| ANL-02 | — | Pending |
-| DET-01 | — | Pending |
-| DET-02 | — | Pending |
-| DET-03 | — | Pending |
-| DET-04 | — | Pending |
-| DET-05 | — | Pending |
-| DET-06 | — | Pending |
-| SIZE-01 | — | Pending |
-| SIZE-02 | — | Pending |
-| SIZE-03 | — | Pending |
-| SIZE-04 | — | Pending |
-| SIZE-05 | — | Pending |
-| SIZE-06 | — | Pending |
-| NEW-01 | — | Pending |
-| NEW-02 | — | Pending |
-| NEW-03 | — | Pending |
+| BASE-01 | Phase 12 | Pending |
+| BASE-02 | Phase 12 | Pending |
+| BASE-03 | Phase 12 | Pending |
+| PL-01 | Phase 13 | Pending |
+| PL-02 | Phase 13 | Pending |
+| PL-03 | Phase 13 | Pending |
+| PL-04 | Phase 13 | Pending |
+| PL-05 | Phase 13 | Pending |
+| TRY-01 | Phase 14 | Pending |
+| TRY-02 | Phase 14 | Pending |
+| TRY-03 | Phase 14 | Pending |
+| TRY-04 | Phase 14 | Pending |
+| TRY-05 | Phase 14 | Pending |
+| TRY-06 | Phase 14 | Pending |
+| TRY-07 | Phase 14 | Pending |
+| TRY-08 | Phase 14 | Pending |
+| TRY-09 | Phase 14 | Pending |
+| ANL-01 | Phase 15 | Pending |
+| ANL-02 | Phase 15 | Pending |
+| DET-01 | Phase 16 | Pending |
+| DET-02 | Phase 16 | Pending |
+| DET-03 | Phase 16 | Pending |
+| DET-04 | Phase 16 | Pending |
+| DET-05 | Phase 16 | Pending |
+| DET-06 | Phase 16 | Pending |
+| SIZE-01 | Phase 17 | Pending |
+| SIZE-02 | Phase 17 | Pending |
+| SIZE-03 | Phase 17 | Pending |
+| SIZE-04 | Phase 17 | Pending |
+| SIZE-05 | Phase 17 | Pending |
+| SIZE-06 | Phase 17 | Pending |
+| NEW-01 | Phase 18 | Pending |
+| NEW-02 | Phase 18 | Pending |
+| NEW-03 | Phase 18 | Pending |
 
 **Coverage:**
 - v2.0 requirements: 34 total

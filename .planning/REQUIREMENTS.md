@@ -15,6 +15,7 @@
 
 - [ ] **BASE-01**: ROADMAP 진행 표와 실제 코드가 어긋난 곳을 실측해 맞춘다. 「지금 어디까지 되는가」가 한 표로 적혀 있고, 써 보기 흐름의 각 구간이 「있음 / 없음」으로 표시된다
 - [ ] **BASE-02**: PROJECT.md와 운영 문서에 남은 회사 전제 문구(회사 GCP 호스팅, 인트라넷 전환, 전환일, 회사 Google 메일 발송)를 지금 사실(개인 GCP, PLANT8 미도입)에 맞게 고친다. 대상: `.planning/PROJECT.md`, `.planning/STATE.md`, `TODOS.md`, `docs/CUTOVER.md`, `docs/OPERATIONS.md`. 지난 검토 기록(`docs/designs/`, `docs/research/`, `docs/inputs/`, v1.0 보관본)은 그때의 기록이라 고치지 않는다. `CLAUDE.md` 9·10행은 사용자 승인으로 2026-12-05에 고쳤다
+- [ ] **BASE-03**: 운영·스테이징 서버 두 벌의 실제 월 비용을 확인해 사용자에게 보여 주고, 운영 서버를 둘지 내릴지 사용자 결정을 받는다(2026-12-05 사용자 카드 「비용 확인 뒤 정함」). 결정 전에는 그대로 둔다
 
 ### 프로젝트 손익 (PL)
 
@@ -105,6 +106,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 |-------------|-------|--------|
 | BASE-01 | — | Pending |
 | BASE-02 | — | Pending |
+| BASE-03 | — | Pending |
 | PL-01 | — | Pending |
 | PL-02 | — | Pending |
 | PL-03 | — | Pending |
@@ -138,9 +140,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | NEW-03 | — | Pending |
 
 **Coverage:**
-- v2.0 requirements: 33 total
+- v2.0 requirements: 34 total
 - Mapped to phases: 0 (로드맵 작성 때 채운다)
-- Unmapped: 33 ⚠️
+- Unmapped: 34 ⚠️
 
 ---
 *Requirements defined: 2026-12-05*

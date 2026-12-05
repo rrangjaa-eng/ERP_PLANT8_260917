@@ -6,7 +6,7 @@ status: planning
 last_updated: "2026-12-05T13:20:37.572Z"
 last_activity: 2026-12-05
 progress:
-  total_phases: 0
+  total_phases: 7
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -17,17 +17,17 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-09-30)
+See: .planning/PROJECT.md (updated 2026-12-05)
 
-**Core value:** 기획본부와 경영관리본부가 프로젝트마다 같은 숫자(견적·예상 비용·확정 비용·손익)를 본다. 기획본부는 계산식·근거 없이 결과 숫자로 납득하고, 경영관리·대표는 근거 줄까지 본다.
-**Current focus:** Phase 08 — 전환
+**Core value:** 코드 수정 없이 설정만 바꿔 어느 회사에서든 그 회사 규칙에 맞춰 바로 쓴다. 기능과 이식성이 부딪히면 이식성을 택한다.
+**Current focus:** Phase 12 — 기준 정리 (로드맵 사용자 확인 대기)
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 12 (기준 정리) — 시작 전
 Plan: —
-Status: Defining requirements
-Last activity: 2026-12-05 — Milestone v2.0 started
+Status: 로드맵 초안(Phase 12~18, 요구사항 36개) 사용자 확인 대기
+Last activity: 2026-12-05 — v2.0 요구사항 36개·로드맵 초안·비교 보고서 작성
 
 ## Performance Metrics
 

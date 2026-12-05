@@ -26,8 +26,8 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 
 Phase: 12 (기준 정리) — 시작 전
 Plan: —
-Status: 로드맵(Phase 12~18, 요구사항 37개) 사용자 확인됨(2026-12-05). 다음은 Phase 12 계획
-Last activity: 2026-12-05 — v2.0 요구사항 37개·로드맵 확정·비교 보고서·/plan-ceo-review 반영
+Status: 로드맵(Phase 12~18, 요구사항 39개) 사용자 확인됨(2026-12-05). 다음은 Phase 12 계획
+Last activity: 2026-12-05 — v2.0 요구사항 39개·로드맵 확정·비교 보고서·/plan-ceo-review 반영
 
 ## Performance Metrics
 

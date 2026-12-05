@@ -21,7 +21,7 @@
 - 크기 조절형 구조(윤곽): 혼자·팀·회사 전체 설정 묶음으로 기능을 켜고 끈다
 - 새 기능(윤곽): 써 본 뒤 후보 목록에서 1~2개를 사용자가 고른다
 
-요구사항 정본은 `.planning/REQUIREMENTS.md`(37개), 단계는 `.planning/ROADMAP.md`.
+요구사항 정본은 `.planning/REQUIREMENTS.md`(39개), 단계는 `.planning/ROADMAP.md`.
 
 ## Requirements
 

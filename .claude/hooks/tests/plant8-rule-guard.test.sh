@@ -5,8 +5,8 @@
 #   2) git push --force/-f/+refspec 차단, --force-with-lease는 경고만
 #   3) 커밋 접두어 docs/feat/fix/chore 외 경고만, 접두어 자체 없으면 차단(단 Merge/Revert 제목,
 #      -m/-F 없는 commit, -F 파일은 항상 통과)
-#   4) Codex는 디자인 검토에서만(2026-10-01) — 세션 스킬 기록에 design-review·plan-design-review가
-#      없으면 codex 실행(맨 명령·timeout/_gstack_codex_timeout_wrapper 경유·npx/dlx)을 막는다
+#   4) Codex는 디자인·계획 검토에서만(2026-10-01, 계획 검토 추가 2026-12-05) — 세션 스킬 기록에
+#      design-review·plan-design-review·plan-ceo-review·plan-eng-review·gsd-plan-phase가 없으면 codex 실행(맨 명령·timeout/_gstack_codex_timeout_wrapper 경유·npx/dlx)을 막는다
 #   5) 훅·settings 승인 = 사용자 글에 "훅"+(넣어/고쳐/걸어/수정/추가/만들어), 물음표로 끝나면 불인정
 # payload를 stdin으로 넣어 각 이벤트를 검증한다. 실제 리포를 절대 건드리지 않는다.
 set -uo pipefail
@@ -169,7 +169,7 @@ expect_empty "R2-9: no warning" "$HOOK_STDOUT"
 payload_bash() { jq -nc --arg c "$1" '{tool_name:"Bash", tool_input:{command:$c}}'; }
 payload_skill() { jq -nc --arg s "$1" --arg a "$2" '{tool_name:"Skill", tool_input:{skill:$s, args:$a}}'; }
 
-echo "== R3: Codex는 디자인 검토(/design-review·/plan-design-review)에서만 =="
+echo "== R3: Codex는 디자인·계획 검토에서만 =="
 payload_bash_s() { jq -nc --arg c "$1" --arg s "$2" '{tool_name:"Bash", tool_input:{command:$c}, session_id:$s}'; }
 r3_state="${TMPDIR:-/tmp}/plant8-skill-gate"
 mkdir -p "$r3_state"
@@ -177,6 +177,9 @@ r3_none="sid-r3-none-$$"
 r3_dr="sid-r3-dr-$$";   printf 'gsd-quick\ndesign-review\n' > "$r3_state/${r3_dr}.skills"
 r3_pdr="sid-r3-pdr-$$"; echo "plan-design-review" > "$r3_state/${r3_pdr}.skills"
 r3_rev="sid-r3-rev-$$"; echo "review" > "$r3_state/${r3_rev}.skills"
+r3_pcr="sid-r3-pcr-$$"; echo "plan-ceo-review" > "$r3_state/${r3_pcr}.skills"
+r3_per="sid-r3-per-$$"; echo "plan-eng-review" > "$r3_state/${r3_per}.skills"
+r3_gpp="sid-r3-gpp-$$"; echo "gsd-plan-phase" > "$r3_state/${r3_gpp}.skills"
 r3_ios="sid-r3-ios-$$"; echo "ios-design-review" > "$r3_state/${r3_ios}.skills"
 r3_case() {  # $1=설명 $2=기대 rc $3=명령 $4=세션
   hook "$(payload_bash_s "$3" "$4")"
@@ -184,8 +187,12 @@ r3_case() {  # $1=설명 $2=기대 rc $3=명령 $4=세션
 }
 r3_case "R3-1: codex exec, 스킬 기록 없음 -> 2" 2 'codex exec "review"' "$r3_none"
 expect_contains "R3-1: 디자인 검토 안내" "$HOOK_STDERR" "디자인 검토"
+expect_contains "R3-1: 계획 검토 안내" "$HOOK_STDERR" "계획 검토"
 r3_case "R3-2: codex exec, design-review 기록 -> 0" 0 'codex exec "review"' "$r3_dr"
 r3_case "R3-3: codex exec, plan-design-review 기록 -> 0" 0 'codex exec "review"' "$r3_pdr"
+r3_case "R3-3b: codex exec, plan-ceo-review 기록 -> 0" 0 'codex exec "review"' "$r3_pcr"
+r3_case "R3-3c: codex exec, plan-eng-review 기록 -> 0" 0 'codex exec "review"' "$r3_per"
+r3_case "R3-3d: codex exec, gsd-plan-phase 기록 -> 0" 0 'codex exec "review"' "$r3_gpp"
 r3_case "R3-4: codex exec, review만 기록 -> 2" 2 'codex exec "review"' "$r3_rev"
 r3_case "R3-5: codex exec, ios-design-review(정확히 일치 아님) -> 2" 2 'codex exec "review"' "$r3_ios"
 r3_case "R3-6: cd && codex review -> 2" 2 'cd /repo && codex review --base main' "$r3_none"

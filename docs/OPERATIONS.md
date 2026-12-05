@@ -280,9 +280,8 @@ account·db-bootstrap·restore 다섯만 Job으로 존재한다) — `.env.local
 
 ## 13. Codex 디자인·계획 검토
 
-Codex는 디자인 검토(`/design-review`·`/plan-design-review`)에서 `scripts/codex-design-review.sh`로, 계획 검토
-(`/plan-ceo-review`·`/plan-eng-review`·`/gsd-plan-phase` 플랜 체커)에서 `codex exec`를 직접 불러 쓴다(그 밖의
-gstack 리뷰는 `codex_reviews disabled`). 설치는 `scripts/install-codex.sh`(pnpm 전역, SessionStart 훅이
+Codex는 디자인 검토(`/design-review`·`/plan-design-review`)에서 `scripts/codex-design-review.sh`로, 계획 검토(`/plan-ceo-review`·
+`/plan-eng-review`·`/gsd-plan-phase` 플랜 체커)에서 `codex exec`를 직접 불러 쓴다(그 밖의 gstack 리뷰는 `codex_reviews disabled`). 설치는 `scripts/install-codex.sh`(pnpm 전역, SessionStart 훅이
 승인 전이면 손으로 실행). 인증은 ChatGPT 구독만 — API 키는 쓰지 않는다. 자격 옮기기: 1) PC에서
 `codex login`(브라우저) → `~/.codex/auth.json` 2) base64 한 줄 변환:
 ```bash

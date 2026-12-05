@@ -1,20 +1,16 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 08
-current_phase_name: 전환
-current_plan: 4
-status: executing
-stopped_at: Completed 08-04-PLAN.md
-last_updated: "2026-11-16T00:36:23.888Z"
-last_activity: 2026-11-15
-last_activity_desc: Phase 08 execution started
-state_head: c336316eddabc023804827db7169839a53276b78
+milestone: v2.0
+milestone_name: 개인 ERP로 전환
+status: planning
+last_updated: "2026-12-05T13:20:37.572Z"
+last_activity: 2026-12-05
 progress:
-  total_phases: 29
-  completed_phases: 7
-  total_plans: 343
-  completed_plans: 338
-  percent: 24
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -28,13 +24,10 @@ See: .planning/PROJECT.md (updated 2026-09-30)
 
 ## Current Position
 
-Phase: 08 (전환) — EXECUTING
-Current Plan: 4
-Total Plans in Phase: 8
-Status: Ready to execute
-Last activity: 2026-11-15 — Phase 08 execution started
-
-Progress: [██░░░░░░░░] 24%
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-12-05 — Milestone v2.0 started
 
 ## Performance Metrics
 

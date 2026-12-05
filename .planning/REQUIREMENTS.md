@@ -141,8 +141,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 **Coverage:**
 - v2.0 requirements: 34 total
-- Mapped to phases: 0 (로드맵 작성 때 채운다)
-- Unmapped: 34 ⚠️
+- Mapped to phases: 34
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-12-05*

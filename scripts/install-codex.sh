@@ -1,7 +1,7 @@
 #!/bin/bash
 # 클라우드 세션(Claude Code on the web)에서 Codex CLI를 설치하고, 환경 변수
 # CODEX_AUTH_JSON_B64에 담긴 PC에서 로그인한 ChatGPT 자격을 ~/.codex/auth.json으로
-# 복원한다. Codex는 디자인 검토(/design-review·/plan-design-review, CLAUDE.md §6)에서만
+# 복원한다. Codex는 디자인·계획 검토(/design-review·/plan-design-review·/plan-ceo-review·/plan-eng-review·/gsd-plan-phase, CLAUDE.md §6)에서만
 # 쓰고, 인증은 ChatGPT 구독 로그인만 쓴다(사용자 결정 2026-10-01). 구독 계정은
 # --with-access-token으로 로그인할 수 없어(agent identity JWT 요구) auth.json을 통째로
 # 주입하는 것이 유일한 경로다. 로컬 PC 세션은 건드리지 않고, 어떤 실패 경로도 세션 자체를
@@ -11,7 +11,7 @@ if [ "$CLAUDE_CODE_REMOTE" != "true" ]; then
   exit 0
 fi
 
-CODEX_VERSION=0.160.0
+CODEX_VERSION=0.174.0
 
 # pnpm 전역 설치(CLAUDE.md §1 pnpm만). 전역 bin 디렉터리가 없으면 pnpm add -g가 실패하므로
 # PATH에 이미 있는 ~/.local/bin을 명시한다.

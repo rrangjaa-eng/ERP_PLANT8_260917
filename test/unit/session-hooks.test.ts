@@ -4,14 +4,14 @@ import { describe, expect, it } from "vitest";
 
 // .claude/settings.json SessionStart 훅 순서와 scripts/install-gstack.sh·install-codex.sh의
 // 고정 계약을 고정한다. 세 가지 계약을 지킨다:
-// 1) 훅 순서 — install_pkgs.sh(패키지) → install-codex.sh(Codex CLI+자격, 디자인 검토 전용) →
+// 1) 훅 순서 — install_pkgs.sh(패키지) → install-codex.sh(Codex CLI+자격, 디자인·계획 검토 전용) →
 //    dev-db.sh(로컬 DB) → install-gstack.sh(gstack 팀 모드). gstack 설치가 가장 오래 걸리므로
 //    DB 훅 뒤에 둔다.
 // 2) 고정 버전 — install-gstack.sh는 클라우드 세션에서만 돌고(CLAUDE_CODE_REMOTE), 커밋 SHA를
 //    못 박아 받으며(GSTACK_PIN), 팀 모드 setup이 켜는 자동 업그레이드를 끈다. 세션마다 다른
-//    gstack으로 /review·/design-review가 돌지 않게 하는 장치다. Codex는 디자인 검토에서만 쓰므로
+//    gstack으로 /review·/design-review가 돌지 않게 하는 장치다. Codex는 디자인·계획 검토에서만 쓰므로
 //    (사용자 결정 2026-10-01) 설치·재개 두 경로 모두 codex_reviews를 끈다.
-// 3) 누수 금지 — install-codex.sh(Codex는 디자인 검토 전용, ChatGPT 구독 로그인만)의 어떤 줄도
+// 3) 누수 금지 — install-codex.sh(Codex는 디자인·계획 검토 전용, ChatGPT 구독 로그인만)의 어떤 줄도
 //    CODEX_AUTH_JSON_B64 값을 echo로 흘리거나 auth.json을 cat하거나 xtrace를 켜지 않는다. 이 값은
 //    세션 트랜스크립트에 남으면 회수할 수 없다. API 키 경로와 npm 설치(pnpm만, CLAUDE.md §1)는 없다.
 
@@ -116,7 +116,7 @@ describe("scripts/install-gstack.sh 고정 계약", () => {
 describe("scripts/install-codex.sh 존재·양성 토큰", () => {
   it.each([
     "CLAUDE_CODE_REMOTE",
-    "CODEX_VERSION=0.160.0",
+    "CODEX_VERSION=0.174.0",
     "CODEX_AUTH_JSON_B64",
     "umask 077",
     "codex login status",

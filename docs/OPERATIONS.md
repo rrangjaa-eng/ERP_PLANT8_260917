@@ -278,9 +278,10 @@ account·db-bootstrap·restore 다섯만 Job으로 존재한다) — `.env.local
 게이트가 꺼진 환경(`CERT_FEATURE_ALLOWED`가 없는 프로덕션)은 게이트가 켜진 환경(스테이징)에서 내보낸 파일의 `cert.enabled`를
 `등록되지 않은 키: cert.enabled`로 거부하고 아무것도 쓰지 않는다 — 의도한 동작이다(꺼진 기능의 스위치가 프로덕션에 들어가지 않는다) · 그 키를 파일에서 지우고 다시 가져온다.
 
-## 13. Codex 디자인 검토
+## 13. Codex 디자인·계획 검토
 
-Codex는 `/design-review`·`/plan-design-review`에서 `scripts/codex-design-review.sh`로만 쓴다(그 밖의
+Codex는 디자인 검토(`/design-review`·`/plan-design-review`)에서 `scripts/codex-design-review.sh`로, 계획 검토
+(`/plan-ceo-review`·`/plan-eng-review`·`/gsd-plan-phase` 플랜 체커)에서 `codex exec`를 직접 불러 쓴다(그 밖의
 gstack 리뷰는 `codex_reviews disabled`). 설치는 `scripts/install-codex.sh`(pnpm 전역, SessionStart 훅이
 승인 전이면 손으로 실행). 인증은 ChatGPT 구독만 — API 키는 쓰지 않는다. 자격 옮기기: 1) PC에서
 `codex login`(브라우저) → `~/.codex/auth.json` 2) base64 한 줄 변환:

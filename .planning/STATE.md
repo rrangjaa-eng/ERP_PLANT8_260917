@@ -20,14 +20,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-05)
 
 **Core value:** 코드 수정 없이 설정만 바꿔 어느 회사에서든 그 회사 규칙에 맞춰 바로 쓴다. 기능과 이식성이 부딪히면 이식성을 택한다.
-**Current focus:** Phase 12 — 기준 정리 (로드맵 사용자 확인 대기)
+**Current focus:** Phase 12 — 기준 정리
 
 ## Current Position
 
 Phase: 12 (기준 정리) — 시작 전
 Plan: —
-Status: 로드맵 초안(Phase 12~18, 요구사항 36개) 사용자 확인 대기
-Last activity: 2026-12-05 — v2.0 요구사항 36개·로드맵 초안·비교 보고서 작성
+Status: 로드맵(Phase 12~18, 요구사항 37개) 사용자 확인됨(2026-12-05). 다음은 Phase 12 계획
+Last activity: 2026-12-05 — v2.0 요구사항 37개·로드맵 확정·비교 보고서·/plan-ceo-review 반영
 
 ## Performance Metrics
 

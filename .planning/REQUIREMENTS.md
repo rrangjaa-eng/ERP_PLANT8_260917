@@ -14,7 +14,7 @@
 ### 기준 정리 (BASE)
 
 - [ ] **BASE-01**: ROADMAP 진행 표와 실제 코드가 어긋난 곳을 실측해 맞춘다. 「지금 어디까지 되는가」가 한 표로 적혀 있고, 써 보기 흐름의 각 구간이 「있음 / 없음」으로 표시된다
-- [ ] **BASE-02**: PROJECT.md와 운영 문서에 남은 회사 전제 문구(회사 GCP 호스팅, 인트라넷 전환, 전환일)를 지금 사실(개인 GCP, PLANT8 미도입)에 맞게 고친다
+- [ ] **BASE-02**: PROJECT.md와 운영 문서에 남은 회사 전제 문구(회사 GCP 호스팅, 인트라넷 전환, 전환일, 회사 Google 메일 발송)를 지금 사실(개인 GCP, PLANT8 미도입)에 맞게 고친다. 대상: `.planning/PROJECT.md`, `.planning/STATE.md`, `TODOS.md`, `docs/CUTOVER.md`, `docs/OPERATIONS.md`. 지난 검토 기록(`docs/designs/`, `docs/research/`, `docs/inputs/`, v1.0 보관본)은 그때의 기록이라 고치지 않는다. `CLAUDE.md`는 세션이 고칠 수 없으니 고칠 줄을 목록으로 사용자에게 넘긴다
 
 ### 프로젝트 손익 (PL)
 

@@ -1,38 +1,35 @@
 {
   "version": "1.0",
-  "timestamp": "2026-11-04T05:15:30.553Z",
-  "phase": "08",
-  "phase_name": "cutover",
-  "phase_dir": ".planning/phases/08-cutover",
-  "plan": 0,
-  "task": 0,
-  "total_tasks": 0,
+  "timestamp": "2026-12-06T15:23:08.997Z",
+  "phase": "12",
+  "phase_name": "기준 정리",
+  "phase_dir": ".planning/phases/12-base-cleanup",
+  "plan": 2,
+  "task": 2,
+  "total_tasks": 4,
   "status": "paused",
   "completed_tasks": [
-    {"id": 1, "name": "plan-phase 8: research (260907 대조) · validation · patterns · 8 plans", "status": "done", "commit": "26a4a6f"}
+    {"id": 1, "name": "비용 문서 한 장 — 자원 목록·추정·결정 대기 자리", "status": "done", "commit": "fdf28a1"},
+    {"id": 2, "name": "사용자가 청구 보고서 숫자를 읽어 준다", "status": "in_progress", "progress": "사용자 「지금은 못 봄」 → 12-COST.md:48 멈춤 줄(db6bb53), 다시 열 Task: 2"}
   ],
   "remaining_tasks": [
-    {"id": 2, "name": "plan checker (gsd-plan-checker) + Codex adversarial review, 새 세션", "status": "not_started"},
-    {"id": 3, "name": "/plan-ceo-review (정수 페이즈 — 실행 훅 plant8-skill-gate.sh:140이 요구), 새 세션", "status": "not_started"},
-    {"id": 4, "name": "/plan-eng-review (Codex 없이), 새 세션", "status": "not_started"},
-    {"id": 5, "name": "/plan-design-review + Codex (08-03 화면), 새 세션", "status": "not_started"},
-    {"id": 6, "name": "PR #344 CI 초록 확인 → 사용자 카드 뒤 ready → 사용자 머지(문서만 PR)", "status": "not_started"}
+    {"id": 3, "name": "운영 서버를 둘지 내릴지 사용자 결정(blocking-human 카드)", "status": "not_started"},
+    {"id": 4, "name": "실측·환산·결정 기록 + OPERATIONS §2 · TODOS PITR 갱신 + 12-02-SUMMARY", "status": "not_started"}
   ],
-  "blockers": [],
+  "blockers": [
+    {"description": "GCP 청구 보고서 숫자 없음 — 세션에 결제 권한 없음", "type": "human_action", "workaround": "없음 — 사용자가 콘솔에서 읽어 줌"}
+  ],
   "async_jobs": [],
   "human_actions_pending": [
-    {"action": "계획 PR #344 머지(문서만 PR은 사용자 머지)", "context": "게이트 통과 뒤", "blocking": true}
+    {"action": "GCP 콘솔 결제 → 보고서(개인 프로젝트 하나만, 그룹 서비스)에서 기간·통화·크레딧 전 합계·크레딧·서비스별 금액(Cloud SQL 필수)·완결 월 청구 있음/없음·필터 예/아니오를 알려 줌", "context": "12-02 Task 2, 부분 기간 실측으로 결정(사용자 12/6 14:04 KST)", "blocking": true},
+    {"action": "PR #405를 GitHub에서 Ready for review 후 머지(선택 — 같은 게이트 줄이 #407에도 있음)", "context": "자동 분류기가 세션의 ready 전환을 막음", "blocking": false}
   ],
   "decisions": [
-    {"decision": "견적 줄 일수 칸은 전환 전(07.2-01·06)", "rationale": "사용자 2026-11-04 「일수 칸 넣어」", "phase": "08"},
-    {"decision": "화면 항목 추가는 07.5로 떼어 전환 전", "rationale": "사용자 카드 2026-11-04", "phase": "08"},
-    {"decision": "번호 초기화 = cert 제외 전부", "rationale": "사용자 카드 13:38 KST — expense·purchase_request period가 프로젝트 번호", "phase": "08"},
-    {"decision": "PITR 전환 전 켬", "rationale": "사용자 카드 13:38 KST", "phase": "08"},
-    {"decision": "첫 운영 승격 지금 먼저, 전환 전 한 번 더", "rationale": "사용자 카드 13:38 KST — 승격 뒤 9/18로 롤백 불가, 프로덕션 리허설 선행", "phase": "08"},
-    {"decision": "demo 삭제 대상 = 표 이름 분류 + 완전성 가드(source 컬럼 기준 아님)", "rationale": "expenses 등에 source 없음, 새 마이그레이션 회피(RESEARCH OQ1)", "phase": "08"},
-    {"decision": "STATE current_phase는 바꾸지 않음", "rationale": "07.2·07.3 실행 중, 실행 세션이 자기 페이즈만 갱신", "phase": "08"}
+    {"decision": "12/5 v2.0 CEO 검토를 Phase 12 게이트로 인정(ceo·eng 줄 c8097ce)", "rationale": "사용자 카드 2026-12-06 21:17 KST, CLAUDE.md §4-3", "phase": "12"},
+    {"decision": "서버 비용은 부분 기간 실측으로 결정, 2026-12 완결 월은 1월 후속", "rationale": "사용자 카드 2026-12-06 14:04 KST", "phase": "12"},
+    {"decision": "Task 2 지금은 못 봄 → 멈춤", "rationale": "사용자 카드 2026-12-07 00:22 KST", "phase": "12"}
   ],
   "uncommitted_files": [],
-  "next_action": "새 세션에서 /plant8:gsd-plan-phase 8 맥락으로 플랜 체커(+Codex 동시)부터. 브랜치 claude/project-thread-00p3x5, PR #344.",
-  "context_notes": "계획 스레드 cmsg_01JxAnD1jDpD9cQroZfV4bYGPLpisKDL5iAvwgkcVYG7pK. 07.4(#341)·07.5·07.6 ROADMAP 줄은 각 계획 스레드가 넣는다(여기선 번호 참조만)."
+  "next_action": "/gsd-execute-phase 12 → safe_resume_gate 확인 → 12-02 Task 2부터: 사용자 숫자 받기(카드) → 실행자 이어 돌림",
+  "context_notes": "실행 브랜치 claude/project-thread-eob07i, draft PR #407(CI 초록). 12-01 완료(SUMMARY 있음). 12-02 SUMMARY는 일부러 없음(eng T1). #407은 12-COST.md 「사용자 결정: A|B」 커밋 전 머지 금지(main 머지=스테이징 배포 전체)."
 }

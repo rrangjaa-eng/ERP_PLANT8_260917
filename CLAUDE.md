@@ -6,8 +6,8 @@
 - 자주 바뀌는 파일(`.planning/*`, 로그)은 @import 금지 — 필요 시 Read.
 
 ## 1. 프로젝트
-- 이름 / 한 줄 설명: PLANT8 ERP — BTL 광고대행사의 프로젝트·지출결의·법인카드·손익 관리 시스템(PHP 인트라넷 대체, 10→30명)
-- 스택: Next.js 16(App Router, RSC + Server Actions via next-safe-action) + TypeScript 6 strict · domain/·repositories/ 4계층 + Drizzle ORM · PostgreSQL(Cloud SQL, 서울) · Cloud Run(서울, 회사 GCP) + Cloud Scheduler + GCS + Secret Manager
+- 이름 / 한 줄 설명: 개인 ERP(저장소 이름은 PLANT8 ERP) — 특정 회사에 묶이지 않는 개인 소유의 프로젝트·지출결의·법인카드·손익 관리 시스템(혼자부터 회사 전체까지 설정으로 크기 조절, PLANT8에는 도입하지 않음)
+- 스택: Next.js 16(App Router, RSC + Server Actions via next-safe-action) + TypeScript 6 strict · domain/·repositories/ 4계층 + Drizzle ORM · PostgreSQL(Cloud SQL, 서울) · Cloud Run(서울, 개인 GCP) + Cloud Scheduler + GCS + Secret Manager
 - 패키지 매니저: pnpm (다른 것 금지)
 - 명령: dev `pnpm dev` · test `pnpm test`(단위→통합→E2E) · lint `pnpm lint`(+ `pnpm typecheck` · `pnpm lint:sql`) · build `pnpm build` — 통합·E2E는 로컬 DB가 필요하다(`pnpm db:dev`)
 - 구조: `docs/ARCHITECTURE.md` · 디자인: `docs/DESIGN.md` — 둘 다 필요할 때 Read (import 금지)

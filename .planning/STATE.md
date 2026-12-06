@@ -5,11 +5,11 @@ milestone_name: 개인 ERP로 전환
 current_phase: 12
 current_phase_name: 기준 정리
 status: executing
-stopped_at: Completed 08-04-PLAN.md
-last_updated: "2026-12-06T12:19:02.302Z"
+stopped_at: Completed 12-01-PLAN.md
+last_updated: "2026-12-06T12:25:37.414Z"
 last_activity: 2026-12-06
 last_activity_desc: Phase 12 execution started
-state_head: c8097ce0e01821e16c49c9b0573c1f90120e21fa
+state_head: 4088ceb9af6eb52923d3acd5c19c2908ac7748f8
 progress:
   total_phases: 7
   completed_phases: 0
@@ -30,8 +30,8 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 12 (기준 정리) — EXECUTING
-Plan: 1 of 2
-Status: Executing Phase 12
+Plan: 2 of 2
+Status: Ready to execute
 Last activity: 2026-12-06 — Phase 12 execution started
 
 ## Performance Metrics
@@ -151,6 +151,7 @@ Last activity: 2026-12-06 — Phase 12 execution started
 | Phase 06 P39 | n/a | 3 tasks | 8 files |
 | Phase 07.1 P20 | 47 min | 3 tasks | 9 files |
 | Phase 08 P01 | 40 min | 3 tasks | 7 files |
+| Phase 12 P01 | 6 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -394,6 +395,7 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-35: 구매 요청 문도 표 전체 게이트(tableGateReason)를 따르고 줄 고르기 바닥 줄은 서버 projectBlockedReason 우선 (카드 ① 2026-10-14)
 - [Phase 07.1]: 07.1-20: 폰 /cards 행동 열 p3로 숨김 + 삭제는 수정 패널 번호 줄 끝(폰 전용) — 공용 파일 0 변경, 06-14 D-1 선례
 - [Phase 08]: 08-01: 통합 시험 뼈대 자리는 countThrough(_rate_limits_id_column)=3(가정 A1) · CEO-3 직원 입력 표 12개 requireRows false
+- [Phase 12]: BASE-02: 회사 전제 결정 줄은 삭제하지 않고 취소선·대체됨(2026-12-05 PLANT8 미도입) 표시만 덧붙임; 메일 발송 계정은 미정으로 중립 표기 — 역사 줄 보존, 확인 안 된 사실을 적지 않음
 
 ### Pending Todos
 
@@ -510,6 +512,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-16T00:36:23.395Z
-Stopped at: Completed 08-04-PLAN.md
+Last session: 2026-12-06T12:25:37.388Z
+Stopped at: Completed 12-01-PLAN.md
 Resume file: None

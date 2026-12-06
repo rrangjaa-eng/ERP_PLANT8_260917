@@ -60,12 +60,12 @@ Phase 15는 관문이다. 써 보기 기록 전부를 분석해 뒤 단계를 �
   3. `.planning/PROJECT.md`·`.planning/STATE.md`·`TODOS.md`·`docs/CUTOVER.md`·`docs/OPERATIONS.md`에 회사 GCP 호스팅·인트라넷 전환·전환일·회사 Google 메일 발송을 지금 사실처럼 말하는 문구가 없다. 지난 검토 기록(`docs/designs/`·`docs/research/`·`docs/inputs/`·v1.0 보관본)은 그대로다 (BASE-02)
   4. 운영·스테이징 서버 두 벌의 실제 월 비용이 사용자에게 보여졌고, 운영 서버를 둘지 내릴지 사용자 결정이 기록돼 있다. 결정 전에는 두 서버가 그대로다 (BASE-03)
 
-**Plans**: 2 plans
+**Plans**: 1/2 plans executed
 
 Plans:
 **Wave 1**
 
-- [ ] 12-01-PLAN.md — BASE-01 기준 표(`12-BASELINE.md`: v1.0 폴더 29개 실측·흐름 7구간·이름 묶임) + BASE-02 다섯 문서 회사 전제 문구 정정 (wave 1, 문서만)
+- [x] 12-01-PLAN.md — BASE-01 기준 표(`12-BASELINE.md`: v1.0 폴더 29개 실측·흐름 7구간·이름 묶임) + BASE-02 다섯 문서 회사 전제 문구 정정 (wave 1, 문서만)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -194,7 +194,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 12. 기준 정리 | 0/TBD | Not started | - |
+| 12. 기준 정리 | 1/2 | In Progress|  |
 | 13. 프로젝트 손익 | 0/TBD | Not started | - |
 | 14. 써 보기 | 0/TBD | Not started | - |
 | 15. 철저 분석 관문 | 0/TBD | Not started | - |

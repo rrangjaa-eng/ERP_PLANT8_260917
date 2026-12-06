@@ -260,8 +260,12 @@ test.describe("결재함 — 지출결의 (05-10)", () => {
     const sheet = lead.getByRole("dialog");
     await expectPreviousRejection(sheet.locator("dt", { hasText: /^지난 반려$/ }), second);
 
+    // 문서 화면은 loading.tsx 경계로 스트리밍된다 — React가 받은 조각을 `<div hidden>`에 둔 채 드러내기를 묶어 미루는 동안(CI 간헐 실패
+    // 12/6 PR #401) 글자 검사는 통과하고 높이는 0이다. 그 창을 1.5초로 늘려 늘 겪게 한다.
+    await delaySuspenseReveal(lead, 1500);
     await lead.goto(`/expenses/${expenseId}`);
     await expectPreviousRejection(lead.locator("dt", { hasText: /^지난 반려$/ }), second);
+    expect(await lead.evaluate(() => (window as unknown as { __revealDelayed?: boolean }).__revealDelayed)).toBe(true);
   });
 });
 
@@ -273,6 +277,27 @@ async function rejectAndResubmit(fx: ExpenseE2E, expenseId: string, reason: stri
   await submitExpense(fx.pm.viewer, { expenseId, expectedVersion: row?.version ?? -1 });
 }
 
+// React 19 스트리밍의 경계 드러내기(`$RV`)를 ms만큼 늦춘다 — 숨은 조각을 재는 경쟁을 재현하는 장치. 처음 받은 함수만 한 번 감싸고,
+// 늦춘 드러내기가 실제로 돌았는지 `__revealDelayed`로 남긴다(React가 이름을 바꾸면 재현이 조용히 꺼지지 않게 호출부가 확인한다).
+async function delaySuspenseReveal(page: import("@playwright/test").Page, ms: number): Promise<void> {
+  await page.addInitScript((delay) => {
+    const marked = window as unknown as { __revealDelayed?: boolean };
+    let reveal: unknown;
+    Object.defineProperty(window, "$RV", {
+      configurable: true,
+      get: () => reveal,
+      set: (fn: (...args: unknown[]) => void) => {
+        if (reveal !== undefined) return;
+        reveal = (...args: unknown[]) =>
+          setTimeout(() => {
+            marked.__revealDelayed = true;
+            fn(...args);
+          }, delay);
+      },
+    });
+  }, ms);
+}
+
 async function expectPreviousRejection(label: import("@playwright/test").Locator, reason: string): Promise<void> {
   await expect(label).toHaveCount(1);
   const value = label.locator("xpath=following-sibling::dd[1]");
@@ -280,7 +305,8 @@ async function expectPreviousRejection(label: import("@playwright/test").Locator
   await expect(lines).toHaveCount(2);
   await expect(lines.nth(0)).toHaveText(reason);
   await expect(lines.nth(1)).toHaveText(new RegExp(`^${"[^·]+"} · \\d{2}-\\d{2} \\d{2}:\\d{2} · 총 2회$`));
-  // 전문이 넘치지 않고 줄바꿈된다(keep-all) — 값 칸 가로 넘침 0 · 여러 줄.
+  // 전문이 넘치지 않고 줄바꿈된다(keep-all) — 값 칸 가로 넘침 0 · 여러 줄. 재기 전에 보이는지 기다린다(숨은 스트리밍 조각은 크기가 0).
+  await expect(value).toBeVisible();
   expect(await value.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   expect(await lines.nth(0).evaluate((element) => element.getBoundingClientRect().height > parseFloat(getComputedStyle(element).lineHeight) * 1.5)).toBe(true);
 }

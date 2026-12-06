@@ -138,6 +138,16 @@ Phase 3 `/design-review` 결과 **26건**(비관리자 11 · 관리자 15, High 
 **검증도 같이**: `--form-max`처럼 정의만 되고 아무도 안 쓰는 토큰이 또 생기지
 않게, 사용처 0인 토큰을 잡는 단위 테스트를 둬라.
 
+## 함정 11 — `loading.tsx` 화면은 글자가 있어도 아직 숨어 있을 수 있다
+
+`loading.tsx`가 있는 화면은 스트리밍된다. React 19.3은 받은 조각을 `<div hidden id="S:n">`에
+넣어 두고 드러내기(`$RV`)를 묶어 최대 수백 ms 미룬다 — `goto`의 load 뒤에도 그렇다. 그동안
+`toHaveCount`·`toHaveText`는 통과하지만(보이는지 안 본다) 크기는 0이다. 그래서
+`getBoundingClientRect`·`scrollWidth` 같은 크기 측정은 **먼저 `toBeVisible()`로 기다린 뒤** 잰다.
+12/6 `expense-inbox.spec.ts` 「지난 반려」가 CI에서 한 번 이렇게 실패했고, 그 테스트는
+드러내기를 1.5초 늦춰(`delaySuspenseReveal`) 이 경쟁을 늘 재현한다. 늦춘 드러내기가 실제로 돌았는지도
+확인하므로(`__revealDelayed`), React가 `$RV` 이름을 바꾸면 재현이 조용히 꺼지지 않고 그 테스트가 빨개진다.
+
 ## /retro — Phase 3 수치 (2026-09-14 ~ 09-21)
 
 | | |

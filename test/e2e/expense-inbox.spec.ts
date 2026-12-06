@@ -265,6 +265,7 @@ test.describe("결재함 — 지출결의 (05-10)", () => {
     await delaySuspenseReveal(lead, 1500);
     await lead.goto(`/expenses/${expenseId}`);
     await expectPreviousRejection(lead.locator("dt", { hasText: /^지난 반려$/ }), second);
+    expect(await lead.evaluate(() => (window as unknown as { __revealDelayed?: boolean }).__revealDelayed)).toBe(true);
   });
 });
 
@@ -276,15 +277,22 @@ async function rejectAndResubmit(fx: ExpenseE2E, expenseId: string, reason: stri
   await submitExpense(fx.pm.viewer, { expenseId, expectedVersion: row?.version ?? -1 });
 }
 
-// React 19 스트리밍의 경계 드러내기(`$RV`)를 ms만큼 늦춘다 — 숨은 조각을 재는 경쟁을 재현하는 장치.
+// React 19 스트리밍의 경계 드러내기(`$RV`)를 ms만큼 늦춘다 — 숨은 조각을 재는 경쟁을 재현하는 장치. 처음 받은 함수만 한 번 감싸고,
+// 늦춘 드러내기가 실제로 돌았는지 `__revealDelayed`로 남긴다(React가 이름을 바꾸면 재현이 조용히 꺼지지 않게 호출부가 확인한다).
 async function delaySuspenseReveal(page: import("@playwright/test").Page, ms: number): Promise<void> {
   await page.addInitScript((delay) => {
+    const marked = window as unknown as { __revealDelayed?: boolean };
     let reveal: unknown;
     Object.defineProperty(window, "$RV", {
       configurable: true,
       get: () => reveal,
       set: (fn: (...args: unknown[]) => void) => {
-        reveal = (...args: unknown[]) => setTimeout(() => fn(...args), delay);
+        if (reveal !== undefined) return;
+        reveal = (...args: unknown[]) =>
+          setTimeout(() => {
+            marked.__revealDelayed = true;
+            fn(...args);
+          }, delay);
       },
     });
   }, ms);

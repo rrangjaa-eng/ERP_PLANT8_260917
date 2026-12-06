@@ -145,7 +145,8 @@ Phase 3 `/design-review` 결과 **26건**(비관리자 11 · 관리자 15, High 
 `toHaveCount`·`toHaveText`는 통과하지만(보이는지 안 본다) 크기는 0이다. 그래서
 `getBoundingClientRect`·`scrollWidth` 같은 크기 측정은 **먼저 `toBeVisible()`로 기다린 뒤** 잰다.
 12/6 `expense-inbox.spec.ts` 「지난 반려」가 CI에서 한 번 이렇게 실패했고, 그 테스트는
-드러내기를 1.5초 늦춰(`delaySuspenseReveal`) 이 경쟁을 늘 재현한다.
+드러내기를 1.5초 늦춰(`delaySuspenseReveal`) 이 경쟁을 늘 재현한다. 늦춘 드러내기가 실제로 돌았는지도
+확인하므로(`__revealDelayed`), React가 `$RV` 이름을 바꾸면 재현이 조용히 꺼지지 않고 그 테스트가 빨개진다.
 
 ## /retro — Phase 3 수치 (2026-09-14 ~ 09-21)
 

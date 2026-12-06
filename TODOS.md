@@ -2,17 +2,17 @@
 
 ## Infrastructure
 
-### Google Workspace SMTP 릴레이 설정 확인
+### 알림 메일 발송 계정 정하기
 
-**What:** 회사 Google 계정으로 알림 메일을 보내기 위한 Workspace SMTP 릴레이(또는 앱 비밀번호 + smtp.gmail.com)의 발송 한도·인증 방식·발신자 주소 정책을 관리자 콘솔에서 확인한다.
+**What:** 알림 메일을 보낼 계정과 SMTP 값 네 개(host·user·password·from)를 정한다 — 발송 계정은 미정. 네 값이 모두 채워지기 전에는 앱이 메일을 보내지 않는다(D-711, `docs/OPERATIONS.md` 「이메일(SMTP) 확인 경로」).
 
-**Why:** D5는 "회사 Google SMTP"로 확정했지만 STACK.md:131은 Gmail SMTP의 한도·스팸 정책 변동을 경고한다. 설정이 막히면 알림 페이즈가 멈춘다.
+**Why:** ~~옛 항목(제목 「Google Workspace SMTP 릴레이 설정 확인」): D5는 "회사 Google SMTP"로 확정했지만 …회사 Google 계정 전제~~ → 대체됨(2026-12-05 — PLANT8 미도입). Gmail SMTP의 한도·스팸 정책은 변동할 수 있다(STACK.md:131) — 어느 계정이든 해당하므로 한도·인증 방식·발신자 주소 정책을 정할 때 확인한다. 설정이 막히면 알림 페이즈가 멈춘다.
 
-**Context:** 환경 변수 4개(host·user·password·from)는 Phase 1에서 정의하고 발송은 알림 페이즈(Phase 6 분할 후 알림 페이즈)에서 활성화한다. 회사 GCP를 다음 주 확보하므로 같은 때 Workspace 관리자에게 확인한다. 확인 결과는 `docs/OPERATIONS.md`의 알림 절에 적는다.
+**Context:** 환경 변수 4개는 Phase 1에서 정의됨, 값은 아직 센티널(`docs/OPERATIONS.md` §9). 확인 결과는 `docs/OPERATIONS.md`의 알림 절에 적는다.
 
 **Effort:** S
 **Priority:** P2
-**Depends on:** 회사 Google Workspace 관리자 권한
+**Depends on:** 사용자 결정(발송 계정)
 
 ### exceljs 유지보수 상태 6개월 재점검
 
@@ -42,7 +42,7 @@
 
 ## Phase 04.4 CEO 리뷰 이연(2026-09-26, Phase 8 전)
 
-리뷰 원문: `docs/designs/plant8-erp-phase04.4-ceo-review-260926.md`. 여섯 항목 모두 Phase 8(전환) 전에 처리한다.
+리뷰 원문: `docs/designs/plant8-erp-phase04.4-ceo-review-260926.md`. 여섯 항목 모두 Phase 8(전환) 전에 처리한다. → 대체됨(2026-12-05 — PLANT8 미도입으로 전환 없음). 아래 항목이 남을지는 운영 서버 결정(BASE-03)에 따른다.
 
 ### 프로덕션 리허설 전 실입력 표를 확인 목록에 더하기 (CEO-3)
 

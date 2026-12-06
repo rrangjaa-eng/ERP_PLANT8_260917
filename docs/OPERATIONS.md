@@ -96,7 +96,7 @@ Cloud Run/구글 엣지가 예약 경로로 취급해 컨테이너까지 도달�
 target=production, sha 입력(비우면 스테이징이 서빙 중인 SHA) → 가드가 그 SHA 이미지가
 Artifact Registry에 있고 스테이징이 실제로 서빙 중인지 확인 → 통과 시 같은 이미지로 배포.
 GitHub Environments·승인 버튼은 없다(D-05, 무료 플랜 비공개 저장소) — 실행 권한은 저장소
-쓰기 협업자로 제한한다. 첫 운영 승격 · 전환일 순서는 [`docs/CUTOVER.md`](CUTOVER.md).
+쓰기 협업자로 제한한다. 첫 운영 승격 순서는 [`docs/CUTOVER.md`](CUTOVER.md)(전환은 PLANT8 미도입으로 없다).
 
 **실패 시:** 카나리(0% → 검증 → 승격) 단계는 없다 — 새 리비전은 스모크 **전에** 이미
 100% 트래픽을 받는다. 그래서 스모크 실패는 나쁜 리비전이 서빙 중이라는 뜻이고,
@@ -162,7 +162,7 @@ account:reset --email …` / `pnpm account:unlock --email …`. 운영에서는 
 
 **Claude 검증 계정(2026-09-22 사용자 승인).** Claude Code 클라우드 세션이 스테이징·
 프로덕션 화면을 직접 확인해야 할 때는 `account.yml`(action=create, role=role-sysadmin)로
-`claude-verify-<YYYYMMDD>@plant8.co.kr` 관리자 계정을 만들어 쓰고, 검증이 끝나면 같은
+`claude-verify-<YYYYMMDD>@<도메인>` 관리자 계정을 만들어 쓰고, 검증이 끝나면 같은
 워크플로의 `reset`으로 세션을 만료시킨 뒤 `/admin/people`에서 보관한다. 실계정 비밀번호를
 세션에 넘기지 않는다. GCP 쪽 점검(조직 정책·SA 역할 원문)은
 세션이 gcloud를 직접 쓰지 않고 `verify.yml`(workflow_dispatch, WIF)을 띄워 로그를 읽는다 —
@@ -200,7 +200,7 @@ WIF 풀·프로바이더, 서비스 계정 5개(배포자 + 환경별 런타임�
 
 접미사 규칙(`{base}-{env}`), 생성 주체는 `deploy.sh`(없으면 생성, 있으면 재사용). SMTP
 4개(`SMTP_HOST`·`SMTP_USER`·`SMTP_PASSWORD`·`SMTP_FROM`)는 정의만 하고 값은 센티널
-(`__unset__`) — Workspace SMTP 릴레이 확인 결과는 이 절에 추가한다(TODOS.md 참고, 확인
+(`__unset__`) — 발송 계정(미정)이 정해지면 그 확인 결과를 이 절에 추가한다(TODOS.md 참고, 확인
 전).
 
 **시크릿 버전은 삭제·비활성화하지 않는다.** `app-data-key-v1-{env}`를 잃으면 Phase 3
@@ -239,7 +239,7 @@ openssl rand -base64 32 | gcloud secrets versions add app-data-key-v1-prod    --
 
 ### 이메일(SMTP) 확인 경로
 
-Workspace 관리자에게 확인할 네 가지: 발송 주소(`SMTP_FROM`) · 인증 방식(앱 비밀번호 또는 Workspace SMTP 릴레이) · 사용자별 일 발송 한도 · 호스트·포트(587, STARTTLS). 확인된 값은 기존 비밀 네 개(`smtp-host-{env}`·`smtp-user-{env}`·`smtp-password-{env}`·`smtp-from-{env}`)에 새 버전으로 넣는다 — 값은 문서·명령줄에 적지 않고 표준 입력으로 붙여넣는다(Ctrl-D로 끝):
+발송 계정을 정할 때 확인할 네 가지: 발송 주소(`SMTP_FROM`) · 인증 방식(앱 비밀번호 또는 SMTP 릴레이) · 사용자별 일 발송 한도 · 호스트·포트(587, STARTTLS). 확인된 값은 기존 비밀 네 개(`smtp-host-{env}`·`smtp-user-{env}`·`smtp-password-{env}`·`smtp-from-{env}`)에 새 버전으로 넣는다 — 값은 문서·명령줄에 적지 않고 표준 입력으로 붙여넣는다(Ctrl-D로 끝):
 `gcloud secrets versions add smtp-password-{env} --project="$PROJECT" --data-file=-`
 네 값이 모두 채워지기 전(하나라도 `__unset__`)에는 앱이 이메일을 보내지 않고 시스템 상태 「이메일」이 `미설정`이다(D-711). 첫 설정 뒤 스테이징에서 본인에게 1통 받아 확인한다.
 
@@ -295,6 +295,6 @@ base64 -i ~/.codex/auth.json | tr -d '\n'                                # macOS
 
 ## 14. 백업·복원 (OPS-03)
 
-자동 백업은 `deploy.sh`가 켠다(`--backup-start-time=18:00` UTC · `--retained-backups-count=7`, 확인: `gcloud sql instances describe plant8-{env}-db --format='value(settings.backupConfiguration)'`). PITR은 전환 전에 켠다([`CUTOVER.md`](CUTOVER.md) §1) — 켠 뒤 특정 시점 복원(클론)은 RESTORE §3, 자동 백업 복원은 하루 1회 단위라 그 뒤 입력은 사라진다.
+자동 백업은 `deploy.sh`가 켠다(`--backup-start-time=18:00` UTC · `--retained-backups-count=7`, 확인: `gcloud sql instances describe plant8-{env}-db --format='value(settings.backupConfiguration)'`). PITR을 켤지는 운영 서버 결정(BASE-03) 뒤 따로 정한다(TODOS.md 「PITR 켜기 사용자 결정 (CEO-8)」, 켜는 절차는 [`CUTOVER.md`](CUTOVER.md) §1) — 켠 뒤 특정 시점 복원(클론)은 RESTORE §3, 자동 백업 복원은 하루 1회 단위라 그 뒤 입력은 사라진다.
 리허설: Actions `restore-rehearsal.yml`을 main에서 실행(production은 `confirm_production`에 `plant8-prod-db`) → 임시 `plant8-{env}-rehearsal-<실행 id>-<시도>`에 최신 백업 복원 → `plant8-{env}-restore` Job 확인 → 삭제 → 그 환경 DB에 기록.
 결과는 `/admin/system-status` 「복원 리허설」과 Actions 요약 — 기록 단계 전 이른 실패(WIF 인증 등)는 화면에 남지 않아 이전 결과가 최신처럼 보인다, Actions 실행 결과를 먼저 본다. 남은 임시 인스턴스 정리와 실제 사고 복원은 [`docs/RESTORE.md`](RESTORE.md). 확인증 파기(CERT-02)는 Cloud Scheduler가 월 1회 자동 실행한다(처음은 dry-run, 그동안 월 1회 수동 `--apply`는 계속 · 모드 파일 `infra/purge-certs-auto.mode` · 적용 전환은 사용자 머지 PR) — 절차 · 35일 감시 · 백업 복원 뒤 `--apply`는 [`docs/CERT-PURGE.md`](CERT-PURGE.md).

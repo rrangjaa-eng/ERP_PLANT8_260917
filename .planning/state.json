@@ -1,83 +1,48 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v2.0",
+  "milestone": "v2.0 — 개인 ERP로 전환",
   "phases": [
     {
-      "number": "1",
-      "name": "배포 스켈레톤·로그인",
-      "status": "complete"
-    },
-    {
-      "number": "2",
-      "name": "디자인 시스템·앱 셸",
-      "status": "complete"
-    },
-    {
-      "number": "3",
-      "name": "권한·설정·마스터 (관리자 운영 콘솔)",
-      "status": "complete"
-    },
-    {
-      "number": "4",
-      "name": "프로젝트·견적 원장",
-      "status": "complete"
-    },
-    {
-      "number": "04.1",
-      "name": "결재 모듈·연차",
-      "status": "complete"
-    },
-    {
-      "number": "04.2",
-      "name": "알림·공휴일 기반",
-      "status": "complete"
-    },
-    {
-      "number": "04.4",
-      "name": "복원 리허설·로그인 상태",
-      "status": "complete"
-    },
-    {
-      "number": "5",
-      "name": "지출결의·결재·연차",
+      "number": "12",
+      "name": "기준 정리",
       "status": "pending"
     },
     {
-      "number": "6",
-      "name": "지급·증빙·법인카드·구매 요청 (경영관리)",
-      "status": "in_progress"
-    },
-    {
-      "number": "7",
-      "name": "공휴일·지급일·마감·알림 + 전 메뉴 권한 검수",
-      "status": "pending"
-    },
-    {
-      "number": "8",
-      "name": "전환",
-      "status": "in_progress"
-    },
-    {
-      "number": "9",
+      "number": "13",
       "name": "프로젝트 손익",
       "status": "pending"
     },
     {
-      "number": "10",
-      "name": "팀 손익·연간 목표·인센티브·화면 항목 추가",
+      "number": "14",
+      "name": "써 보기",
       "status": "pending"
     },
     {
-      "number": "11",
-      "name": "기타소득 확인증",
+      "number": "15",
+      "name": "철저 분석 관문",
+      "status": "pending"
+    },
+    {
+      "number": "16",
+      "name": "PLANT8 분리",
+      "status": "pending"
+    },
+    {
+      "number": "17",
+      "name": "크기 조절",
+      "status": "pending"
+    },
+    {
+      "number": "18",
+      "name": "새 기능",
       "status": "pending"
     }
   ],
   "next": {
-    "command": "/gsd:discuss-phase",
-    "label": "Discuss the first phase",
-    "reason": "Project initialized — plan your first phase"
+    "command": "/gsd:progress --next",
+    "label": "Advance to the next step (plan phase 12)",
+    "reason": "Phase 12 of 7 — needs a plan"
   },
-  "updated_at": "2026-12-05T13:20:37.575Z"
+  "updated_at": "2026-12-06T04:06:38.488Z"
 }

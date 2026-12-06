@@ -12,8 +12,8 @@
 #   2) git push --force/-f/+refspec 차단. --force-with-lease는 경고만(차단 아님).
 #   3) 커밋 접두어 docs/feat/fix/chore 외(test/style/perf/refactor…)는 경고만.
 #      접두어 자체가 없으면 차단하되 Merge/Revert 제목, -m/-F 없는 commit, -F 파일은 항상 통과.
-#   4) Codex는 디자인 검토에서만(사용자 결정 2026-10-01) — 세션 스킬 기록(plant8-skill-gate)에
-#      design-review·plan-design-review가 있을 때만 codex 실행을 허용한다(R3).
+#   4) Codex는 디자인·계획 검토에서만(사용자 결정 2026-10-01·2026-12-05) — 세션 스킬 기록(plant8-skill-gate)에
+#      design-review·plan-design-review·plan-ceo-review·plan-eng-review·gsd-plan-phase가 있을 때만 codex 실행을 허용한다(R3).
 set -uo pipefail
 # 로케일 고정: 셸·grep·sed는 바이트 단위(C)로 돌리고, 한글 판정은 모두 jq(항상 UTF-8)로 한다.
 # 사용자 로케일(C.UTF-8 등)에 따라 결과가 바뀌지 않게 한다.
@@ -61,17 +61,17 @@ finish() {
   exit 0
 }
 
-# --- R3: Codex는 디자인 검토에서만 (사용자 결정 2026-10-01) ------------------------
+# --- R3: Codex는 디자인·계획 검토에서만 (사용자 결정 2026-10-01·2026-12-05) ------------------------
 # 1차 차단은 gstack codex_reviews disabled(scripts/install-gstack.sh)다. 이 규칙은 그 설정을 따르지
 # 않는 경로(/codex·/office-hours·/spec 등, 손으로 친 codex)를 막는다. 허용 = 이 세션의 스킬 기록
-# (plant8-skill-gate.sh record-skill이 쓰는 세션 전체 파일)에 design-review나 plan-design-review가
-# 있을 때. 한계: 기록은 세션 단위라 디자인 검토 뒤 같은 세션의 codex 호출은 통과한다.
-CODEX_MSG='Codex는 디자인 검토(/design-review·/plan-design-review)에서만 쓴다(CLAUDE.md §6, 사용자 결정 2026-10-01). 그 밖의 검토는 Claude 독립 검토로.'
+# (plant8-skill-gate.sh record-skill이 쓰는 세션 전체 파일)에 design-review·plan-design-review·
+# plan-ceo-review·plan-eng-review·gsd-plan-phase가 있을 때. 한계: 기록은 세션 단위라 해당 검토 뒤 같은 세션의 codex 호출은 통과한다.
+CODEX_MSG='Codex는 디자인 검토(/design-review·/plan-design-review)와 계획 검토(/plan-ceo-review·/plan-eng-review·/gsd-plan-phase 플랜 체커)에서만 쓴다(CLAUDE.md §6, 사용자 결정 2026-10-01·2026-12-05). 코드 /review 등 그 밖의 검토는 Claude 독립 검토로.'
 codex_allowed() {
   local session
   session="$(printf '%s' "$payload" | jq -r '.session_id // empty' 2>/dev/null)"
   [ -n "$session" ] || return 1
-  grep -Eqx '(design-review|plan-design-review)' "${TMPDIR:-/tmp}/plant8-skill-gate/${session}.skills" 2>/dev/null
+  grep -Eqx '(design-review|plan-design-review|plan-ceo-review|plan-eng-review|gsd-plan-phase)' "${TMPDIR:-/tmp}/plant8-skill-gate/${session}.skills" 2>/dev/null
 }
 
 # --- 사용자 승인 판정 (R7·R8) ------------------------------------------------

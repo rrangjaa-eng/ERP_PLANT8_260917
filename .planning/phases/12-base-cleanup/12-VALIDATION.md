@@ -41,12 +41,12 @@ created: "2026-12-06"
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
 | 12-01-01 | 01 | 1 | BASE-01, BASE-02 | T-12-05 | 고정 시험 유지 | shell + unit | 05 줄·B7·C1 대조 + CUTOVER 머리 안내 블록 + `pnpm vitest run --project unit test/unit/docs-limits.test.ts test/unit/deploy/cutover-workflow.test.ts` | ❌ W0(`12-BASELINE.md`, 태스크가 만듦) | ⬜ pending |
-| 12-01-02 | 01 | 1 | BASE-01 | — | N/A | shell | 표 A 29폴더 `plan= summ= verif=`·`x= open=` 재측정 일치, 표에 적은 코드 경로 존재 + B1~B7, 시드 4곳 줄 원문·TRY-08·「정적 판독」 | ❌ W0 | ⬜ pending |
-| 12-01-03 | 01 | 1 | BASE-02 | T-12-01, T-12-02 | 공개 저장소에 GCP 프로젝트 ID·12자리 숫자 없음, 보관본·지난 검토 기록 불변 | shell + unit | 회사 전제·전환일 줄 대체 표시 없이 0건, OPERATIONS ≤300·CUTOVER ≤200, 식별자 패턴 0건, vitest 3파일(+ `test/unit/ci-guard.test.ts`), diff `.md`만·제외 경로 0건 | ✅ | ⬜ pending |
+| 12-01-02 | 01 | 1 | BASE-01 | — | N/A | shell | 표 A 29폴더 `plan= summ= verif=`·`x= open=` 재측정 일치, 표에 적은 코드 경로 존재 + B1~B7, 시드 4곳 줄 원문·TRY-08·「정적 판독」, C5 「기획본부」 줄(증빙 본부 공개 `domain/evidence-records/index.ts`)·TRY-08 + 09·10·11 줄 「현재 구현 위치」 | ❌ W0 | ⬜ pending |
+| 12-01-03 | 01 | 1 | BASE-02 | T-12-01, T-12-02 | 공개 저장소에 GCP 프로젝트 ID·12자리 숫자 없음, 보관본·지난 검토 기록 불변 | shell + unit | 회사 전제·전환일·「전환 후」 줄 대체 표시 없이 0건(PROJECT.md Out of Scope 「도입하지 않는다」 줄 허용), OPERATIONS ≤300·CUTOVER ≤200, 식별자 패턴 0건, RESEARCH Open Questions 6개 RESOLVED, vitest 3파일(+ `test/unit/ci-guard.test.ts`), diff `.md`만·제외 경로 0건 | ✅ | ⬜ pending |
 | 12-02-01 | 02 | 2 | BASE-03 | T-12-08, T-12-09 | 금액마다 실측/환산/추정/목표 표시, 식별자 없음 | shell | `12-COST.md` 표시 없는 금액 줄 0건·식별자 0건·출처 경로 존재 | ❌ W0(`12-COST.md`, 태스크가 만듦) | ⬜ pending |
-| 12-02-02 | 02 | 2 | BASE-03 | T-12-07 | 청구 조회 우회 없음 | manual | 사용자 카드 입력(기간·크레딧 전 합계) — 아래 Manual-Only | — | ⬜ pending |
-| 12-02-03 | 02 | 2 | BASE-03 | — | 실측 없으면 카드 안 엶 | manual | 사용자 결정 카드 — 아래 Manual-Only | — | ⬜ pending |
-| 12-02-04 | 02 | 2 | BASE-03 | T-12-06 | 서버 변경 명령 없음(결정 전후 그대로) | shell + unit | `사용자 결정:` 줄·날짜 붙은 실측·환산, OPERATIONS ≤300·`12-COST.md` 가리킴·PITR 항목 BASE-03, docs-limits, diff에 scripts·infra·.github·db 0건 | ❌ W0 | ⬜ pending |
+| 12-02-02 | 02 | 2 | BASE-03 | T-12-07 | 청구 조회 우회 없음 | manual | 메인 세션이 여는 사용자 카드 입력(기간·통화·크레딧 전 합계·Cloud SQL 필수, 완결 월 있음/없음) — 아래 Manual-Only | — | ⬜ pending |
+| 12-02-03 | 02 | 2 | BASE-03 | — | 실측 없으면 카드 안 엶, 보류·기타면 멈춤 | manual | 메인 세션이 여는 사용자 결정 카드(A·B만 진행) — 아래 Manual-Only | — | ⬜ pending |
+| 12-02-04 | 02 | 2 | BASE-03 | T-12-06 | 서버 변경 명령 없음(결정 전후 그대로) | shell + unit | `사용자 결정: A·B` 줄·날짜 붙은 실측·통화·Cloud SQL 실측·`완결 월 실측:` 줄(없으면 「월 실측 아님」 환산 표시)·스테이징 자동 배포 사실·환산, OPERATIONS ≤300·`12-COST.md` 가리킴·PITR 항목 BASE-03, docs-limits, diff에 scripts·infra·.github·db·제외 경로 0건 | ❌ W0 | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 *Task ID 확정(플래너, 2026-12-06). 12-02는 12-01과 같은 `docs/OPERATIONS.md`·`TODOS.md`를 고치므로 wave 2.*
@@ -67,8 +67,8 @@ created: "2026-12-06"
 
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
-| 두 서버의 실제 월 비용 | BASE-03 | 세션에 청구 조회 자격이 없다(`gcloud billing projects describe` → CREDENTIALS_MISSING, 12-RESEARCH.md) | 사용자가 휴대폰으로 GCP 콘솔 청구 보고서를 열어 지난달·이번 달 합계를 서비스별로 읽어 준다 |
-| 운영 서버를 둘지 내릴지 | BASE-03 | 사용자 결정 | 결정 카드로 받고 `12-COST.md` §6에 `사용자 결정:` 줄로 남긴다 |
+| 두 서버의 실제 월 비용 | BASE-03 | 세션에 청구 조회 자격이 없다(`gcloud billing projects describe` → CREDENTIALS_MISSING, 12-RESEARCH.md) | 메인(오케스트레이터) 세션이 카드를 연다(서브에이전트 실행자는 체크포인트에서 반환). 사용자가 휴대폰으로 GCP 콘솔 청구 보고서를 열어 기간·통화·크레딧 전 합계·서비스별 금액(Cloud SQL 필수)과 완결 월 합계(없으면 「없음」)를 읽어 준다 |
+| 운영 서버를 둘지 내릴지 | BASE-03 | 사용자 결정 | 메인 세션이 결정 카드로 받고 A·B면 `12-COST.md` §6에 `사용자 결정:` 줄로 남긴다. 보류·기타는 「결정 보류」로 적고 멈춘다(BASE-03 미완료) |
 
 ---
 

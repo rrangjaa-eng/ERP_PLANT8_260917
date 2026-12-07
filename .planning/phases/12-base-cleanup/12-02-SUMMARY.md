@@ -18,7 +18,7 @@ actuals:
   tokens: 3400
   tasks: 4
   commits: 5
-plan_head_before: 0417b08d63cdf209376174799c0847030f31a3e0
+plan_head_before: 0417b08d63cd
 
 key-files:
   created:

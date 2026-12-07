@@ -4,17 +4,17 @@ milestone: v2.0
 milestone_name: 개인 ERP로 전환
 current_phase: 12
 current_phase_name: 기준 정리
-status: executing
-stopped_at: Completed 12-01-PLAN.md
-last_updated: "2026-12-06T12:25:37.414Z"
+status: verifying
+stopped_at: "Completed 12-02-PLAN.md (BASE-03 미완료: 추정 기반, B 위임 확인 대기)"
+last_updated: "2026-12-07T14:42:28.733Z"
 last_activity: 2026-12-06
 last_activity_desc: Phase 12 execution started
-state_head: 4088ceb9af6eb52923d3acd5c19c2908ac7748f8
+state_head: f4547090b5f3f0ff8f4e44fc60f10ac73faa1ff5
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 2
-  completed_plans: 0
+  completed_plans: 2
   percent: 0
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 
 Phase: 12 (기준 정리) — EXECUTING
 Plan: 2 of 2
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-06 — Phase 12 execution started
 
 ## Performance Metrics
@@ -152,6 +152,7 @@ Last activity: 2026-12-06 — Phase 12 execution started
 | Phase 07.1 P20 | 47 min | 3 tasks | 9 files |
 | Phase 08 P01 | 40 min | 3 tasks | 7 files |
 | Phase 12 P01 | 6 min | 3 tasks | 7 files |
+| Phase 12 P02 | ~2h(멈춤 포함) | 4 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -396,6 +397,8 @@ Recent decisions affecting current work:
 - [Phase 07.1]: 07.1-20: 폰 /cards 행동 열 p3로 숨김 + 삭제는 수정 패널 번호 줄 끝(폰 전용) — 공용 파일 0 변경, 06-14 D-1 선례
 - [Phase 08]: 08-01: 통합 시험 뼈대 자리는 countThrough(_rate_limits_id_column)=3(가정 A1) · CEO-3 직원 입력 표 12개 requireRows false
 - [Phase 12]: BASE-02: 회사 전제 결정 줄은 삭제하지 않고 취소선·대체됨(2026-12-05 PLANT8 미도입) 표시만 덧붙임; 메일 발송 계정은 미정으로 중립 표기 — 역사 줄 보존, 확인 안 된 사실을 적지 않음
+- [Phase 12]: BASE-03 결정 근거는 청구 실측이 아니라 공개 요금표 추정(사용자 지시 2026-12-07 23:26 KST 「추정값으로 해」) — 청구 실측은 TODOS 후속
+- [Phase 12]: BASE-03 운영 서버 B(내리기로 정함, 실행은 따로 지시)는 밤 위임 추천안으로 기록 — 사용자 아침 확인 대기, 카드 없음
 
 ### Pending Todos
 
@@ -512,6 +515,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-06T12:25:37.388Z
-Stopped at: Completed 12-01-PLAN.md
+Last session: 2026-12-07T14:42:28.709Z
+Stopped at: Completed 12-02-PLAN.md (BASE-03 미완료: 추정 기반, B 위임 확인 대기)
 Resume file: None

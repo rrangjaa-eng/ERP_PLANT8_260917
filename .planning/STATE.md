@@ -6,10 +6,10 @@ current_phase: 12
 current_phase_name: 기준 정리
 status: verifying
 stopped_at: "Completed 12-02-PLAN.md (BASE-03 미완료: 추정 기반, B 위임 확인 대기)"
-last_updated: "2026-12-07T14:49:06.246Z"
+last_updated: "2026-12-07T15:17:41.363Z"
 last_activity: 2026-12-06
 last_activity_desc: Phase 12 execution started
-state_head: 07df41afd4862d747d6e52d81de46d0bbc06d514
+state_head: f97c78efa74fc8bf61bc00a594f3b4277c811710
 progress:
   total_phases: 7
   completed_phases: 0
@@ -465,6 +465,7 @@ Recent decisions affecting current work:
 | 261022-cwp | 07 사후 검토 main 결함 4건 — 설정 첫 저장 이전 값=기본값 · 결재선 바뀌지 않은 빈 부서 칸 기록 안 함 · 원가율 공백=비움 · role-smoke 최종 경로 단언 | 2026-10-22 | 2c8dfed | [261022-cwp-07-post-review-main-defect-fixes-setting](./quick/261022-cwp-07-post-review-main-defect-fixes-setting/) |
 | 261026-4xy | C-86 실물 견본 서식 인식 고침(비씨 xlsx·신한 회계양식·홈택스 승인번호) | 2026-10-26 | 4c9f1a1 | [261026-4xy-c86-real-sample-format-fixes](./quick/261026-4xy-c86-real-sample-format-fixes/) |
 | 46 | 12-02 SUMMARY plan_head_before 짧은 해시 — 식별자 검사([0-9]{12}) 오탐 제거 | 2026-12-07 | 07df41af | — |
+| 47 | BASE-03 사용자 결정 카드 B 반영(12-COST §6·STATE·TODOS) | 2026-12-07 | f97c78ef | — |
 
 ### Roadmap Evolution
 

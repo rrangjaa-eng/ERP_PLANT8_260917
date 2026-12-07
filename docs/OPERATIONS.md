@@ -42,7 +42,7 @@ better-auth의 Origin 검사에 걸려 403이 난다 — 북마크·안내는 �
 1. 두 환경 합계가 $30 안팎인가 — 넘으면 스테이징 Cloud SQL부터 줄인다(중지/축소)
 2. 비용의 대부분이 Cloud SQL인가 — 아니라면 예상 밖 항목이 있다는 뜻이다
    (Artifact Registry 누적, Logging 수집량 등)
-3. 첫 확인 대상은 2026년 9월분(10월 초 확정). 9월은 월중 시작이라 일할 계산된다
+3. 비용 추정과 운영 서버 결정(BASE-03): `.planning/phases/12-base-cleanup/12-COST.md` — 청구 실측은 첫 완결 월(2026-12) 마감 뒤 덧붙인다
 
 **배포자 SA 권한 축소(01-08):** `gha-deployer`는 부트스트랩이 8개 admin 역할을
 넓게 부여한 상태다(`run.admin` `cloudsql.admin` `secretmanager.admin`

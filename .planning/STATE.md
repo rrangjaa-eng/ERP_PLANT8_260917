@@ -398,7 +398,7 @@ Recent decisions affecting current work:
 - [Phase 08]: 08-01: 통합 시험 뼈대 자리는 countThrough(_rate_limits_id_column)=3(가정 A1) · CEO-3 직원 입력 표 12개 requireRows false
 - [Phase 12]: BASE-02: 회사 전제 결정 줄은 삭제하지 않고 취소선·대체됨(2026-12-05 PLANT8 미도입) 표시만 덧붙임; 메일 발송 계정은 미정으로 중립 표기 — 역사 줄 보존, 확인 안 된 사실을 적지 않음
 - [Phase 12]: BASE-03 결정 근거는 청구 실측이 아니라 공개 요금표 추정(사용자 지시 2026-12-07 23:26 KST 「추정값으로 해」) — 청구 실측은 TODOS 후속
-- [Phase 12]: BASE-03 운영 서버 B(내리기로 정함, 실행은 따로 지시)는 밤 위임 추천안으로 기록 — 사용자 아침 확인 대기, 카드 없음
+- [Phase 12]: BASE-03 운영 서버 B(내리기로 정함, 실행은 따로 지시)는 밤 위임 추천안으로 기록한 뒤 사용자가 결정 카드로 확인(2026-12-08 00:17 KST)
 
 ### Pending Todos
 

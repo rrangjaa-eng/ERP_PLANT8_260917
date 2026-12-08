@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: 개인 ERP로 전환
-current_phase: 12
-current_phase_name: 기준 정리
-status: verifying
+current_phase: 13
+current_phase_name: 프로젝트 손익
+status: executing
 stopped_at: "Completed 12-02-PLAN.md (BASE-03 미완료: 추정 기반, B 위임 확인 대기)"
-last_updated: "2026-12-08T00:38:46.108Z"
-last_activity: 2026-12-06
-last_activity_desc: Phase 12 execution started
-state_head: d7d70da600112e18a7188410e867079c9e5de5f4
+last_updated: "2026-12-08T13:14:52.118Z"
+last_activity: 2026-12-08
+last_activity_desc: Phase 13 execution started
+state_head: 82fddb3f42c3ba0f5c1fb535dcef86df6bca45ab
 progress:
   total_phases: 7
   completed_phases: 0
-  total_plans: 2
+  total_plans: 12
   completed_plans: 2
   percent: 0
 ---
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-05)
 
 **Core value:** 코드 수정 없이 설정만 바꿔 어느 회사에서든 그 회사 규칙에 맞춰 바로 쓴다. 기능과 이식성이 부딪히면 이식성을 택한다.
-**Current focus:** Phase 12 — 기준 정리
+**Current focus:** Phase 13 — 프로젝트 손익
 
 ## Current Position
 
-Phase: 12 (기준 정리) — EXECUTING
-Plan: 2 of 2
-Status: Phase complete — ready for verification
-Last activity: 2026-12-06 — Phase 12 execution started
+Phase: 13 (프로젝트 손익) — EXECUTING
+Plan: 1 of 10
+Status: Executing Phase 13
+Last activity: 2026-12-08 — Phase 13 execution started
 
 ## Performance Metrics
 

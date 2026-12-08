@@ -5,16 +5,16 @@ milestone_name: 개인 ERP로 전환
 current_phase: 13
 current_phase_name: 프로젝트 손익
 status: executing
-stopped_at: Completed 13-04-PLAN.md (independent DOM audit pending)
-last_updated: "2026-12-08T15:38:05.821Z"
+stopped_at: Completed 13-05-PLAN.md
+last_updated: "2026-12-08T16:48:05.537Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 13 execution started
-state_head: e1ed5cf7c193e7521e3b6e593d7af9c632163215
+state_head: 4f7922f6b39159314cec506491ac766259da337e
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 12
-  completed_plans: 5
+  completed_plans: 6
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 13 (프로젝트 손익) — EXECUTING
-Plan: 4 of 10
+Plan: 5 of 10
 Status: Ready to execute
 Last activity: 2026-12-08 — Phase 13 execution started
 
@@ -156,6 +156,7 @@ Last activity: 2026-12-08 — Phase 13 execution started
 | Phase 13 P01 | 24min | 3 tasks | 12 files |
 | Phase 13 P03 | 37m | 2 tasks | 18 files |
 | Phase 13 P04 | 50m | 3 tasks | 19 files |
+| Phase 13 P05 | 68m | 3 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -408,6 +409,10 @@ Recent decisions affecting current work:
 - [Phase 13]: 13-03: PnlNumbers({dto, thresholdPercent, pmName}) — DTO에 기준선 · PM 이름이 없어 page가 넘긴다(13-05 · 13-06 참고)
 - [Phase 13]: 13-04: 인쇄 확정 실행가 칸 = DTO confirmedCostKrw(P1), 인쇄 손익 절 문턱은 loadProjectPnl 하나
 - [Phase 13]: 13-04: /projects 수익 두 열 머리글만 (실행가) — 값·SQL·정렬·합계 줄 라벨 불변(U3·U3a)
+- [Phase 13]: 13-05: 근거 표는 ui/table Table(groupBy) — StaticTable에 그룹 머리글 줄이 없다(768은 5열, 13-06 감사)
+- [Phase 13]: 13-05: 숨긴 증빙은 `비공개 증빙 있음` 0/1 한 줄(건수 없음), 05 파일은 보이는 것만 센다
+- [Phase 13]: 13-05: 선택 링크 밑줄 = SYSTEM §6-1 DC-11 결(1px · hover 2px · 현재 700 + 2px)
+- [Phase 13]: 13-05: 카드 사용 하위 행에는 확인 낱말 없음(확인 기록 표 없음)
 
 ### Pending Todos
 
@@ -528,6 +533,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-08T15:28:36.547Z
-Stopped at: Completed 13-04-PLAN.md (independent DOM audit pending)
+Last session: 2026-12-08T16:48:05.497Z
+Stopped at: Completed 13-05-PLAN.md
 Resume file: None

@@ -57,7 +57,7 @@ import { countMoneyAttachments, moneyBlockedReason } from "@/domain/projects/mon
 import { DocumentsSection } from "./documents-section";
 import { PnlNumbers } from "@/app/(app)/pnl/_components/pnl-numbers";
 import { PnlLoadError } from "@/app/(app)/pnl/_components/pnl-numbers-client";
-import type { PnlSummaryDto } from "@/domain/pnl/access";
+import { pnlAccess, type PnlSummaryDto } from "@/domain/pnl/access";
 
 // SYSTEM.md §6-2 상세 화면 — 이 리포의 첫 목록/상세 분리 화면. 네 숫자 줄
 // (PNL-01)은 아직 없다(Phase 9). 매출 섹션은 04-02가 더한다. WR-07: 인증 검사를
@@ -180,7 +180,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
     pnl = await loadProjectPnl(session.viewer, project.id);
   } catch (error: unknown) {
     log.error("project.pnl_failed", { projectId: project.id, message: error instanceof Error ? error.message : String(error) });
-    pnl = (await can(session.viewer, "pnl", "view")) ? "error" : null;
+    pnl = (await pnlAccess(session.viewer)).view ? "error" : null;
   }
   const pnlThresholdPercent = pnl && pnl !== "error" ? await getSettingValue(PROJECT_PROFIT_RATE_THRESHOLD) : 0;
   // /qa ISSUE-002 · /design-review — 「프로젝트 복사」는 목록 등록 진입점과 같은 규칙(업무 범위로 좁힌 팀 · 담당 PM).

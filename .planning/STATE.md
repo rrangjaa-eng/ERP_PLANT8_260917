@@ -5,16 +5,16 @@ milestone_name: 개인 ERP로 전환
 current_phase: 13
 current_phase_name: 프로젝트 손익
 status: executing
-stopped_at: Completed 13-01-PLAN.md
-last_updated: "2026-12-08T13:50:37.715Z"
+stopped_at: Completed 13-03-PLAN.md
+last_updated: "2026-12-08T14:29:45.426Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 13 execution started
-state_head: 3472da88aaf2e1ea1fba43e57a77b05071f75d65
+state_head: 5dc71fec566d03c9d04e03243acb973b3423c27f
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 12
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 13 (프로젝트 손익) — EXECUTING
-Plan: 2 of 10
+Plan: 3 of 10
 Status: Ready to execute
 Last activity: 2026-12-08 — Phase 13 execution started
 
@@ -154,6 +154,7 @@ Last activity: 2026-12-08 — Phase 13 execution started
 | Phase 12 P01 | 6 min | 3 tasks | 7 files |
 | Phase 12 P02 | ~2h(멈춤 포함) | 4 tasks | 3 files |
 | Phase 13 P01 | 24min | 3 tasks | 12 files |
+| Phase 13 P03 | 37m | 2 tasks | 18 files |
 
 ## Accumulated Context
 
@@ -402,6 +403,8 @@ Recent decisions affecting current work:
 - [Phase 12]: BASE-03 운영 서버 B(내리기로 정함, 실행은 따로 지시)는 밤 위임 추천안으로 기록한 뒤 사용자가 결정 카드로 확인(2026-12-08 00:17 KST)
 - [Phase 13]: 13-01: 줄 없는 문서 금액은 C이고 pnlDocVisibility가 모두 보일 때만 — 회사 전체 계급은 카드 범위도 전체(카드 목록과 같은 판정)
 - [Phase 13]: 13-01: PnlTotalsDto는 access.ts에서 registerDto, PnlUncomputableDto는 누수 스캔 대응 표(PnlSummaryDto 원소)
+- [Phase 13]: 13-03: 수익금 = 매출 기준 − 확정 비용(U2), 상세 정보 면 손익 섹션 제거 — S1 블록만(Q5)
+- [Phase 13]: 13-03: PnlNumbers({dto, thresholdPercent, pmName}) — DTO에 기준선 · PM 이름이 없어 page가 넘긴다(13-05 · 13-06 참고)
 
 ### Pending Todos
 
@@ -522,6 +525,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-08T13:50:37.678Z
-Stopped at: Completed 13-01-PLAN.md
+Last session: 2026-12-08T14:29:45.382Z
+Stopped at: Completed 13-03-PLAN.md
 Resume file: None

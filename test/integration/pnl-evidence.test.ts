@@ -183,6 +183,15 @@ describe("근거 화면 한 길(13-05 Task 1)", () => {
     expect(await statusOf(concurrent)).toBe("settling");
     expect(await statusChanges(concurrent)).toBe(concurrentBefore + 1);
   }, 90_000);
+
+  it("프로젝트 정보 숨김 G+C — 완료 프로젝트의 `고정 전` 판정은 C와 같다(투영 전 상태로 판정)", async () => {
+    const fx = await setupExpenseProject();
+    await db.update(projects).set({ status: "completed" }).where(eq(projects.id, fx.projectId));
+    const full = await mustView(await roleC(), fx.projectId);
+    const hidden = await mustView(await roleC({ hidden: ["project.value"] }), fx.projectId);
+    expect(full.summary.notFrozen).toBe(true);
+    expect(hidden.summary.notFrozen).toBe(true);
+  }, 60_000);
 });
 
 // ── Task 2 — 근거 데이터 규칙 ──────────────────────────────────────────────

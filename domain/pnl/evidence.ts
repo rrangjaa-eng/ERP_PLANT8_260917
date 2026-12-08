@@ -3,6 +3,7 @@ import { registerDto } from "@/domain/permissions/dto-registry";
 import { projectMany, type DtoSpec } from "@/domain/permissions/project";
 import { findProject, type ProjectDto } from "@/domain/projects";
 import { projectResponsibles } from "@/domain/projects/responsibles";
+import { projectRowScope } from "@/domain/projects/visibility";
 import { getSettingValue } from "@/domain/settings/registry";
 import { PROJECT_PROFIT_RATE_THRESHOLD } from "@/domain/settings/keys";
 import { diffKrw, sumKrw } from "@/domain/money";
@@ -16,6 +17,7 @@ import { resolveEvidenceStatus, type EvidenceStatus } from "@/domain/evidence-re
 import { listReviewStatusByExpenses } from "@/repositories/expense-evidence-reviews";
 import { listAliveByOwners } from "@/repositories/files";
 import { listPnlDocDetails, type PnlDocDetail } from "@/repositories/pnl-reads";
+import { findProjectInScope } from "@/repositories/projects";
 
 // 13-05(PL-03 · PL-06) — 근거 화면 `/pnl/{id}`. 견적 줄(그룹) → 문서(지출결의 · 카드 사용) → 증빙(하위 행)을 13-01 트레이스 그대로 내려간다.
 // 문턱 = UUID → 근거 보기(pnlAccess.evidence) → findProject(행 범위 · 자동 정산 · 보관). 근거 보기가 아니면 findProject를 부르지 않는다(쓰기 없음).
@@ -255,6 +257,9 @@ function groupSource({ line, rows, hiddenDocCount }: LineBuild, projectedRows: P
 export async function loadPnlEvidence(viewer: Viewer, projectId: string, opts: { tier?: string; page?: string | number } = {}): Promise<PnlEvidenceView | null> {
   const project = await pnlEvidenceGate(viewer, projectId);
   if (!project) return null;
+  // `고정 전`은 투영 전 상태로 판정한다 — project.value를 못 보면 ProjectDto에 status 키가 없다(S1 loadProjectPnl과 같은 행 읽기).
+  const row = await findProjectInScope(viewer, await projectRowScope(viewer), projectId);
+  if (!row) return null;
   const access = await pnlAccess(viewer);
   const resolved = (await resolvePnl([projectId])).get(projectId);
   if (!resolved) return null;
@@ -320,7 +325,7 @@ export async function loadPnlEvidence(viewer: Viewer, projectId: string, opts: {
 
   const orphanAmountKrw = result.orphanDocs.length > 0 && orphanHidden === 0 ? result.uncomputable.find((entry) => entry.code === "ORPHAN_DOC")?.amountKrw : undefined;
   const summary = toPnlSummaryDto(result, access, {
-    notFrozen: project.status === "completed",
+    notFrozen: row.status === "completed",
     ...(orphanAmountKrw !== undefined && orphanAmountKrw !== null ? { orphanAmountKrw } : {}),
   });
   if (!summary) return null;

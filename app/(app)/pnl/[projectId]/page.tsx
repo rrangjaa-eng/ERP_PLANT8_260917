@@ -29,7 +29,8 @@ export default async function PnlEvidencePage({ params, searchParams }: { params
   const view = await loadPnlEvidence(viewer, projectId, { tier, page });
   if (!view) notFound();
   const { project } = view;
-  const base = `/pnl/${project.id}`;
+  // 주소는 라우트 id로 만든다 — project.value를 못 보는 C 계급(G+C)에게는 ProjectDto에 id · name · status · number 키가 없다.
+  const base = `/pnl/${projectId}`;
   const statusWord = PROJECT_STATUS_WORD[project.status as ProjectStatus];
   const period = project.startDate && project.endDate ? `${project.startDate} ~ ${project.endDate}` : null;
   const meta = [project.number, view.pmName ? `담당 PM ${view.pmName}` : null, period].filter(Boolean).join(" · ");
@@ -43,12 +44,12 @@ export default async function PnlEvidencePage({ params, searchParams }: { params
 
   return (
     <DetailScreen
-      title={project.name}
+      title={project.name ?? "—"}
       status={statusWord ? <StatusTag status={statusWord} /> : undefined}
       meta={meta}
       actions={{
         secondary: (
-          <Link href={`/projects/${project.id}`} className={`${buttonStyles.btn} ${buttonStyles.tertiary}`}>
+          <Link href={`/projects/${projectId}`} className={`${buttonStyles.btn} ${buttonStyles.tertiary}`}>
             프로젝트 열기
           </Link>
         ),

@@ -33,6 +33,19 @@ test.describe("손익 근거 화면 S3 (13-05)", () => {
     await other.close();
   });
 
+  test("프로젝트 정보 숨김 G+C — 주소는 라우트 id로 만들고 제목은 `—`", async ({ page }) => {
+    const fx = await setupExpenseProject();
+    await approvedExpenseWithEvidence(fx);
+    await login(page, await makeEvidenceViewer({ hidden: ["project.value"] }));
+    expect((await page.goto(`/pnl/${fx.projectId}`))?.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("—");
+    await expect(page.getByRole("link", { name: "프로젝트 열기" })).toHaveAttribute("href", `/projects/${fx.projectId}`);
+    const hrefs = await tierNav(page).getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
+    expect(hrefs).toHaveLength(4);
+    for (const href of hrefs) expect(href.startsWith(`/pnl/${fx.projectId}`)).toBe(true);
+    expect(await page.locator('main a[href*="undefined"]').count()).toBe(0);
+  });
+
   test("보관 프로젝트 주소는 보관 열람권 없는 C에게 404", async ({ page }) => {
     const fx = await setupExpenseProject();
     await db.update(projects).set({ archivedAt: new Date() }).where(eq(projects.id, fx.projectId));

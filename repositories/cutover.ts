@@ -2,7 +2,7 @@ import { eq, inArray, notInArray, sql } from "drizzle-orm";
 import { db, type DbOrTx } from "@/db/client";
 import { documentCounters, files, settingsSimple } from "@/db/schema";
 import type { Viewer } from "@/domain/viewer";
-import { DEMO_SOURCE, LIVE_SOURCE } from "@/domain/cutover/tables";
+import { DEMO_SOURCE, LIVE_SOURCE, PURGE_FLAG_TABLES } from "@/domain/cutover/tables";
 import { lockSimpleKey, upsertSimpleValue } from "@/repositories/settings";
 
 // 08-02(D8-05 · C4): 전환 표시 = settings_simple 키 하나(값 = 서울 시각 ISO, 비면 전환 전). 설정 레지스트리에는 올리지 않는다(D3 = A).
@@ -51,6 +51,9 @@ export async function countRows(viewer: Viewer, table: string, tx: DbOrTx = db):
 
 export async function deleteAll(viewer: Viewer, table: string, tx: DbOrTx): Promise<number> {
   void viewer;
+  // 13-02: 불변 트리거 표는 같은 tx에서만 사는 삭제 허용 설정(세 번째 인자 true)을 켠 뒤 지운다.
+  const purgeFlag = Object.entries(PURGE_FLAG_TABLES).find(([name]) => name === table)?.[1];
+  if (purgeFlag) await tx.execute(sql`select set_config(${purgeFlag}, 'on', true)`);
   const result = await tx.execute(sql`delete from ${sql.identifier(table)}`);
   return result.rowCount ?? 0;
 }

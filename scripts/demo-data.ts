@@ -17,6 +17,7 @@ import {
   notificationLog,
   orgUnits,
   projectMembers,
+  projectPnlSnapshots,
   projects,
   purchaseRequests,
   quoteLines,
@@ -45,6 +46,7 @@ import { setCustomerApproval } from "@/domain/quotes/revisions";
 import { saveRevenue } from "@/domain/revenue";
 import { createVendor } from "@/domain/vendors";
 import { SYSTEM_VIEWER, type Viewer } from "@/domain/viewer";
+import { PURGE_FLAG_TABLES } from "@/domain/cutover/tables";
 import { addDays } from "@/lib/kst-date";
 import { seoulToday } from "@/lib/dates";
 import { approvalBasis } from "@/repositories/quote-revisions";
@@ -535,6 +537,9 @@ export async function purgeDemoData(): Promise<DemoPurgeResult> {
     record("revenueEntries", await tx.delete(revenueEntries).where(and(inArray(revenueEntries.projectId, projectIds), eq(revenueEntries.kind, "payment"))));
     record("revenueEntries", await tx.delete(revenueEntries).where(inArray(revenueEntries.projectId, projectIds)));
     record("reserveEntries", await tx.delete(reserveEntries).where(inArray(reserveEntries.id, reserveIds)));
+    // 13-02: 정산 스냅샷은 불변 트리거 표 — 같은 tx에서만 사는 삭제 허용 설정을 켜고 정산 문서보다 먼저 지운다.
+    await tx.execute(sql`select set_config(${PURGE_FLAG_TABLES.project_pnl_snapshots}, 'on', true)`);
+    record("projectPnlSnapshots", await tx.delete(projectPnlSnapshots).where(inArray(projectPnlSnapshots.projectId, projectIds)));
     record("settlementApprovals", await tx.delete(settlementApprovals).where(inArray(settlementApprovals.projectId, projectIds)));
 
     // 복사 줄 연결을 먼저 끊고(자기 참조 FK) 줄 → 차수 → 프로젝트.

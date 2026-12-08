@@ -5,16 +5,16 @@ milestone_name: 개인 ERP로 전환
 current_phase: 13
 current_phase_name: 프로젝트 손익
 status: executing
-stopped_at: Completed 13-09-PLAN.md
-last_updated: "2026-12-08T20:41:34.240Z"
+stopped_at: Completed 13-02-PLAN.md (스키마 PR 게이트 · 사용자 머지 대기)
+last_updated: "2026-12-08T22:30:00.187Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 13 execution started
-state_head: a2a4dc7bea0dbe159c4573b50ea88e4de854d69c
+state_head: 0a75c6210578afb2372552283e47827dadfcffaf
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 12
-  completed_plans: 10
+  completed_plans: 11
   percent: 0
 ---
 
@@ -161,6 +161,7 @@ Last activity: 2026-12-08 — Phase 13 execution started
 | Phase 13 P07 | 26min | 2 tasks | 12 files |
 | Phase 13 P08 | 41m | 2 tasks | 15 files |
 | Phase 13 P09 | 50m | 2 tasks | 13 files |
+| Phase 13 P02 | 25min | 2 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -423,6 +424,8 @@ Recent decisions affecting current work:
 - [Phase 13]: 13-08: ui/table Table에 foldBelow(StaticTable과 같은 클래스) — 선언한 표만 마크업이 바뀐다
 - [Phase 13]: 13-08: /pnl 클라이언트 표에는 toPnlTableRow로 그리는 값만 보낸다(RSC 페이로드 축소)
 - [Phase 13]: 13-09: 손익 1차 메뉴 복귀(U4, 2026-11-04 번복) — 노출 = 메뉴 키 pnl ∧ pnlAccess(viewer).view(404 문턱과 같은 함수), 폰은 더보기 시트만
+- [Phase 13]: 13-02: 정산 스냅샷 표 option-b(표 + 불변 트리거) — UPDATE · TRUNCATE 늘 거부, DELETE는 tx 설정 app.pnl_snapshot_purge = on(전환 apply · 견본 purge만, PURGE_FLAG_TABLES)
+- [Phase 13]: 13-02: 스냅샷 ok 행 CHECK에 수익금 = 기준 − 확정 비용 포함, basis_kind는 NULL 허용(ok면 NOT NULL), round >= 1
 
 ### Pending Todos
 
@@ -543,6 +546,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-08T20:41:34.198Z
-Stopped at: Completed 13-09-PLAN.md
+Last session: 2026-12-08T22:30:00.126Z
+Stopped at: Completed 13-02-PLAN.md (스키마 PR 게이트 · 사용자 머지 대기)
 Resume file: None

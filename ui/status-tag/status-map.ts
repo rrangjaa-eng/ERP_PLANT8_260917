@@ -119,6 +119,10 @@ export const STATUS_KIND = {
   // 07.2-18 X4(DC-1): 승인 뒤 희망 지급일 변경 요청이 경영관리 확인 대기(상세 입구 · text 변형만) · 요청 거절(이력 상태 글자)
   "변경 요청 중": "accent",
   거절: "danger",
+  // 13 PL-06(Q4): 손익 굳기 낱말 — 증빙 붙은 문서 공급가액(합 = 확정 비용) · 승인됐으나 증빙 없음 · 근거 문서 없는 줄 실행가(text 변형만)
+  "증빙 확정": "success",
+  승인됨: "accent",
+  "실행가 추정": "muted",
 } as const satisfies Record<string, StatusKind>;
 
 /** 표의 낱말 + 단계 이름이 붙은 `{단계} 결재 중`(accent) + 조직 화면 중복 개수(warning). */

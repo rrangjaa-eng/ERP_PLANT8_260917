@@ -1,52 +1,71 @@
-import type { PnlSummaryDto } from "@/domain/pnl/access";
 import { Num } from "@/ui/num/Num";
+import { StatusTag } from "@/ui/status-tag/StatusTag";
+import { basisLine, changeLine, numberCells, rateBelowThreshold, reasonLines, tierLine, uncomputableCount, type PnlLineInput } from "./pnl-lines";
+import { PnlNumbersFrame } from "./pnl-numbers-client";
 import styles from "./pnl-numbers.module.css";
 
 // 13-03 S1 — 프로젝트 상세(와 13-05 근거 화면) 손익 블록. 서버 컴포넌트 — 서버가 DTO를 주지 않으면(계급 A) 호출부가 블록을 그리지 않는다.
 // 줄 1 순서 `견적 · 확정 비용 · 수익금 · 예상 비용`이 식 「매출 기준 − 확정 비용 = 수익금」을 문구 없이 읽히게 한다(결정 U2 · P18).
-export function PnlNumbers({ dto }: { dto: PnlSummaryDto }) {
-  return (
-    <div role="group" aria-label="손익" className={styles.block}>
-      <p className={styles.line} data-pnl-line="numbers">
-        <span className={styles.item}>
-          <span className={styles.label} data-pnl-label>
-            견적
-          </span>{" "}
-          <span className={styles.value} data-pnl-value="quote">
-            <Num value={dto.quoteKrw} />
-          </span>
-        </span>
-        <span className={styles.item}>
-          <span className={styles.label} data-pnl-label>
-            확정 비용
-          </span>{" "}
-          <span className={styles.value} data-pnl-value="confirmed">
-            <Num value={dto.confirmedCostKrw} />
-          </span>
-        </span>
-        <span>
-          <span className={styles.item}>
-            <span className={styles.label} data-pnl-label>
-              수익금
-            </span>{" "}
-            <span className={styles.value} data-pnl-value="profit">
-              <Num value={dto.profitKrw} />
+// 줄 2 굳기(`승인됨` · `실행가 추정` — 확정 비용 + 두 금액 = 예상 비용) · 줄 3 기준 · 고정 · 줄 4 승인 이후 변경(있을 때만).
+// thresholdPercent = 설정 「수익률 기준선(%)」, pmName = 줄 없는 문서 이유 줄의 `담당 PM`(금액을 못 볼 때만 쓰인다).
+export function PnlNumbers({ dto, thresholdPercent, pmName }: { dto: PnlLineInput; thresholdPercent: number; pmName: string | null }) {
+  const change = changeLine(dto);
+  const rateDanger = rateBelowThreshold(dto.profitRatePct, thresholdPercent);
+  const cell = (key: string, label: string, valueKrw: number | null) => (
+    <span key={key} className={styles.item} data-pnl-item>
+      <span className={styles.label} data-pnl-label>
+        {label}
+      </span>{" "}
+      <span className={styles.value} data-pnl-value={key}>
+        <Num value={valueKrw} />
+      </span>
+    </span>
+  );
+  const rest = (
+    <>
+      <p className={styles.aux} data-pnl-line="tiers">
+        {tierLine(dto).map((tier, index) => (
+          <span key={tier.word}>
+            {index > 0 ? " · " : null}
+            <span className={styles.item} data-pnl-item>
+              <span data-pnl-tier-word>
+                <StatusTag status={tier.word} variant="text" />
+              </span>{" "}
+              <span data-pnl-value={tier.word === "승인됨" ? "approved" : "estimated"}>
+                <Num value={tier.amountKrw} />
+              </span>
             </span>
           </span>
-          {" · "}
-          <span className={`${styles.item} ${styles.value}`} data-pnl-value="rate">
-            <Num value={dto.profitRatePct} unit="percent" />
-          </span>
-        </span>
-        <span className={styles.item}>
-          <span className={styles.label} data-pnl-label>
-            예상 비용
-          </span>{" "}
-          <span className={styles.value} data-pnl-value="expected">
-            <Num value={dto.expectedCostKrw} />
-          </span>
-        </span>
+        ))}
       </p>
+      <p className={styles.aux} data-pnl-line="basis">
+        {basisLine(dto)}
+      </p>
+      {change ? (
+        <p className={styles.aux} data-pnl-line="change">
+          <span className={styles.warn}>{change.word}</span>
+          {change.rest ? ` · ${change.rest}` : null}
+        </p>
+      ) : null}
+    </>
+  );
+  return (
+    <div role="group" aria-label="손익" className={styles.block}>
+      <PnlNumbersFrame rest={rest} count={uncomputableCount(dto)} reasons={reasonLines(dto, pmName)}>
+        {numberCells(dto).map((numberCell) =>
+          numberCell.key === "profit" ? (
+            <span key={numberCell.key}>
+              {cell(numberCell.key, numberCell.label, numberCell.valueKrw)}
+              {" · "}
+              <span className={`${styles.item} ${styles.value} ${rateDanger ? styles.danger : ""}`} data-pnl-item data-pnl-value="rate">
+                <Num value={numberCell.ratePct ?? null} unit="percent" />
+              </span>
+            </span>
+          ) : (
+            cell(numberCell.key, numberCell.label, numberCell.valueKrw)
+          ),
+        )}
+      </PnlNumbersFrame>
     </div>
   );
 }

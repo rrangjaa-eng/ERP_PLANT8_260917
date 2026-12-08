@@ -1,5 +1,5 @@
 # 13-03 프로젝트 상세 손익 블록(S1) · 정보 면 손익 섹션 제거 — 점검표
-화면: app/(app)/pnl/_components/pnl-numbers.tsx, app/(app)/pnl/_components/pnl-numbers.module.css, app/(app)/pnl/_components/pnl-numbers-client.tsx, app/(app)/projects/[id]/page.tsx, app/(app)/projects/[id]/quote-table.tsx, app/(app)/projects/[id]/project-detail.module.css
+화면: app/(app)/pnl/_components/pnl-numbers.tsx, app/(app)/pnl/_components/pnl-numbers.module.css, app/(app)/pnl/_components/pnl-numbers-client.tsx, app/(app)/projects/[id]/page.tsx, app/(app)/projects/[id]/quote-table.tsx, app/(app)/projects/[id]/project-detail.module.css, ui/status-tag/status-map.ts
 기준: BRIEF.md · frontend.md 화면 사용성 원칙 · CHECKLIST.md §1 · SYSTEM.md §2-4 · §6-2 · §7-5 · §7-7 · 13-UI-SPEC.md §S1 · Copywriting · 권한 표
 
 ## 지금 화면(고치기 전)
@@ -21,6 +21,6 @@
 - [x] §1의 결정을 하나도 어기지 않았다 — 근거: 스킨 · 패널 · 견적 엑셀식 입력 변경 0, 수익금 식은 사용자 카드 2026-12-08 14:34(U2) · 굳기 낱말은 14:35(U1)대로
 
 ## 시스템
-- [x] 새 색·서체·radius·그림자를 만들지 않았다 — 근거: pnl-numbers.module.css는 `--s-2` · `--s-4` · `--s-6` · `--text-body` · `--text-aux` · `--text-muted` · `--text-strong` · `--fw-bold` · `--status-danger` · `--status-warning` · `--touch-min`만, tokens.css diff 0
+- [x] 새 색·서체·radius·그림자를 만들지 않았다 — 근거: status-map.ts 굳기 낱말 셋은 기존 종류(success · accent · muted)만, 오류 자리는 기존 `ListEmpty tone="error"` 그대로, pnl-numbers.module.css는 `--s-2` · `--s-4` · `--s-6` · `--text-body` · `--text-aux` · `--text-muted` · `--text-strong` · `--fw-bold` · `--status-danger` · `--status-warning` · `--touch-min`만, tokens.css diff 0
 - [x] 폰 320에서 가로 넘침 없음 · 터치 44px — 근거: 묶음 `white-space: nowrap` + 묶음 사이에서만 줄바꿈(`flex-wrap`), mobile-project-pnl.spec 375 · 320 문서 넘침 0 · 13자리 금액 묶음 scrollWidth ≤ clientWidth · 계산 불가 버튼 44×44(Task 2)
 - [x] 실제 앱 화면(PC 1280 · 폰 390)을 찍어 보고 확인했다 — 근거: 스크린샷 육안 판정 대신 DOM 실측(CLAUDE.md §6) — project-pnl.spec(1280) · mobile-project-pnl.spec(375 · 320), 4폭 독립 DOM 감사 · Codex 디자인 검토는 숫자 링크가 붙은 뒤 13-06이 한 번에 한다

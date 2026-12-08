@@ -34,3 +34,45 @@
     font-size: var(--text-aux);
   }
 }
+
+/* 수익률 기준선 미만 — 수익률 글자만(결정 Q11). 음수 수익금은 색을 바꾸지 않는다. */
+.danger {
+  color: var(--status-danger);
+}
+
+/* 줄 2~4 · 이유 줄 — 보조 글자. 굳기 낱말 색은 StatusTag(text 변형)가 정한다. */
+.aux {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-aux);
+}
+
+.reason {
+  margin: 0;
+}
+
+/* 줄 4 낱말 `승인 이후 변경 있음`만 — 글자 형태, 면 채움 없음. */
+.warn {
+  color: var(--status-warning);
+}
+
+/* 줄 1 끝 `계산 불가 N건` — 옛 정보 면 infoReasonButton 모양(버튼 겉모양 없이 태그만). */
+.reasonButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (max-width: 699.98px) {
+  /* §3 폰 터치 목표 44×44 — PC와 같은 토글이고 탭으로 연다. */
+  .reasonButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+}

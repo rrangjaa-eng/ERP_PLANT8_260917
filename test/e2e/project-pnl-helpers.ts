@@ -178,3 +178,18 @@ export async function tapReach(link: Locator): Promise<{ width: number; height: 
     };
   });
 }
+
+/**
+ * 링크 투명 히트 영역(::after) 상자 — 링크 자신이 기준 상자(position: relative)일 때. 글 속 링크가 여러 줄로 흐르면 위아래 줄의
+ * 히트 영역이 겹쳐(DECISIONS 2026-10-29 — 보이는 크기 불변) elementFromPoint 구간은 줄 간격으로 줄어든다 — 그래서 영역 자체를 잰다.
+ */
+export async function hitBox(link: Locator): Promise<{ width: number; height: number }> {
+  return link.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    const after = getComputedStyle(el, "::after");
+    const px = (value: string) => Number.parseFloat(value) || 0;
+    if (after.content === "none" || after.position !== "absolute") return { width: rect.width, height: rect.height };
+    // 백분율 식이 소수 픽셀로 풀린다(43.98) — 화면 픽셀 단위로 반올림해 잰다.
+    return { width: Math.round(rect.width - px(after.left) - px(after.right)), height: Math.round(rect.height - px(after.top) - px(after.bottom)) };
+  });
+}

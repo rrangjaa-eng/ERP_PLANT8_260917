@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { login, makeViewer, pnlBlock, pnlProject, tapReach } from "./project-pnl-helpers";
+import { hitBox, login, makeViewer, pnlBlock, pnlProject, tapReach } from "./project-pnl-helpers";
 import { makeEvidenceViewer } from "./pnl-evidence-helpers";
 
 // 13-03 S1 폰(375 · 320) — 문서 가로 넘침 0, 금액 묶음은 꺾이지 않고(nowrap) 칸 안에 들어간다(13자리 `1,234,567,890` 시드),
@@ -77,9 +77,12 @@ for (const width of [375, 320]) {
       await expect(pnlBlock(page).locator("[data-pnl-value='confirmed']")).toHaveText("0");
       for (const link of await links.all()) {
         const reach = await tapReach(link);
+        const box = await hitBox(link);
         const name = (await link.textContent()) ?? "";
         expect.soft(reach.box.height, `${name} 보이는 높이`).toBeLessThan(44);
-        expect.soft(reach.height, `${name} 누르는 높이`).toBeGreaterThanOrEqual(44);
+        expect.soft(box.height, `${name} 히트 영역 높이`).toBeGreaterThanOrEqual(44);
+        expect.soft(box.width, `${name} 히트 영역 폭`).toBeGreaterThanOrEqual(44);
+        // 가로로는 이웃 링크와 겹치지 않는다 — 실제로 눌리는 폭도 44.
         expect.soft(reach.width, `${name} 누르는 폭`).toBeGreaterThanOrEqual(44);
       }
       const linked = (await line.boundingBox())?.height ?? 0;

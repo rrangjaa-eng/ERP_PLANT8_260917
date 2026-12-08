@@ -54,10 +54,12 @@
     position: relative;
   }
 
+  /* 인라인 링크의 ::after 기준 상자는 줄 높이(1lh 20.8)가 아니라 글자 상자(약 15)다 — 1lh 식이면 히트 영역이 38에 그쳐(실측)
+     세로도 가로와 같은 100% 식으로 44를 채운다. */
   .numLink::after {
     content: "";
     position: absolute;
-    inset-block: calc((1lh - var(--touch-min)) / 2);
+    inset-block: min(0%, calc((100% - var(--touch-min)) / 2));
     inset-inline: min(0%, calc((100% - var(--touch-min)) / 2));
   }
 }

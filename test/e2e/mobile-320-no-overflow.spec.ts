@@ -18,7 +18,7 @@ import { db } from "@/db/client";
 import { quoteLines } from "@/db/schema";
 import { createRevisionFromCurrent } from "@/domain/quotes/revisions";
 import { approvedExpenseWithEvidence } from "@/test/integration/fixtures/payments";
-import { login as loginAccount, pnlBlock, pnlProject, tapReach } from "./project-pnl-helpers";
+import { hitBox, login as loginAccount, pnlBlock, pnlProject, tapReach } from "./project-pnl-helpers";
 import { linkEvidenceRecord, makeEvidenceViewer } from "./pnl-evidence-helpers";
 import {
   PANEL_ROUTES,
@@ -356,16 +356,17 @@ test.describe("폭 320 — 어느 화면도 가로로 넘치지 않는다", () =
       const numberLinks = block.locator("[data-pnl-line='numbers'] a");
       await expect(numberLinks).toHaveCount(4);
       for (const link of await numberLinks.all()) {
-        const reach = await tapReach(link);
-        expect.soft(reach.height, `${url} 숫자 링크 누르는 높이`).toBeGreaterThanOrEqual(44);
-        expect.soft(reach.width, `${url} 숫자 링크 누르는 폭`).toBeGreaterThanOrEqual(44);
+        const box = await hitBox(link);
+        expect.soft(box.height, `${url} 숫자 링크 히트 영역 높이`).toBeGreaterThanOrEqual(44);
+        expect.soft(box.width, `${url} 숫자 링크 히트 영역 폭`).toBeGreaterThanOrEqual(44);
+        expect.soft((await tapReach(link)).width, `${url} 숫자 링크 누르는 폭`).toBeGreaterThanOrEqual(44);
       }
       await block.getByRole("button", { name: /^계산 불가 \d+건$/ }).click();
       const docs = block.getByRole("link", { name: "문서 보기", exact: true });
       await expect(docs).toBeVisible();
-      const docsReach = await tapReach(docs);
-      expect.soft(docsReach.height, `${url} 문서 보기 누르는 높이`).toBeGreaterThanOrEqual(44);
-      expect.soft(docsReach.width, `${url} 문서 보기 누르는 폭`).toBeGreaterThanOrEqual(44);
+      const docsBox = await hitBox(docs);
+      expect.soft(docsBox.height, `${url} 문서 보기 히트 영역 높이`).toBeGreaterThanOrEqual(44);
+      expect.soft(docsBox.width, `${url} 문서 보기 히트 영역 폭`).toBeGreaterThanOrEqual(44);
       expectMeasured(`320px ${url} 이유 줄 펼침`, await measure(page));
     }
     // 근거 표의 금액 칸도 칸 안(넘침 없음).

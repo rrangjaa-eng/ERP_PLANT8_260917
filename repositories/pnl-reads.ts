@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull, max, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { approvalInstances, corpCardUsages, expenses, projects, quoteLines, quoteRevisions, revenueEntries } from "@/db/schema";
+import { approvalInstances, corpCardUsages, expenses, projects, quoteLines, quoteRevisions, revenueEntries, vendors } from "@/db/schema";
 import type { Viewer } from "@/domain/viewer";
 import type { DbOrTx } from "@/repositories/document-counters";
 import { lineChains, type LineChain } from "@/repositories/quote-line-links";
@@ -246,4 +246,38 @@ export async function listPnlExpenseRefs(
     .select({ id: expenses.id, drafterId: expenses.drafterId, number: expenses.number })
     .from(expenses)
     .where(and(inArray(expenses.id, ids), isNull(expenses.deletedAt)));
+}
+
+/** 근거 화면(13-05) 문서 행의 상세 — 거래처(지출결의) · 가맹점(카드 사용) 이름, 지출결의 선결제 · 문서 증빙 종류(확인 낱말 · 05 파일 보임 재료). */
+export type PnlDocDetail = { id: string; kind: "expense" | "card"; vendorName: string | null; prepaid: boolean; evidenceType: string | null };
+
+// 13-05 — 보임 판정(pnlDocVisibility)을 지난 문서 id 묶음만 받는다(호출자 domain/pnl/evidence.ts). 질의 둘(종류마다 하나), 범위는 걸지 않는다.
+export async function listPnlDocDetails(
+  viewer: Viewer,
+  input: { expenseIds: readonly string[]; cardIds: readonly string[] },
+  tx: DbOrTx = db,
+): Promise<PnlDocDetail[]> {
+  void viewer;
+  const expenseIds = assertChunk(input.expenseIds);
+  const cardIds = assertChunk(input.cardIds);
+  const expenseRows =
+    expenseIds.length === 0
+      ? []
+      : await tx
+          .select({ id: expenses.id, vendorName: vendors.name, prepaid: expenses.prepaid, evidenceType: expenses.evidenceType })
+          .from(expenses)
+          .leftJoin(vendors, eq(vendors.id, expenses.vendorId))
+          .where(and(inArray(expenses.id, expenseIds), isNull(expenses.deletedAt)));
+  const cardRows =
+    cardIds.length === 0
+      ? []
+      : await tx
+          .select({ id: corpCardUsages.id, vendorName: vendors.name })
+          .from(corpCardUsages)
+          .leftJoin(vendors, eq(vendors.id, corpCardUsages.merchantVendorId))
+          .where(inArray(corpCardUsages.id, cardIds));
+  return [
+    ...expenseRows.map((row) => ({ id: row.id, kind: "expense" as const, vendorName: row.vendorName, prepaid: row.prepaid, evidenceType: row.evidenceType })),
+    ...cardRows.map((row) => ({ id: row.id, kind: "card" as const, vendorName: row.vendorName, prepaid: false, evidenceType: null })),
+  ];
 }

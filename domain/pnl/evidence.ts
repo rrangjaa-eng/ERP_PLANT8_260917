@@ -1,0 +1,265 @@
+import type { Viewer } from "@/domain/viewer";
+import { registerDto } from "@/domain/permissions/dto-registry";
+import { projectMany, type DtoSpec } from "@/domain/permissions/project";
+import { findProject, type ProjectDto } from "@/domain/projects";
+import { projectResponsibles } from "@/domain/projects/responsibles";
+import { getSettingValue } from "@/domain/settings/registry";
+import { PROJECT_PROFIT_RATE_THRESHOLD } from "@/domain/settings/keys";
+import { diffKrw, sumKrw } from "@/domain/money";
+import type { PnlDocTrace, PnlLineTrace, PnlTier } from "@/domain/pnl/cost";
+import { pnlAccess, pnlDocVisibility, toPnlSummaryDto, type PnlDocRef, type PnlSummaryDto } from "@/domain/pnl/access";
+import { resolvePnl } from "@/domain/pnl/load";
+import { clampPage, LIST_PAGE_SIZE, pageCountFrom } from "@/lib/paging";
+import { listPnlDocDetails, type PnlDocDetail } from "@/repositories/pnl-reads";
+
+// 13-05(PL-03 · PL-06) — 근거 화면 `/pnl/{id}`. 견적 줄(그룹) → 문서(지출결의 · 카드 사용) → 증빙(하위 행)을 13-01 트레이스 그대로 내려간다.
+// 문턱 = UUID → 근거 보기(pnlAccess.evidence) → findProject(행 범위 · 자동 정산 · 보관). 근거 보기가 아니면 findProject를 부르지 않는다(쓰기 없음).
+// 문서 보임은 pnlDocVisibility 하나(결정 P15), 문서 행 굳기는 트레이스 행 값만 옮긴다(이 파일은 굳기를 고르지 않는다 — 결정 R6).
+// 숨긴 문서는 건수만, 숨긴 문서가 있는 줄은 줄 비용 · 남은 실행가 키가 없다(역산 방지 — 결정 Q9 · R4), 계산 불가 그룹 합계는 모두 보일 때만(결정 R8).
+
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const PNL_EVIDENCE_ITEMS = ["quote.amount", "revenue.issued_amount", "pnl.amount"] as const;
+
+export const PNL_TIERS: readonly PnlTier[] = ["proven", "approved", "estimated"];
+
+/** 근거 화면 문서 행 — 문서(지출결의 · 카드 사용) 또는 문서 없는 줄의 `견적 실행가` 행(kind line). 식별 네 칸은 종류별 `*.value`가 보일 때만 키가 있다. */
+export type PnlEvidenceDocRowDto = {
+  kind: "expense" | "card" | "line";
+  amountKrw: number | null;
+  tier: PnlTier;
+  evidence: never[];
+  /** 숨긴 증빙(연결 · 05 파일) 있음 표시 — 건수가 아니다(0 · 1). */
+  hiddenEvidence: 0 | 1;
+  /** 13-10 고정 갈래만 싣는다(당시 증빙 기록이 지금 없음) — 라이브에서는 키가 없다. */
+  missingEvidence?: 1;
+  /** 보는 사람이 볼 수 있는 05 증빙 파일 수. */
+  evidenceFileCount: number;
+  docId?: string | null;
+  number?: string | null;
+  href?: string | null;
+  vendorName?: string | null;
+};
+
+/** 근거 화면 그룹(견적 줄). 줄 id · 이름 · 취소는 project.value(견적 줄 DTO와 같은 항목) — 숨기면 키가 없다. */
+export type PnlEvidenceGroupDto = {
+  lineId?: string;
+  no: number;
+  label?: string;
+  cancelled?: boolean;
+  /** 숨긴 문서가 하나라도 있으면 null(화면 `—`). */
+  costKrw: number | null;
+  /** 문서 합 < 실행가이고 숨긴 문서가 없을 때만 키가 있다(결정 R4). */
+  remainingExecutionKrw?: number;
+  rows: Partial<PnlEvidenceDocRowDto>[];
+  hiddenDocCount: number;
+};
+
+export type PnlEvidenceOrphanGroup = { rows: Partial<PnlEvidenceDocRowDto>[]; hiddenDocCount: number; amountKrw?: number };
+
+export type PnlEvidenceView = {
+  project: ProjectDto;
+  pmName: string | null;
+  summary: PnlSummaryDto;
+  thresholdPercent: number;
+  tier: PnlTier | null;
+  groups: Partial<PnlEvidenceGroupDto>[];
+  orphanGroup: PnlEvidenceOrphanGroup | null;
+  /** 거르기 전 보이는 행 수(굳기별). */
+  tierCounts: Record<PnlTier, number>;
+  page: number;
+  pageCount: number;
+  /** 거른 뒤 보이는 문서 행 수(쪽 나눔 대상). */
+  rowCount: number;
+};
+
+type DocRowSource = PnlEvidenceDocRowDto & { docId: string | null; number: string | null; href: string | null; vendorName: string | null };
+
+const COMMON_ROW_KEYS = ["kind", "tier", "evidence", "hiddenEvidence", "missingEvidence", "evidenceFileCount"] as const;
+const IDENTITY_KEYS = ["docId", "number", "href", "vendorName"] as const;
+
+function rowSpec(amountItem: string | readonly string[], identityItem: string | null): DtoSpec<DocRowSource, PnlEvidenceDocRowDto> {
+  return {
+    fields: [
+      ...COMMON_ROW_KEYS.map((key) => ({ key, from: key, infoItem: PNL_EVIDENCE_ITEMS })),
+      { key: "amountKrw", from: "amountKrw", infoItem: amountItem },
+      ...(identityItem ? IDENTITY_KEYS.map((key) => ({ key, from: key, infoItem: identityItem })) : []),
+    ],
+  };
+}
+
+// 문서 행은 종류별 명세 둘(Codex r2 새 1) — 행이 보이는지(pnlDocVisibility — *.amount)와 식별 칸이 보이는지(*.value)는 따로다.
+const EXPENSE_ROW_SPEC = rowSpec("expense.amount", "expense.value");
+const CARD_ROW_SPEC = rowSpec("card_usage.amount", "card_usage.value");
+// 문서 없는 줄의 `견적 실행가` 행 — 금액은 견적 줄 실행가라 근거 보기 항목 그대로.
+const LINE_ROW_SPEC = rowSpec(PNL_EVIDENCE_ITEMS, null);
+
+const registryFields = (spec: DtoSpec<DocRowSource, PnlEvidenceDocRowDto>) => spec.fields.map((field) => ({ key: field.key, infoItem: field.infoItem }));
+registerDto({ name: "PnlEvidenceExpenseRowDto", fields: registryFields(EXPENSE_ROW_SPEC) });
+registerDto({ name: "PnlEvidenceCardRowDto", fields: registryFields(CARD_ROW_SPEC) });
+registerDto({ name: "PnlEvidenceDocRowDto", fields: registryFields(LINE_ROW_SPEC) });
+
+type GroupSource = Omit<PnlEvidenceGroupDto, "lineId" | "label" | "cancelled"> & { lineId: string; label: string; cancelled: boolean };
+
+const GROUP_SPEC: DtoSpec<GroupSource, PnlEvidenceGroupDto> = {
+  fields: [
+    ...(["lineId", "label", "cancelled"] as const).map((key) => ({ key, from: key, infoItem: "project.value" })),
+    ...(["no", "costKrw", "remainingExecutionKrw", "rows", "hiddenDocCount"] as const).map((key) => ({ key, from: key, infoItem: PNL_EVIDENCE_ITEMS })),
+  ],
+};
+
+registerDto({ name: "PnlEvidenceGroupDto", fields: GROUP_SPEC.fields.map((field) => ({ key: field.key, infoItem: field.infoItem })) });
+
+/**
+ * 근거 화면 문턱. 순서: UUID 모양 → 근거 보기(C) → findProject(행 범위 · 자동 정산 · 보관 — 상세와 같은 문턱, 결정 P2 · P13).
+ * 근거 보기가 아니면 findProject를 부르지 않는다 — A · B 요청은 자동 정산 쓰기를 일으키지 않는다(T-13-51).
+ */
+export async function pnlEvidenceGate(viewer: Viewer, projectId: string): Promise<ProjectDto | null> {
+  if (!UUID_SHAPE.test(projectId)) return null;
+  if (!(await pnlAccess(viewer)).evidence) return null;
+  return findProject(viewer, projectId);
+}
+
+function tierOf(raw: string | undefined): PnlTier | null {
+  return PNL_TIERS.find((tier) => tier === raw) ?? null;
+}
+
+function docRefsOf(traces: readonly PnlDocTrace[]): PnlDocRef[] {
+  return traces.flatMap((trace) => (trace.docId !== null && trace.kind !== "line" ? [{ id: trace.docId, kind: trace.kind }] : []));
+}
+
+type RowBuild = { trace: PnlDocTrace; detail: PnlDocDetail | undefined };
+
+function rowSource({ trace, detail }: RowBuild): DocRowSource {
+  return {
+    kind: trace.kind,
+    amountKrw: trace.amountKrw,
+    tier: trace.tier,
+    evidence: [],
+    hiddenEvidence: 0,
+    evidenceFileCount: 0,
+    docId: trace.docId,
+    number: trace.number,
+    href: trace.kind === "expense" && trace.docId ? `/expenses/${trace.docId}` : null,
+    vendorName: detail?.vendorName ?? null,
+  };
+}
+
+async function projectRows(viewer: Viewer, builds: readonly RowBuild[]): Promise<Partial<PnlEvidenceDocRowDto>[]> {
+  const specOf = (kind: PnlDocTrace["kind"]) => (kind === "expense" ? EXPENSE_ROW_SPEC : kind === "card" ? CARD_ROW_SPEC : LINE_ROW_SPEC);
+  const out = Array.from({ length: builds.length }, (): Partial<PnlEvidenceDocRowDto> => ({}));
+  for (const kind of ["expense", "card", "line"] as const) {
+    const indexes = builds.flatMap((build, index) => (build.trace.kind === kind ? [index] : []));
+    if (indexes.length === 0) continue;
+    const projected = await projectMany(viewer, indexes.map((index) => rowSource(builds[index] as RowBuild)), specOf(kind));
+    indexes.forEach((index, at) => (out[index] = projected[at] ?? {}));
+  }
+  return out;
+}
+
+type LineBuild = { line: PnlLineTrace; rows: RowBuild[]; hiddenDocCount: number };
+
+function groupSource({ line, rows, hiddenDocCount }: LineBuild, projectedRows: Partial<PnlEvidenceDocRowDto>[]): GroupSource {
+  const docSum = sumKrw(rows.flatMap(({ trace }) => (trace.kind !== "line" && trace.amountKrw !== null ? [trace.amountKrw] : [])));
+  const hasDocs = line.docs.some((trace) => trace.kind !== "line");
+  const remaining = hiddenDocCount === 0 && hasDocs && docSum < line.executionAmountKrw ? diffKrw(line.executionAmountKrw, docSum) : null;
+  return {
+    lineId: line.lineId,
+    no: line.no,
+    label: line.label,
+    cancelled: line.cancelled,
+    costKrw: hiddenDocCount === 0 ? line.costKrw : null,
+    ...(remaining !== null ? { remainingExecutionKrw: remaining } : {}),
+    rows: projectedRows,
+    hiddenDocCount,
+  };
+}
+
+/**
+ * 근거 화면 로더. 문턱(pnlEvidenceGate) → resolvePnl 트레이스 → 문서 보임(pnlDocVisibility) → 문서 상세 → 키 투영 DTO.
+ * `tier`가 목록 밖이면 전체, `page`는 1..마지막으로 묶는다. 계산 불가 그룹은 쪽 나눔 밖(모든 쪽에 같이 싣는다).
+ */
+export async function loadPnlEvidence(viewer: Viewer, projectId: string, opts: { tier?: string; page?: string | number } = {}): Promise<PnlEvidenceView | null> {
+  const project = await pnlEvidenceGate(viewer, projectId);
+  if (!project) return null;
+  const access = await pnlAccess(viewer);
+  const resolved = (await resolvePnl([projectId])).get(projectId);
+  if (!resolved) return null;
+  const { result } = resolved;
+
+  const allTraces = [...result.lines.flatMap((line) => line.docs), ...result.orphanDocs];
+  const seen = await pnlDocVisibility(viewer, docRefsOf(allTraces));
+  const visibleDoc = (trace: PnlDocTrace) => trace.kind === "line" || (trace.docId !== null && seen.has(trace.docId));
+  const visibleRefs = docRefsOf(allTraces.filter(visibleDoc));
+  const details = new Map(
+    (
+      await listPnlDocDetails(viewer, {
+        expenseIds: visibleRefs.flatMap((ref) => (ref.kind === "expense" ? [ref.id] : [])),
+        cardIds: visibleRefs.flatMap((ref) => (ref.kind === "card" ? [ref.id] : [])),
+      })
+    ).map((detail) => [detail.id, detail]),
+  );
+  const buildOf = (trace: PnlDocTrace): RowBuild => ({ trace, detail: trace.docId ? details.get(trace.docId) : undefined });
+
+  const tier = tierOf(opts.tier === undefined ? undefined : String(opts.tier));
+  const tierCounts: Record<PnlTier, number> = { proven: 0, approved: 0, estimated: 0 };
+  for (const trace of allTraces.filter(visibleDoc)) tierCounts[trace.tier] += 1;
+  const matches = (trace: PnlDocTrace) => tier === null || trace.tier === tier;
+
+  const lineBuilds: LineBuild[] = result.lines.map((line) => ({
+    line,
+    rows: line.docs.filter(visibleDoc).map(buildOf),
+    hiddenDocCount: line.docs.filter((trace) => !visibleDoc(trace)).length,
+  }));
+  // 쪽 나눔 단위 = 거른 뒤 보이는 문서 행. 숨긴 문서만 있는 줄(전체 보기)은 그 숨김 행 하나를 한 자리로 센다.
+  const slots = lineBuilds.flatMap((build, lineIndex): { lineIndex: number; row: RowBuild | null }[] => {
+    const rows = build.rows.filter(({ trace }) => matches(trace));
+    if (rows.length > 0) return rows.map((row) => ({ lineIndex, row }));
+    return tier === null && build.hiddenDocCount > 0 ? [{ lineIndex, row: null }] : [];
+  });
+  const pageCount = pageCountFrom(slots.length, LIST_PAGE_SIZE);
+  const page = clampPage(opts.page === undefined ? undefined : String(opts.page), pageCount);
+  const pageSlots = slots.slice((page - 1) * LIST_PAGE_SIZE, page * LIST_PAGE_SIZE);
+
+  const groupSources: GroupSource[] = [];
+  for (const [lineIndex, build] of lineBuilds.entries()) {
+    const own = pageSlots.filter((slot) => slot.lineIndex === lineIndex);
+    if (own.length === 0) continue;
+    const rows = own.flatMap((slot) => (slot.row ? [slot.row] : []));
+    groupSources.push(groupSource(build, await projectRows(viewer, rows)));
+  }
+  const groups = await projectMany(viewer, groupSources, GROUP_SPEC);
+
+  const orphanVisible = result.orphanDocs.filter(visibleDoc);
+  const orphanHidden = result.orphanDocs.length - orphanVisible.length;
+  const orphanRows = orphanVisible.filter(matches).map(buildOf);
+  const orphanGroup: PnlEvidenceOrphanGroup | null =
+    orphanRows.length > 0 || (tier === null && orphanHidden > 0)
+      ? {
+          rows: await projectRows(viewer, orphanRows),
+          hiddenDocCount: orphanHidden,
+          ...(orphanHidden === 0 ? { amountKrw: sumKrw(result.orphanDocs.flatMap((trace) => (trace.amountKrw !== null ? [trace.amountKrw] : []))) } : {}),
+        }
+      : null;
+
+  const orphanAmountKrw = result.orphanDocs.length > 0 && orphanHidden === 0 ? result.uncomputable.find((entry) => entry.code === "ORPHAN_DOC")?.amountKrw : undefined;
+  const summary = toPnlSummaryDto(result, access, {
+    notFrozen: project.status === "completed",
+    ...(orphanAmountKrw !== undefined && orphanAmountKrw !== null ? { orphanAmountKrw } : {}),
+  });
+  if (!summary) return null;
+
+  return {
+    project,
+    pmName: (await projectResponsibles(viewer, project)).pmName,
+    summary,
+    thresholdPercent: await getSettingValue(PROJECT_PROFIT_RATE_THRESHOLD),
+    tier,
+    groups,
+    orphanGroup,
+    tierCounts,
+    page,
+    pageCount,
+    rowCount: slots.length,
+  };
+}

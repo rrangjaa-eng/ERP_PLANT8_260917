@@ -81,6 +81,7 @@ import "@/domain/pre-settle-check";
 import "@/domain/people/seat-rules";
 import "@/domain/settlements/dto";
 import "@/domain/pnl/access";
+import "@/domain/pnl/evidence";
 import {
   createFieldDefinition,
   FIELD_DEFINITION_ADMIN_DTO_FIELDS,

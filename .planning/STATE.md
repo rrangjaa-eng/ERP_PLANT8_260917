@@ -5,16 +5,16 @@ milestone_name: 개인 ERP로 전환
 current_phase: 13
 current_phase_name: 프로젝트 손익
 status: executing
-stopped_at: "Completed 12-02-PLAN.md (BASE-03 미완료: 추정 기반, B 위임 확인 대기)"
-last_updated: "2026-12-08T13:14:52.118Z"
+stopped_at: Completed 13-01-PLAN.md
+last_updated: "2026-12-08T13:50:37.715Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 13 execution started
-state_head: 82fddb3f42c3ba0f5c1fb535dcef86df6bca45ab
+state_head: 3472da88aaf2e1ea1fba43e57a77b05071f75d65
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 12
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -30,8 +30,8 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 13 (프로젝트 손익) — EXECUTING
-Plan: 1 of 10
-Status: Executing Phase 13
+Plan: 2 of 10
+Status: Ready to execute
 Last activity: 2026-12-08 — Phase 13 execution started
 
 ## Performance Metrics
@@ -153,6 +153,7 @@ Last activity: 2026-12-08 — Phase 13 execution started
 | Phase 08 P01 | 40 min | 3 tasks | 7 files |
 | Phase 12 P01 | 6 min | 3 tasks | 7 files |
 | Phase 12 P02 | ~2h(멈춤 포함) | 4 tasks | 3 files |
+| Phase 13 P01 | 24min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -399,6 +400,8 @@ Recent decisions affecting current work:
 - [Phase 12]: BASE-02: 회사 전제 결정 줄은 삭제하지 않고 취소선·대체됨(2026-12-05 PLANT8 미도입) 표시만 덧붙임; 메일 발송 계정은 미정으로 중립 표기 — 역사 줄 보존, 확인 안 된 사실을 적지 않음
 - [Phase 12]: BASE-03 결정 근거는 청구 실측이 아니라 공개 요금표 추정(사용자 지시 2026-12-07 23:26 KST 「추정값으로 해」) — 청구 실측은 TODOS 후속
 - [Phase 12]: BASE-03 운영 서버 B(내리기로 정함, 실행은 따로 지시)는 밤 위임 추천안으로 기록한 뒤 사용자가 결정 카드로 확인(2026-12-08 00:17 KST)
+- [Phase 13]: 13-01: 줄 없는 문서 금액은 C이고 pnlDocVisibility가 모두 보일 때만 — 회사 전체 계급은 카드 범위도 전체(카드 목록과 같은 판정)
+- [Phase 13]: 13-01: PnlTotalsDto는 access.ts에서 registerDto, PnlUncomputableDto는 누수 스캔 대응 표(PnlSummaryDto 원소)
 
 ### Pending Todos
 
@@ -414,6 +417,7 @@ Recent decisions affecting current work:
 - [Phase 11]: CERT 활성화 조건은 `/cso` 보안 감사 통과. 개인정보보호법 적용 범위·보존 기간은 감사에서 재확인(리서치 Gap). 감사 뒤 KMS 봉투 승격(Issue 7)
 - [All]: 과잉 설계 재발 방지 — 페이즈마다 "인트라넷보다 못한가"로 검증하고, 실제 사용자 로그인·입력이 있어야 완료로 본다
 - [Phase 2]: `docs/design/`(SYSTEM.md 725줄·tokens.css·DECISIONS.md·BRIEF.md·EXPLORE.md)은 **이미 있다**(2026-09-18 확인). Phase 2는 이 시스템을 앱 셸·임시 화면에 적용하는 일이며, 새 화면은 SYSTEM.md 기준을 따르고 시스템을 벗어나면 DECISIONS.md에 이유를 남긴 뒤 SYSTEM.md를 고친다
+- 13-01 Opus 독립 검토(risk: money·permissions) 미수행 — 실행 환경에 서브에이전트 도구 없음, 오케스트레이터가 diff 8836754..49e45e4d로 띄워야 함
 
 ### Quick Tasks Completed
 
@@ -518,6 +522,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-07T14:42:28.709Z
-Stopped at: Completed 12-02-PLAN.md (BASE-03 미완료: 추정 기반, B 위임 확인 대기)
+Last session: 2026-12-08T13:50:37.678Z
+Stopped at: Completed 13-01-PLAN.md
 Resume file: None

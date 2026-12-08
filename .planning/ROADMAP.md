@@ -89,38 +89,48 @@ Plans:
   6. 손익 숫자마다 굳기(증빙 확정 / 승인됨 / 실행가 추정)가 구분되어 보이고, 숫자를 누르면 구분별 금액과 근거 줄로 내려간다 (PL-06)
   7. 손익을 위해 새로 쓴 코드에 「PLANT8」이나 특정 조직 이름이 직접 쓰이지 않았음을 확인하는 검사(테스트)가 통과하고, 권한은 이름이 아니라 권한 키로 판단한다. 검사할 경로 범위는 Phase 13 계획에서 정한다 (PL-07)
 
-**Plans**: 10 plans
+**Plans**: 1/10 plans executed
 
 *웨이브마다 플랜 하나 — DB 검증(테스트 DB 하나)이 겹치지 않게 직렬화(/plan-eng-review R2-c). 13-02는 결정 체크포인트가 13-10만 막도록 13-10 바로 앞.*
 
 **Wave 1**
-- [ ] 13-01-PLAN.md — 손익 한 식(수익=매출 기준−확정 비용)·접근 등급·목록/상세 로더·이름 검사 (risk: money, permissions)
+
+- [x] 13-01-PLAN.md — 손익 한 식(수익=매출 기준−확정 비용)·접근 등급·목록/상세 로더·이름 검사 (risk: money, permissions)
 
 **Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 13-03-PLAN.md — 프로젝트 상세 손익 블록 S1 (risk: money)
 
 **Wave 3** *(blocked on Wave 2 completion)*
+
 - [ ] 13-04-PLAN.md — 정산서 인쇄 손익 칸·`/projects` 머리글 「(실행가)」·옛 요약 제거 (risk: money)
 
 **Wave 4** *(blocked on Wave 3 completion)*
+
 - [ ] 13-05-PLAN.md — 근거 화면 `/pnl/[projectId]` (risk: permissions)
 
 **Wave 5** *(blocked on Wave 4 completion)*
+
 - [ ] 13-06-PLAN.md — S1 숫자 → 근거 링크 (risk: permissions)
 
 **Wave 6** *(blocked on Wave 5 completion)*
+
 - [ ] 13-07-PLAN.md — `/pnl` 목록 첫 길 (risk: permissions)
 
 **Wave 7** *(blocked on Wave 6 completion)*
+
 - [ ] 13-08-PLAN.md — `/pnl` 열·합계·거르개 (risk: money)
 
 **Wave 8** *(blocked on Wave 7 completion)*
+
 - [ ] 13-09-PLAN.md — 1차 메뉴 「손익」 복원 (risk: permissions)
 
 **Wave 9** *(blocked on Wave 8 completion)*
+
 - [ ] 13-02-PLAN.md — 스냅샷 표 `project_pnl_snapshots` 스키마 별도 PR, 사용자 머지 (risk: migration, money)
 
 **Wave 10** *(blocked on Wave 9 completion; 13-10은 13-02 사용자 머지 뒤)*
+
 - [ ] 13-10-PLAN.md — 정산 최종 승인 때 손익 고정·변경 표시 (risk: money, approvals)
 
 **UI hint**: yes
@@ -228,7 +238,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 12. 기준 정리 | 2/2 | In Progress|  |
-| 13. 프로젝트 손익 | 0/TBD | Not started | - |
+| 13. 프로젝트 손익 | 1/10 | In Progress|  |
 | 14. 써 보기 | 0/TBD | Not started | - |
 | 15. 철저 분석 관문 | 0/TBD | Not started | - |
 | 16. PLANT8 분리 | 0/TBD | Not started | - |

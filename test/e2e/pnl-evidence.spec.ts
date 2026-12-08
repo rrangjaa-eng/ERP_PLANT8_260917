@@ -157,6 +157,9 @@ test.describe("손익 근거 화면 S3 (13-05)", () => {
     const lastGroup = page.locator("tbody").last();
     await expect(lastGroup.locator("#pnl-uncomputable")).toHaveCount(1);
     await expect(lastGroup.getByRole("link", { name: approved.number, exact: true })).toBeVisible();
+    // 계산 불가 문서는 굳기에 들지 않는다 — 굳기 칸 `—`, 선택 링크 건수에서 빠진다(UI-SPEC S3 그림 · 숫자 링크 규칙).
+    await expect(rowWith(page, approved.number).locator("td").last()).toHaveText("—");
+    await expect(tierNav(page).getByRole("link")).toHaveText(["전체", "증빙 확정 0", "승인됨 0", "실행가 추정 3"]);
   });
 
   test("키보드 — 선택 링크 넷 다음 Tab이 문서 번호 링크", async ({ page }) => {

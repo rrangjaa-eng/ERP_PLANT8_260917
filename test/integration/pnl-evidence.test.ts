@@ -495,6 +495,28 @@ describe("근거 데이터 규칙(13-05 Task 2)", () => {
     expect(partial.orphanGroup && "amountKrw" in partial.orphanGroup).toBe(false);
   }, 60_000);
 
+  it("계산 불가 문서는 굳기에 들지 않는다 — 굳기 건수 · `?tier=` 거름에서 빠지고, 증빙 확정 행 합 = S1 확정 비용(UI-SPEC 숫자 링크 · 계산 불가 그룹 굳기 `—`)", async () => {
+    const fx = await setupExpenseProject();
+    await approvedExpenseWithEvidence(fx, fx.lines.withVendor);
+    await approvedExpenseWithEvidence(fx, fx.lines.split);
+    // 새 차수에서 분할 줄만 잇기를 끊는다 — 그 줄의 증빙 확정 문서만 계산 불가, 무대 제작 줄 문서는 계산되는 증빙 확정 행.
+    const second = await createRevisionFromCurrent(fx.pm, { projectId: fx.projectId, fromRevisionId: fx.revisionId });
+    await db
+      .update(quoteLines)
+      .set({ copiedFromLineId: null })
+      .where(and(eq(quoteLines.revisionId, second.revisionId), eq(quoteLines.copiedFromLineId, fx.lines.split)));
+    const viewer = await roleC();
+
+    const all = await mustView(viewer, fx.projectId);
+    expect(all.orphanGroup?.rows).toHaveLength(1);
+    expect(all.tierCounts.proven).toBe(1);
+    const proven = await mustView(viewer, fx.projectId, { tier: "proven" });
+    expect(proven.orphanGroup).toBeNull();
+    const provenSum = proven.groups.flatMap((group) => group.rows ?? []).reduce((sum, row) => sum + (typeof row.amountKrw === "number" ? row.amountKrw : 0), 0);
+    expect(provenSum).toBe(all.summary.costByTier?.proven);
+    expect(provenSum).toBe(all.summary.confirmedCostKrw);
+  }, 90_000);
+
   it("쪽 나눔 — 51행이면 50행 쪽 둘, 범위 밖 page는 마지막 쪽", async () => {
     const fx = await setupExpenseProject();
     await addLines(

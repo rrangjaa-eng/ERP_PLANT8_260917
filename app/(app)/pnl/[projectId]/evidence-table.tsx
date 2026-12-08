@@ -115,7 +115,12 @@ const COLUMN_CELLS: Record<(typeof EVIDENCE_COLUMNS)[number]["key"], (line: Line
     if (line.type === "evidence") return line.amountKrw !== undefined ? <Num value={line.amountKrw} /> : null;
     return line.sub ? null : "—";
   },
-  tier: (line) => (line.type === "doc" && line.doc.tier ? <StatusTag status={TIER_WORD[line.doc.tier]} variant="text" /> : null),
+  // 계산 불가 그룹 문서는 굳기에 들지 않는다(합계 제외 — UI-SPEC S3 그림 `—`).
+  tier: (line) => {
+    if (line.type !== "doc") return null;
+    if (line.info.orphan) return "—";
+    return line.doc.tier ? <StatusTag status={TIER_WORD[line.doc.tier]} variant="text" /> : null;
+  },
 };
 
 const COLUMNS: TableColumn<Line>[] = EVIDENCE_COLUMNS.map((column) => ({

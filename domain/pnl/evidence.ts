@@ -252,7 +252,7 @@ function groupSource({ line, rows, hiddenDocCount }: LineBuild, projectedRows: P
 
 /**
  * 근거 화면 로더. 문턱(pnlEvidenceGate) → resolvePnl 트레이스 → 문서 보임(pnlDocVisibility) → 문서 상세 → 키 투영 DTO.
- * `tier`가 목록 밖이면 전체, `page`는 1..마지막으로 묶는다. 계산 불가 그룹은 쪽 나눔 밖(모든 쪽에 같이 싣는다).
+ * `tier`가 목록 밖이면 전체, `page`는 1..마지막으로 묶는다. 계산 불가 그룹은 쪽 나눔 밖(모든 쪽에 같이 싣는다)이고 굳기에 들지 않아 `전체`에만 있다.
  */
 export async function loadPnlEvidence(viewer: Viewer, projectId: string, opts: { tier?: string; page?: string | number } = {}): Promise<PnlEvidenceView | null> {
   const project = await pnlEvidenceGate(viewer, projectId);
@@ -281,7 +281,8 @@ export async function loadPnlEvidence(viewer: Viewer, projectId: string, opts: {
 
   const tier = tierOf(opts.tier === undefined ? undefined : String(opts.tier));
   const tierCounts: Record<PnlTier, number> = { proven: 0, approved: 0, estimated: 0 };
-  for (const trace of allTraces.filter(visibleDoc)) tierCounts[trace.tier] += 1;
+  // 계산 불가(줄 없는) 문서는 굳기에 들지 않는다 — 건수 · `?tier=` 거름 모두 계산되는 줄 문서만(증빙 확정 행 합 = S1 확정 비용, UI-SPEC 숫자 링크).
+  for (const trace of result.lines.flatMap((line) => line.docs).filter(visibleDoc)) tierCounts[trace.tier] += 1;
   const matches = (trace: PnlDocTrace) => tier === null || trace.tier === tier;
 
   const lineBuilds: LineBuild[] = result.lines.map((line) => ({
@@ -301,7 +302,7 @@ export async function loadPnlEvidence(viewer: Viewer, projectId: string, opts: {
 
   const orphanVisible = result.orphanDocs.filter(visibleDoc);
   const orphanHidden = result.orphanDocs.length - orphanVisible.length;
-  const orphanRows = orphanVisible.filter(matches).map(buildOf);
+  const orphanRows = tier === null ? orphanVisible.map(buildOf) : [];
   // 증빙은 이 쪽에 그리는 문서 행만 읽는다(쪽 행 + 계산 불가 그룹).
   const evidence = await docEvidence(viewer, [...pageSlots.flatMap((slot) => (slot.row ? [slot.row] : [])), ...orphanRows]);
 

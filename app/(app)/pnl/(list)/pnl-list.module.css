@@ -23,3 +23,10 @@
 .link:hover {
   text-decoration-thickness: var(--underline-w-hover);
 }
+
+/* 13-08(UI-SPEC S2 폭별) — 폰 합계 줄은 수익금 · 수익률만. 나머지 쌍은 <700에서 숨는다. */
+@media (max-width: 699.98px) {
+  .phoneHidden {
+    display: none;
+  }
+}

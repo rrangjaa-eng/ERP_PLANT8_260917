@@ -138,3 +138,52 @@ describe("StaticTable foldBelow", () => {
     expect(plain).not.toMatch(/fold/);
   });
 });
+
+// 13-08(/pnl UI-SPEC 폭별 768) — `Table`(클라이언트 행 링크 표)도 같은 열 접기 옵션을 받는다. 마크업 · 클래스는 StaticTable과 같다:
+// 접는 열 th · td에 fold-1024, 접힌 줄 항목은 foldItem(접는 열이면 foldTablet), 접는 열 값이 있는 행의 접힌 줄에 collapsedRowTablet.
+// P1 열의 secondaryText(폰 전용 맨 앞 글자)는 foldTablet이 없어 700~1023에서 숨는다(그 폭은 칸 아래 줄이 같은 글자를 보인다).
+describe("Table foldBelow", () => {
+  type FoldRow = { id: string; a: string; b: string; c: string; d: string | null; note: string | null };
+  const foldColumns: TableColumn<FoldRow>[] = [
+    { key: "a", header: "일반", priority: "p1", cell: (row) => row.a, secondaryText: (row) => row.note },
+    { key: "b", header: "사업자", priority: "p2", cell: (row) => row.b },
+    { key: "c", header: "추가", priority: "p2", foldBelow: 1024, cell: (row) => row.c },
+    { key: "d", header: "날짜", priority: "p2", foldBelow: 1024, cell: (row) => row.d },
+  ];
+  const render = (columns: TableColumn<FoldRow>[], row: FoldRow) =>
+    renderToStaticMarkup(createElement(Table<FoldRow>, { caption: "표", columns, rows: [row], getRowId: (item) => item.id }));
+  const markup = render(foldColumns, { id: "r1", a: "가", b: "나", c: "다", d: "라", note: "메모" });
+
+  it("접는 열의 th · td에 fold 클래스가 붙고 옵션 없는 열에는 없다", () => {
+    expect(classOf(markup, "th", "추가")).toMatch(/fold-1024/);
+    expect(classOf(markup, "td", "다")).toMatch(/fold-1024/);
+    expect(classOf(markup, "th", "사업자")).not.toMatch(/fold-1024/);
+  });
+
+  it("접힌 줄 항목은 secondaryText → P2 열 순서이고 접는 열 항목에만 foldTablet이 붙는다", () => {
+    expect(markup).toMatch(/<span class="[^"]*foldItem[^"]*">메모<\/span>/);
+    expect(markup).not.toMatch(/foldTablet[^"]*">메모/);
+    expect(markup).toMatch(/<span class="[^"]*foldItem[^"]*"><span class="[^"]*foldSep[^"]*"> · <\/span>나<\/span>/);
+    expect(markup).toMatch(/<span class="[^"]*foldItem[^"]*foldTablet[^"]*"><span class="[^"]*foldSep[^"]*"> · <\/span>다<\/span>/);
+    expect(markup.indexOf(">메모<")).toBeLessThan(markup.indexOf(">나</span>"));
+    expect(markup.lastIndexOf("다</span>")).toBeLessThan(markup.lastIndexOf("라</span>"));
+  });
+
+  it("접는 열 값이 있는 행의 접힌 줄에만 태블릿 표시 클래스가 붙고, 그 줄은 aria-hidden이 아니다(700~1023에서 값의 유일한 자리)", () => {
+    expect(markup).toMatch(/<tr class="[^"]*collapsedRowTablet[^"]*">/);
+    expect(markup).not.toMatch(/collapsedRowTablet[^"]*" aria-hidden/);
+    const none = render(
+      foldColumns.filter((column) => column.key !== "c"),
+      { id: "r1", a: "가", b: "나", c: "다", d: null, note: null },
+    );
+    expect(none).not.toMatch(/collapsedRowTablet/);
+  });
+
+  it("옵션이 없는 표의 마크업은 main 그대로(fold 글자 없음)", () => {
+    const plain = render(
+      foldColumns.map((column) => ({ ...column, foldBelow: undefined })),
+      { id: "r1", a: "가", b: "나", c: "다", d: "라", note: null },
+    );
+    expect(plain).not.toMatch(/fold/);
+  });
+});

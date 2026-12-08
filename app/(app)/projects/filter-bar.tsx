@@ -42,8 +42,11 @@ export function ProjectsFilterBar({
   budgetLink = null,
   archiveLink = null,
   customFilters = [],
+  basePath = "/projects",
 }: {
   teams: { id: string; name: string }[];
+  /** 13-08 — 같은 필터 막대를 쓰는 목록 주소(`필터 지우기`가 가는 곳). /pnl이 넘긴다. */
+  basePath?: string;
   statusOptions: ProjectFilterOption[];
   yearOptions: number[];
   defaultValues: ProjectFilterValues;
@@ -293,7 +296,7 @@ export function ProjectsFilterBar({
       {sort?.dir ? <input type="hidden" name="dir" value={sort.dir} /> : null}
 
       {hasFilter ? (
-        <Link href="/projects" className={styles.toggle}>
+        <Link href={basePath} className={styles.toggle}>
           필터 지우기
         </Link>
       ) : null}

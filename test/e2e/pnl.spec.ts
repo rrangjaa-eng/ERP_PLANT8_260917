@@ -1,14 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { db } from "@/db/client";
-import { projects, quoteLines } from "@/db/schema";
+import { projects, quoteLines, roles, users } from "@/db/schema";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
+import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
+import { createProject } from "@/domain/projects";
 import { saveQuoteLines } from "@/domain/quotes/lines";
+import { insertVendor } from "@/repositories/vendors";
 import { firstSelectableSubcategory } from "@/test/support/quote-subcategory";
-import { teamIdByName } from "@/test/integration/approvals-fixtures";
-import { login, makeViewer, pnlProject, type Account } from "./project-pnl-helpers";
-import { makeEvidenceViewer } from "./pnl-evidence-helpers";
+import { makePerson, teamIdByName } from "@/test/integration/approvals-fixtures";
+import { testVendorAccount } from "@/test/integration/fixtures/expenses";
+import { approvedExpenseWithEvidence } from "@/test/integration/fixtures/payments";
+import { issueRevenue, linkCardUsage } from "@/test/integration/fixtures/settlements";
+import { login, makeViewer, pnlBlock, pnlProject, projectWithConfirmedCost, setProjectStatus, tokenAsColor, valueOf, type Account } from "./project-pnl-helpers";
+import { makeEvidenceViewer, orphanCurrentDocs } from "./pnl-evidence-helpers";
 import { loginAsSysadmin } from "./row-actions-helpers";
 import { checkPrinciples } from "./principles-check";
 import { isStrict } from "./design-principles";
@@ -19,8 +25,10 @@ import { isStrict } from "./design-principles";
 
 type Seeded = { id: string; name: string };
 
-const rowsOf = (page: Page) => page.locator("main table tbody tr");
-const rowWith = (page: Page, text: string) => page.locator("main table tbody tr", { hasText: text });
+// 주 행만 — 행 링크 표는 행마다 접힌 줄 <tr>(≥1024에서 숨음)이 함께 있다(dev-components.spec 선례).
+const MAIN_ROW = "main table tbody tr:not([class*='collapsedRow'])";
+const rowsOf = (page: Page) => page.locator(MAIN_ROW);
+const rowWith = (page: Page, text: string) => page.locator(MAIN_ROW, { hasText: text });
 
 /** 시드 프로젝트 이름을 `{표지} {라벨}-{난수}`로 — 검색은 표지만 싣는다(주소 · RSC 페이로드에 전체 이름이 들지 않게). */
 async function taggedProject(tag: string, label: string): Promise<Seeded & { revisionId: string; lineId: string }> {
@@ -29,6 +37,48 @@ async function taggedProject(tag: string, label: string): Promise<Seeded & { rev
   await db.update(projects).set({ name }).where(eq(projects.id, fx.projectId));
   return { id: fx.projectId, name, revisionId: fx.revisionId, lineId: lineIds[0] ?? "" };
 }
+
+/** 시드 프로젝트 이름을 표지로 바꾼다(이미 만든 프로젝트 — projectWithConfirmedCost 등). */
+async function tagName(projectId: string, tag: string, label: string): Promise<string> {
+  const name = `${tag} ${label}-${randomUUID().slice(0, 6)}`;
+  await db.update(projects).set({ name }).where(eq(projects.id, projectId));
+  return name;
+}
+
+/** 견적 줄 없는 갓 만든 프로젝트(빈 차수 1 — 결정 P17 · CEO-4). 기획1팀 · 2026 기간. */
+async function freshProject(tag: string, label: string, pm?: Awaited<ReturnType<typeof makePerson>>): Promise<Seeded> {
+  const owner = pm ?? (await makePerson("새PM", DEFAULT_ROLE_ID, "기획1팀"));
+  const client = await insertVendor(SYSTEM_VIEWER, { name: `새클라이언트-${randomUUID()}`, normalizedName: `새클라이언트-${randomUUID()}`, ...testVendorAccount() });
+  const name = `${tag} ${label}-${randomUUID().slice(0, 6)}`;
+  const project = await createProject(owner, {
+    clientId: client.id,
+    teamId: await teamIdByName("기획1팀"),
+    pmUserId: owner.id,
+    name,
+    startDate: "2026-09-01",
+    endDate: "2026-12-31",
+  });
+  return { id: project.id, name };
+}
+
+/** 머리글 글자로 칸을 찾는다 — 열이 폭 · 계급에 따라 접혀도 머리글 순서가 칸 순서다. */
+async function cellOf(page: Page, row: Locator, header: string): Promise<Locator> {
+  const headers = await page.locator("main table thead th").allTextContents();
+  const index = headers.indexOf(header);
+  if (index < 0) throw new Error(`머리글 없음: ${header} (${headers.join(" · ")})`);
+  return row.locator("td").nth(index);
+}
+
+const totalsLine = (page: Page) => page.locator('main section[aria-label="합계"]');
+
+/** 합계 줄 라벨 · 값 쌍(보이는 순서). */
+async function totalsPairs(page: Page): Promise<[string, string][]> {
+  return totalsLine(page)
+    .locator("dl > div")
+    .evaluateAll((nodes) => nodes.map((node) => [node.querySelector("dt")?.textContent ?? "", node.querySelector("dd")?.textContent ?? ""] as [string, string]));
+}
+
+const amount = (text: string) => Number(text.replace(/,/g, ""));
 
 async function signIn(page: Page, account: Account) {
   await page.context().clearCookies();
@@ -53,8 +103,8 @@ test.describe("손익 목록 S2 (13-07)", () => {
     const row = rowWith(page, inside.name);
     await expect(row).toHaveCount(1);
     // 수익금 = 매출 기준(견적 1,000,000) − 확정 비용 0(실행가 900,000은 추정) — 결정 U2. 다른 금액 칸을 그리면 빨갛다.
-    await expect(row.locator("td").nth(1)).toHaveText("1,000,000");
-    await expect(row.locator("td").nth(2)).toHaveText("실행가 추정");
+    await expect(await cellOf(page, row, "수익금")).toHaveText("1,000,000");
+    await expect(await cellOf(page, row, "굳기")).toHaveText("실행가 추정");
     await expect(row.getByRole("link", { name: inside.name })).toHaveAttribute("href", `/projects/${inside.id}`);
     await expect(rowsOf(page)).toHaveCount(1);
     expect(await page.locator('main a[href^="/pnl/"]').count()).toBe(0);
@@ -115,7 +165,7 @@ test.describe("손익 목록 S2 (13-07)", () => {
     });
     await signIn(page, await B());
     await page.goto(`/pnl?q=${tag}`);
-    await expect(rowWith(page, project.name).locator("td").nth(2)).toHaveText("승인됨");
+    await expect(await cellOf(page, rowWith(page, project.name), "굳기")).toHaveText("승인됨");
   });
 
   for (const [label, hidden] of [
@@ -128,10 +178,13 @@ test.describe("손익 목록 S2 (13-07)", () => {
       await signIn(page, await makeEvidenceViewer({ viewScope: "team", hidden }));
       expect((await page.goto(`/pnl?q=${tag}`))?.status()).toBe(200);
       await expect(rowsOf(page)).toHaveCount(1);
-      const cells = rowsOf(page).first().locator("td");
-      await expect(cells.nth(0)).toHaveText("—");
-      await expect(cells.nth(1)).toHaveText("1,000,000");
-      await expect(cells.nth(2)).toHaveText("실행가 추정");
+      const row = rowsOf(page).first();
+      await expect(await cellOf(page, row, "프로젝트명")).toHaveText("—");
+      // 13-08 — 열 열 개에서도 프로젝트 칸(담당 PM · 상태)은 키가 없어 `—`(Codex r3 #2).
+      await expect(await cellOf(page, row, "담당 PM")).toHaveText("—");
+      await expect(await cellOf(page, row, "상태")).toHaveText("—");
+      await expect(await cellOf(page, row, "수익금")).toHaveText("1,000,000");
+      await expect(await cellOf(page, row, "굳기")).toHaveText("실행가 추정");
       expect(await page.locator("main table a").count()).toBe(0);
       const html = await page.content();
       expect(html.includes(project.id)).toBe(false);
@@ -139,3 +192,274 @@ test.describe("손익 목록 S2 (13-07)", () => {
     });
   }
 });
+
+// 13-08(PL-02 목록 쪽 · PL-03 목록 전부) — 열 열 개(S1 줄 1 순서) · 합계 줄 · 기준선 색 · 필터 · 빈 화면 세 갈래 · 페이지. 공용 설정(수익률 기준선)은
+// 바꾸지 않는다 — 기본 15로 시드 값을 고른다(/plan-eng-review N7).
+test.describe("손익 목록 S2 전부 (13-08)", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test("열 순서 — 머리글은 프로젝트명 · 담당 PM · 견적 · 확정 비용 · 수익금 · 수익률 · 예상 비용 · 기준 · 굳기 · 상태, 합계 줄 라벨은 견적 · 확정 비용 · 수익금 · 수익률 · 예상 비용", async ({ page }) => {
+    const tag = `PL${randomUUID().slice(0, 8)}`;
+    await taggedProject(tag, "열순서");
+    await signIn(page, await B());
+    await page.goto(`/pnl?q=${tag}`);
+    expect(await page.locator("main table thead th").allTextContents()).toEqual([
+      "프로젝트명",
+      "담당 PM",
+      "견적",
+      "확정 비용",
+      "수익금",
+      "수익률",
+      "예상 비용",
+      "기준",
+      "굳기",
+      "상태",
+    ]);
+    expect((await totalsPairs(page)).map(([label]) => label)).toEqual(["견적", "확정 비용", "수익금", "수익률", "예상 비용"]);
+  });
+
+  test("합계 = 행 합 — 제목 `합계 (… · 2건)`, 금액 넷은 두 행의 합, 수익률은 Σ수익금 ÷ Σ매출 기준, 제외 글자 없음", async ({ page }) => {
+    const tag = `PL${randomUUID().slice(0, 8)}`;
+    await taggedProject(tag, "합계1");
+    await taggedProject(tag, "합계2");
+    await signIn(page, await B());
+    await page.goto(`/pnl?q=${tag}`);
+    await expect(rowsOf(page)).toHaveCount(2);
+    await expect(totalsLine(page).locator("p").first()).toHaveText(/^합계 \(.+ · 2건\)$/);
+    const pairs = Object.fromEntries(await totalsPairs(page));
+    for (const header of ["견적", "확정 비용", "수익금", "예상 비용"]) {
+      let sum = 0;
+      for (const row of await rowsOf(page).all()) sum += amount(await (await cellOf(page, row, header)).innerText());
+      expect(amount(pairs[header] ?? ""), header).toBe(sum);
+    }
+    expect(pairs["수익금"]).toBe("2,000,000");
+    expect(pairs["예상 비용"]).toBe("1,800,000");
+    expect(pairs["수익률"]).toBe("100.0%");
+    await expect(totalsLine(page)).not.toContainText("제외");
+    await expect(totalsLine(page)).not.toContainText("매출 기준");
+  });
+
+  test("목록 값 = 상세 값 — 한 행의 견적 · 확정 비용 · 수익금 · 예상 비용이 그 프로젝트 상세 S1과 같다", async ({ page }) => {
+    const tag = `PL${randomUUID().slice(0, 8)}`;
+    const id = await projectWithConfirmedCost(400_000);
+    const name = await tagName(id, tag, "대조");
+    await signIn(page, await B());
+    await page.goto(`/pnl?q=${tag}`);
+    const row = rowWith(page, name);
+    const listed: Record<string, number> = {};
+    for (const [header, key] of [["견적", "quote"], ["확정 비용", "confirmed"], ["수익금", "profit"], ["예상 비용", "expected"]] as const) {
+      listed[key] = amount(await (await cellOf(page, row, header)).innerText());
+    }
+    expect(listed.profit).toBe(600_000);
+    await page.goto(`/projects/${id}`);
+    const block = pnlBlock(page);
+    for (const key of ["quote", "confirmed", "profit", "expected"]) expect(await valueOf(block, key), key).toBe(listed[key]);
+  });
+
+  test("자동 정산 순서 — 정산 조건이 찬 진행 프로젝트를 `/pnl`이 먼저 정산해 발행 기준, 이어 연 상세 S1도 같은 수익금 · 같은 기준", async ({ page }) => {
+    const tag = `PL${randomUUID().slice(0, 8)}`;
+    const { fx, lineIds } = await pnlProject([{ itemName: "자동 정산 줄", unitPrice: 1_000_000, execution: 900_000 }]);
+    const name = `${tag} 자동정산-${randomUUID().slice(0, 6)}`;
+    // 13-01 통합 사례와 같은 조건: 종료일 지남 + 줄마다 카드 사용 + 매출 발행(800,000 — 견적과 달라야 기준이 갈린 것이 보인다).
+    await db.update(projects).set({ name, endDate: "2026-11-30" }).where(eq(projects.id, fx.projectId));
+    for (const lineId of lineIds) await linkCardUsage(fx.pm, lineId);
+    await issueRevenue(fx.projectId, 800_000);
+
+    await signIn(page, await B());
+    await page.goto(`/pnl?q=${tag}`);
+    const row = rowWith(page, name);
+    await expect(await cellOf(page, row, "기준")).toHaveText("발행");
+    const listedProfit = amount(await (await cellOf(page, row, "수익금")).innerText());
+    const [stored] = await db.select({ status: projects.status }).from(projects).where(eq(projects.id, fx.projectId));
+    expect(stored?.status).toBe("settling");
+
+    await page.goto(`/projects/${fx.projectId}`);
+    const block = pnlBlock(page);
+    expect(await valueOf(block, "profit")).toBe(listedProfit);
+    await expect(block.locator("[data-pnl-line='basis']")).toContainText("매출 기준 발행 합계 800,000");
+  });
+
+  test("혼합 기준 합계 — 견적 기준 · 발행 기준이 섞이면 `견적` 다음에 `매출 기준 {Σ}`, 수익률 = Σ수익금 ÷ Σ매출 기준, 견적 기준만인 필터에는 `매출 기준` 없음", async ({ page }) => {
+    const tag = `PL${randomUUID().slice(0, 8)}`;
+    // 견적 기준: 매출 기준 1,000,000 − 확정 비용 900,000 = 100,000(진행).
+    await tagName(await projectWithConfirmedCost(900_000), tag, "견적기준");
+    // 발행 기준: 정산 중 + 발행 600,000 − 확정 비용 0 = 600,000.
+    const { fx } = await pnlProject([{ itemName: "발행 줄", unitPrice: 1_000_000, execution: 900_000 }]);
+    await tagName(fx.projectId, tag, "발행기준");
+    await issueRevenue(fx.projectId, 600_000);
+    await setProjectStatus(fx.projectId, "settling");
+
+    await signIn(page, await B());
+    await page.goto(`/pnl?q=${tag}`);
+    await expect(rowsOf(page)).toHaveCount(2);
+    const pairs = await totalsPairs(page);
+    expect(pairs.map(([label]) => label)).toEqual(["견적", "매출 기준", "확정 비용", "수익금", "수익률", "예상 비용"]);
+    const totals = Object.fromEntries(pairs);
+    expect(totals["견적"]).toBe("2,000,000");
+    expect(totals["매출 기준"]).toBe("1,600,000");
+    expect(totals["수익금"]).toBe("700,000");
+    // 700,000 ÷ 1,600,000 = 43.75% → 버림 43.7%(견적으로 나누면 35.0%).
+    expect(totals["수익률"]).toBe("43.7%");
+
+    await page.goto(`/pnl?q=${tag}&status=in_progress`);
+    await expect(rowsOf(page)).toHaveCount(1);
+    await expect(totalsLine(page)).not.toContainText("매출 기준");
+  });
+
+  test("수익률 기준선 — 기본 15에서 10.0% 행은 수익률 글자만 위험색, 25.0% 행 · 합계 줄은 기본 색", async ({ page }) => {
+    const tag = `PL${randomUUID().slice(0, 8)}`;
+    const belowName = await tagName(await projectWithConfirmedCost(900_000), tag, "기준선아래");
+    const aboveName = await tagName(await projectWithConfirmedCost(750_000), tag, "기준선위");
+    await signIn(page, await B());
+    await page.goto(`/pnl?q=${tag}`);
+    const danger = await tokenAsColor(page, "--status-danger");
+    const colorOf = (cell: Locator) => cell.evaluate((node) => getComputedStyle(node.querySelector("span") ?? node).color);
+
+    const belowRate = await cellOf(page, rowWith(page, belowName), "수익률");
+    await expect(belowRate).toHaveText("10.0%");
+    expect(await colorOf(belowRate)).toBe(danger);
+    const belowProfit = await cellOf(page, rowWith(page, belowName), "수익금");
+    expect(await colorOf(belowProfit)).not.toBe(danger);
+
+    const aboveRate = await cellOf(page, rowWith(page, aboveName), "수익률");
+    await expect(aboveRate).toHaveText("25.0%");
+    expect(await colorOf(aboveRate)).not.toBe(danger);
+
+    const totalRate = totalsLine(page).locator("dl > div", { hasText: "수익률" }).locator("dd");
+    await expect(totalRate).toHaveText("17.5%");
+    expect(await colorOf(totalRate)).not.toBe(danger);
+  });
+
+  test("새 프로젝트 굳기 — 빈 차수 1만 있는 행의 굳기 칸은 `—`이고 `증빙 확정` 글자가 없다, 기준 없음이라 `계산 불가 1건`", async ({ page }) => {
+    const tag = `PL${randomUUID().slice(0, 8)}`;
+    const project = await freshProject(tag, "새프로젝트");
+    await signIn(page, await B());
+    await page.goto(`/pnl?q=${tag}`);
+    const row = rowWith(page, project.name);
+    await expect(await cellOf(page, row, "굳기")).toHaveText("—");
+    await expect(row).not.toContainText("증빙 확정");
+    await expect(await cellOf(page, row, "수익률")).toHaveText("—");
+    await expect(await cellOf(page, row, "프로젝트명")).toContainText("계산 불가 1건");
+  });
+
+  test("계산 불가 제외 — 줄 없는 문서가 있는 프로젝트가 있으면 합계 줄 오른쪽 `계산 불가 1건 제외`, 그 행 프로젝트명 칸 아래 `계산 불가 1건`", async ({ page }) => {
+    const tag = `PL${randomUUID().slice(0, 8)}`;
+    const { fx } = await pnlProject([{ itemName: "줄 없는 문서 줄", unitPrice: 1_000_000, execution: 900_000 }]);
+    const name = await tagName(fx.projectId, tag, "줄없는문서");
+    await approvedExpenseWithEvidence(fx);
+    await orphanCurrentDocs(fx);
+    await signIn(page, await B());
+    await page.goto(`/pnl?q=${tag}`);
+    await expect(totalsLine(page)).toContainText("계산 불가 1건 제외");
+    await expect(await cellOf(page, rowWith(page, name), "프로젝트명")).toContainText("계산 불가 1건");
+  });
+
+  test("정렬 단추 없음 — 열 머리글에 링크 · 버튼 · aria-sort가 없고, 1차 버튼 · `승인 이후 변경 있음` 글자가 없다", async ({ page }) => {
+    const tag = `PL${randomUUID().slice(0, 8)}`;
+    await taggedProject(tag, "정렬");
+    await signIn(page, await B());
+    await page.goto(`/pnl?q=${tag}`);
+    await expect(rowsOf(page)).toHaveCount(1);
+    expect(await page.locator("main table thead :is(a, button)").count()).toBe(0);
+    expect(await page.locator("main table [aria-sort]").count()).toBe(0);
+    expect(await page.locator('[data-ui="primary-button"]').count()).toBe(0);
+    expect(await page.content()).not.toContain("승인 이후 변경 있음");
+  });
+
+  test("필터 — 상태를 고르면 주소가 `/projects`와 같은 파라미터 이름(status · q)이고 page가 없다(1쪽)", async ({ page }) => {
+    const tag = `PL${randomUUID().slice(0, 8)}`;
+    await taggedProject(tag, "필터");
+    await signIn(page, await B());
+    await page.goto(`/pnl?q=${tag}&page=1`);
+    await page.getByLabel("상태", { exact: true }).selectOption("in_progress");
+    await expect(page).toHaveURL(/[?&]status=in_progress/);
+    const url = new URL(page.url());
+    expect(url.pathname).toBe("/pnl");
+    expect(url.searchParams.get("q")).toBe(tag);
+    expect(url.searchParams.has("page")).toBe(false);
+    await expect(rowsOf(page)).toHaveCount(1);
+  });
+
+  test("필터 결과 0 — `조건에 맞는 프로젝트가 없습니다` + `필터 지우기`(→ `/pnl`), 합계 줄 · 표 없음", async ({ page }) => {
+    await taggedProject(`PL${randomUUID().slice(0, 8)}`, "범위");
+    await signIn(page, await B());
+    await page.goto(`/pnl?q=PLNONE${randomUUID().slice(0, 8)}`);
+    await expect(page.getByText("조건에 맞는 프로젝트가 없습니다", { exact: true })).toBeVisible();
+    const clear = page.locator("main").getByRole("link", { name: "필터 지우기", exact: true });
+    expect(await clear.count()).toBeGreaterThanOrEqual(1);
+    for (const link of await clear.all()) await expect(link).toHaveAttribute("href", "/pnl");
+    expect(await page.locator("main table").count()).toBe(0);
+    expect(await totalsLine(page).count()).toBe(0);
+  });
+
+  test("빈 목록 — 볼 프로젝트가 0인 계급은 `손익을 볼 프로젝트가 없습니다` + `프로젝트 보기`(→ `/projects`)", async ({ page }) => {
+    const account = await makeEvidenceViewer({ viewScope: "team" });
+    await ownScope(account);
+    await signIn(page, account);
+    expect((await page.goto("/pnl"))?.status()).toBe(200);
+    await expect(page.getByText("손익을 볼 프로젝트가 없습니다", { exact: true })).toBeVisible();
+    await expect(page.locator("main").getByRole("link", { name: "프로젝트 보기", exact: true })).toHaveAttribute("href", "/projects");
+    expect(await page.locator("main table").count()).toBe(0);
+  });
+
+  test("다른 해에 있음 — 올해 보기 0인데 다른 해에 있으면 `{연도}년에 걸친 프로젝트가 없습니다` + `전체 연도 보기`(→ `/pnl?year=all`)", async ({ page }) => {
+    const account = await makeEvidenceViewer({ viewScope: "team" });
+    await ownScope(account);
+    const project = await taggedProject(`PL${randomUUID().slice(0, 8)}`, "작년");
+    await db.update(projects).set({ pmUserId: account.userId, startDate: "2024-03-01", endDate: "2024-06-30" }).where(eq(projects.id, project.id));
+    await signIn(page, account);
+    await page.goto("/pnl");
+    const year = new Date().toLocaleString("en-CA", { timeZone: "Asia/Seoul", year: "numeric" });
+    await expect(page.getByText(`${year}년에 걸친 프로젝트가 없습니다`, { exact: true })).toBeVisible();
+    await expect(page.locator("main").getByRole("link", { name: "전체 연도 보기", exact: true })).toHaveAttribute("href", "/pnl?year=all");
+    await page.goto("/pnl?year=all");
+    await expect(rowWith(page, project.name)).toHaveCount(1);
+  });
+
+  test("마지막 쪽 — 51건이면 2쪽(1–50 / 51건), `?page=` 범위 밖은 마지막 쪽, 키보드 Tab은 필터 → 행 링크 → 페이지 줄", async ({ page }) => {
+    test.setTimeout(180_000);
+    const tag = `PL${randomUUID().slice(0, 8)}`;
+    const pm = await makePerson("쪽PM", DEFAULT_ROLE_ID, "기획1팀");
+    for (let index = 0; index < 51; index += 1) await freshProject(tag, `쪽${index}`, pm);
+    await signIn(page, await B());
+
+    await page.goto(`/pnl?q=${tag}`);
+    await expect(rowsOf(page)).toHaveCount(50);
+    const nav = page.getByRole("navigation", { name: "손익 페이지" });
+    await expect(nav).toContainText("1–50 / 51건");
+
+    // 키보드만 — 검색 칸에서 Tab을 이어 눌러 포커스가 필터(폼) → 행 링크 → 페이지 줄 순서로 지나간다(시각 순서 = 포커스 순서).
+    await page.locator("#q-wide").focus();
+    const visits: string[] = [];
+    for (let step = 0; step < 80; step += 1) {
+      await page.keyboard.press("Tab");
+      const kind = await page.evaluate(() => {
+        const active = document.activeElement;
+        if (!active) return "none";
+        if (active.closest("form")) return "filter";
+        if (active.matches("a[data-row-link]")) return "row";
+        if (active.closest('nav[aria-label="손익 페이지"]')) return "page";
+        return "other";
+      });
+      visits.push(kind);
+      if (kind === "page") break;
+    }
+    const firstRow = visits.indexOf("row");
+    expect(firstRow).toBeGreaterThan(-1);
+    expect(visits.slice(0, firstRow)).not.toContain("page");
+    expect(visits.lastIndexOf("filter")).toBeLessThan(firstRow);
+    expect(visits.at(-1)).toBe("page");
+    expect(visits.filter((kind) => kind === "row")).toHaveLength(50);
+
+    await page.goto(`/pnl?q=${tag}&page=9`);
+    await expect(rowsOf(page)).toHaveCount(1);
+    await expect(nav.locator('[aria-current="page"]').first()).toHaveText("2");
+  });
+});
+
+/** 계급 보는 범위를 `own`으로 — 담당 PM인 프로젝트만 보인다(빈 목록 · 다른 해 사례). */
+async function ownScope(account: Account): Promise<void> {
+  const [user] = await db.select({ roleId: users.roleId }).from(users).where(eq(users.id, account.userId));
+  if (!user?.roleId) throw new Error("계급 없음");
+  await db.update(roles).set({ viewScope: "own" }).where(eq(roles.id, user.roleId));
+}

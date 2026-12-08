@@ -5,16 +5,16 @@ milestone_name: 개인 ERP로 전환
 current_phase: 13
 current_phase_name: 프로젝트 손익
 status: executing
-stopped_at: Completed 13-07-PLAN.md
-last_updated: "2026-12-08T18:55:42.941Z"
+stopped_at: Completed 13-08-PLAN.md
+last_updated: "2026-12-08T19:45:09.636Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 13 execution started
-state_head: 68c6869bd41d4496a534adcf4db8af228c53bc34
+state_head: 6d4ccee7790abdcfa1f0ae54c3e7a23e40fb495c
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 12
-  completed_plans: 8
+  completed_plans: 9
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 13 (프로젝트 손익) — EXECUTING
-Plan: 7 of 10
+Plan: 9 of 10
 Status: Ready to execute
 Last activity: 2026-12-08 — Phase 13 execution started
 
@@ -159,6 +159,7 @@ Last activity: 2026-12-08 — Phase 13 execution started
 | Phase 13 P05 | 68m | 3 tasks | 16 files |
 | Phase 13 P06 | 38m | 3 tasks | 18 files |
 | Phase 13 P07 | 26min | 2 tasks | 12 files |
+| Phase 13 P08 | 41m | 2 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -418,6 +419,8 @@ Recent decisions affecting current work:
 - [Phase 13]: 13-06: 계산 불가 문서는 굳기 밖 — tierCounts · ?tier= 거름에서 빠지고 전체 보기에만 굳기 칸 —
 - [Phase 13]: 13-06: 손익 링크 · 근거 화면 주소는 라우트 id로(G+C는 ProjectDto id 없음), 링크는 서버 drillable일 때만
 - [Phase 13]: 13-07: /pnl 404 문턱은 (list) 라우트 그룹 레이아웃(pnlAccess.view) — 시드 시스템 관리자는 B 계급(플래너 가정 확인)
+- [Phase 13]: 13-08: ui/table Table에 foldBelow(StaticTable과 같은 클래스) — 선언한 표만 마크업이 바뀐다
+- [Phase 13]: 13-08: /pnl 클라이언트 표에는 toPnlTableRow로 그리는 값만 보낸다(RSC 페이로드 축소)
 
 ### Pending Todos
 
@@ -538,6 +541,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-08T18:55:42.905Z
-Stopped at: Completed 13-07-PLAN.md
+Last session: 2026-12-08T19:45:06.588Z
+Stopped at: Completed 13-08-PLAN.md
 Resume file: None

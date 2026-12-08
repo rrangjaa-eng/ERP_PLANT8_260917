@@ -177,6 +177,54 @@ describe("손익 보기 판정(13-01 Task 3)", () => {
     expect(dto.uncomputable).toContainEqual({ code: "ORPHAN_DOC", count: 2 });
   }, 60_000);
 
+  // 금액 항목 문턱(결정 P15) — 범위로는 다 보이는 회사 전체 C 계급에서 금액 항목 하나만 숨기면 그 종류 문서가 안 보이고 줄 없는 금액이 실리지 않는다.
+  it("줄 없는 문서 숨김 — 지출결의 금액(expense.amount)을 못 보는 C는 금액 키 없이 건수만", async () => {
+    const fx = await setupExpenseProject();
+    const approved = await approvedExpenseWithEvidence(fx);
+    await orphanCurrentDocs(fx);
+    expect((await orphanEntry(fx.projectId))?.count).toBe(1);
+
+    const viewer = await personWith({ hidden: ["expense.amount"] });
+    expect((await pnlDocVisibility(viewer, [{ id: approved.expenseId, kind: "expense" }])).size).toBe(0);
+    const dto = await loadProjectPnl(viewer, fx.projectId);
+    if (!dto) throw new Error("C 상세 없음");
+    expect(dto.drillable).toBe(true);
+    expect("orphanAmountKrw" in dto).toBe(false);
+    expect(dto.uncomputable).toContainEqual({ code: "ORPHAN_DOC", count: 1 });
+  }, 60_000);
+
+  it("줄 없는 문서 숨김 — 카드 사용 금액(card_usage.amount)을 못 보는 C는 금액 키 없이 건수만", async () => {
+    const fx = await setupExpenseProject();
+    const usageId = await linkCardUsage(fx.pm, fx.lines.noVendor);
+    await orphanCurrentDocs(fx);
+    const entry = await orphanEntry(fx.projectId);
+    expect(entry?.count).toBe(1);
+    // 같은 범위의 C는 보고 금액이 실린다 — 숨김은 금액 항목 때문이다.
+    expect((await loadProjectPnl(await roleC(), fx.projectId))?.orphanAmountKrw).toBe(entry?.amountKrw);
+
+    const viewer = await personWith({ hidden: ["card_usage.amount"] });
+    expect((await pnlDocVisibility(viewer, [{ id: usageId, kind: "card" }])).size).toBe(0);
+    const dto = await loadProjectPnl(viewer, fx.projectId);
+    if (!dto) throw new Error("C 상세 없음");
+    expect("orphanAmountKrw" in dto).toBe(false);
+    expect(dto.uncomputable).toContainEqual({ code: "ORPHAN_DOC", count: 1 });
+  }, 60_000);
+
+  // S1 — 판정 입력은 id · 종류뿐이다. 기안자 · 번호는 함수가 DB에서 읽는다(호출자가 준 값을 믿지 않는다).
+  it("문서 보임 판정 — 기안자 · 번호를 DB에서 읽는다: 호출자가 기안자를 자기로 넣어도 남의 문서는 범위 밖이면 안 보인다", async () => {
+    const fx = await setupExpenseProject();
+    const approved = await approvedExpenseWithEvidence(fx);
+
+    const company = await roleC();
+    expect([...(await pnlDocVisibility(company, [{ id: approved.expenseId, kind: "expense" }]))]).toEqual([approved.expenseId]);
+    // 없는 id는 보이지 않는다.
+    expect((await pnlDocVisibility(company, [{ id: randomUUID(), kind: "expense" }])).size).toBe(0);
+
+    const own = await personWith({ viewScope: "own" });
+    const spoofed = { id: approved.expenseId, kind: "expense" as const, drafterId: own.id, number: null };
+    expect((await pnlDocVisibility(own, [spoofed])).size).toBe(0);
+  }, 60_000);
+
   it("범위 밖 · 없는 id · UUID 아닌 id → 상세 null, 목록에 범위 밖 행 없음", async () => {
     const fx = await setupExpenseProject();
     const own = await personWith({ viewScope: "own" });

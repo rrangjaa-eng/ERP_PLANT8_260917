@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { db, pool } from "@/db/client";
-import { expenses, projects, purchaseRequests, settingsSimple } from "@/db/schema";
+import { approvalInstances, expenses, projects, purchaseRequests, settingsSimple } from "@/db/schema";
+import { approveDocument } from "@/domain/approvals";
 import { createCorpCard } from "@/domain/corp-cards";
+import { createExpenseFromLines } from "@/domain/expenses";
 import { createOrgUnit, createTeam } from "@/domain/org";
 import { profitRatePctOf } from "@/domain/pnl/cost";
 import { loadPnlList, loadProjectPnl, resolvePnl, type PnlListView } from "@/domain/pnl/load";
@@ -20,7 +22,7 @@ import { insertRole } from "@/repositories/roles";
 import { insertVendor } from "@/repositories/vendors";
 import { firstSelectableSubcategory } from "@/test/support/quote-subcategory";
 import { makePerson, teamIdByName } from "./approvals-fixtures";
-import { setupExpenseProject, testVendorAccount } from "./fixtures/expenses";
+import { setupExpenseProject, submitReadyDraft, testVendorAccount } from "./fixtures/expenses";
 import { insertLinkFixture, insertRecordFixture } from "./fixtures/evidence";
 import { placeInFundDivision } from "./fixtures/fund-scope";
 import { approvedExpenseWithEvidence } from "./fixtures/payments";
@@ -116,6 +118,61 @@ describe("상세 손익 한 길(13-01 Task 1)", () => {
     expect(pnl.profitKrw).toBe(QUOTE_TOTAL - supply);
     expect(pnl.profitKrw).toBe((pnl.basisKrw ?? 0) - (pnl.confirmedCostKrw ?? 0));
   });
+
+  // 결정 R3 — 승인된 지출결의만 비용이다. 결재 중(실제 제출) 문서는 비용에 없고, 승인된 문서를 결재 중 · 반려 · 회수 · 작성 중 ·
+  // 종결 · 번호 없음 · 삭제 상태로 바꾸면(시험 전용 조작, 하나씩 바꾸고 되돌린다) 매번 문서 없을 때와 같은 비용으로 돌아간다.
+  it("미승인 지출결의 제외 — 결재 중 · 반려 · 회수 · 작성 중 · 종결 · 번호 없음 · 삭제 문서는 비용에 없다", async () => {
+    const fx = await setupExpenseProject();
+    const costOf = async () => {
+      const result = (await resolvePnl([fx.projectId])).get(fx.projectId)?.result;
+      if (!result) throw new Error("손익 결과 없음");
+      return { expectedCostKrw: result.expectedCostKrw, confirmedCostKrw: result.confirmedCostKrw, costByTier: result.costByTier };
+    };
+    const noDoc = await costOf();
+
+    const created = await createExpenseFromLines(fx.pm, { lineIds: [fx.lines.withVendor] });
+    const expenseId = created.created[0]?.expenseId;
+    if (!expenseId) throw new Error("지출결의를 만들지 못했다");
+    const submitted = await submitReadyDraft(fx.pm, expenseId);
+    if (submitted.kind !== "submitted") throw new Error("제출 안 됨");
+    expect(await costOf()).toEqual(noDoc);
+
+    const first = await approveDocument(fx.lead, { instanceId: submitted.instanceId, expectedVersion: submitted.version });
+    const final = await approveDocument(fx.ceo, { instanceId: submitted.instanceId, expectedVersion: first.version });
+    expect(final.status).toBe("approved");
+    const supply = await supplyOf(expenseId);
+    expect((await costOf()).confirmedCostKrw).toBe(supply);
+
+    const instanceOf = and(eq(approvalInstances.documentKind, "expense"), eq(approvalInstances.documentId, expenseId));
+    const cases: { label: string; apply: () => Promise<unknown>; revert: () => Promise<unknown> }[] = [
+      ...(["submitted", "in_review", "rejected", "withdrawn", "draft"] as const).map((status) => ({
+        label: `결재 상태 ${status}`,
+        apply: () => db.update(approvalInstances).set({ status }).where(instanceOf),
+        revert: () => db.update(approvalInstances).set({ status: "approved" }).where(instanceOf),
+      })),
+      {
+        label: "종결",
+        apply: () => db.update(expenses).set({ closedAt: new Date(), closedBy: fx.pm.id, closedReason: "시험 종결" }).where(eq(expenses.id, expenseId)),
+        revert: () => db.update(expenses).set({ closedAt: null, closedBy: null, closedReason: null }).where(eq(expenses.id, expenseId)),
+      },
+      {
+        label: "번호 없음",
+        apply: () => db.update(expenses).set({ number: null }).where(eq(expenses.id, expenseId)),
+        revert: () => db.update(expenses).set({ number: submitted.number }).where(eq(expenses.id, expenseId)),
+      },
+      {
+        label: "삭제",
+        apply: () => db.update(expenses).set({ deletedAt: new Date(), deletedBy: fx.pm.id }).where(eq(expenses.id, expenseId)),
+        revert: () => db.update(expenses).set({ deletedAt: null, deletedBy: null }).where(eq(expenses.id, expenseId)),
+      },
+    ];
+    for (const { label, apply, revert } of cases) {
+      await apply();
+      expect(await costOf(), label).toEqual(noDoc);
+      await revert();
+      expect((await costOf()).confirmedCostKrw, `${label} 되돌림`).toBe(supply);
+    }
+  }, 60_000);
 });
 
 describe("/pnl 목록 로더(13-01 Task 3)", () => {

@@ -6,10 +6,10 @@ current_phase: 13
 current_phase_name: 프로젝트 손익
 status: executing
 stopped_at: Completed 13-03-PLAN.md
-last_updated: "2026-12-08T14:29:45.426Z"
+last_updated: "2026-12-08T14:36:52.389Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 13 execution started
-state_head: 5dc71fec566d03c9d04e03243acb973b3423c27f
+state_head: 87c5b6e91b56d6690e1e6237db955a1b1322a737
 progress:
   total_phases: 7
   completed_phases: 0
@@ -420,7 +420,7 @@ Recent decisions affecting current work:
 - [Phase 11]: CERT 활성화 조건은 `/cso` 보안 감사 통과. 개인정보보호법 적용 범위·보존 기간은 감사에서 재확인(리서치 Gap). 감사 뒤 KMS 봉투 승격(Issue 7)
 - [All]: 과잉 설계 재발 방지 — 페이즈마다 "인트라넷보다 못한가"로 검증하고, 실제 사용자 로그인·입력이 있어야 완료로 본다
 - [Phase 2]: `docs/design/`(SYSTEM.md 725줄·tokens.css·DECISIONS.md·BRIEF.md·EXPLORE.md)은 **이미 있다**(2026-09-18 확인). Phase 2는 이 시스템을 앱 셸·임시 화면에 적용하는 일이며, 새 화면은 SYSTEM.md 기준을 따르고 시스템을 벗어나면 DECISIONS.md에 이유를 남긴 뒤 SYSTEM.md를 고친다
-- 13-01 Opus 독립 검토(risk: money·permissions) 미수행 — 실행 환경에 서브에이전트 도구 없음, 오케스트레이터가 diff 8836754..49e45e4d로 띄워야 함
+- 13-01 독립 검토 완료(BLOCKING 0 · SHOULD-FIX 3 반영 — 13-01-SUMMARY 「Review fixes」) — 보고서 /mnt/project-files/13-review/exec-01/independent-review.md. 후속 확인: N1(13-08 /pnl에 추가 칸 거르개 그리지 않기) · N4(13-10 스냅샷 tx 안에서 pnlDocVisibility 부르지 않기)
 
 ### Quick Tasks Completed
 

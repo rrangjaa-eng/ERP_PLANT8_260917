@@ -239,3 +239,11 @@ status: complete
 
 ## Self-Check: PASSED
 - 파일 8개 생성 확인. 커밋 7개(275a9024 · 91193fa5 · ed56f476 · 34d38384 · 1a5078d6 · 71ced36a · 49e45e4d)가 `git log`에 있다.
+
+## Review fixes
+독립 검토(보고서 `/mnt/project-files/13-review/exec-01/independent-review.md`, BLOCKING 0 · SHOULD-FIX 3 · NOTE 7)의 SHOULD-FIX 셋을 반영했다. 시험 커밋 `87c5b6e9` → 고침 커밋 `6655aac2`.
+- **S1 (보임 판정 입력):** `pnlDocVisibility(viewer, docs: { id, kind }[], tx?)`로 되돌렸다(13-05 · 13-10 Interfaces 그대로). 지출결의 기안자 · 번호는 판정이 `listPnlExpenseRefs`(repositories/pnl-reads.ts)로 id 묶음을 `PNL_READ_CHUNK`씩, 넘겨받은 tx로 읽어 `canSeeExpense`에 넘긴다 — 호출자 값을 믿지 않는다. 없거나 삭제된 문서는 안 보인다(fail-closed). `ResolvedPnl.orphanDocs`도 `{ id, kind }`만 싣고, 쓰이지 않게 된 `PnlDocRow.drafterId`를 지웠다. tx는 이 함수의 문서 읽기 둘(지출결의 재료 · 카드 범위)에 쓰고, `visible` · `canSeeExpense` · `cardUsageReadScope`의 권한 읽기는 기존대로 풀이다(N4 — 13-10은 스냅샷 tx 안에서 이 함수를 부르지 않는다). 시험: 범위 밖(`own`) 계급이 기안자를 자기로 넣은 입력을 줘도 남의 지출결의는 안 보임(고치기 전 실패 확인) · 회사 범위 C는 `{ id, kind }`만으로 보임 · 없는 id는 안 보임.
+- **S2 (미승인 제외):** `pnl-list-detail` 통합 사례 — 실제 제출(결재 중) 문서는 비용에 없고, 승인 문서를 결재 상태 submitted · in_review · rejected · withdrawn · draft, 종결, 번호 없음, 삭제로 하나씩 바꾸면 매번 문서 없을 때 비용(예상 · 확정 · 굳기별)으로 돌아간다. pnl-reads의 네 조건을 하나씩 지우면 이 사례가 붉어지는 것을 확인했다.
+- **S3 (금액 항목 문턱):** `pnl-access` 사례 둘 — 회사 범위 C에서 `expense.amount`만 / `card_usage.amount`만 숨기면 그 종류 문서가 보임 판정에서 빠지고 `orphanAmountKrw` 키 없이 ORPHAN_DOC 건수만 실린다. access.ts의 두 `visible` 조건을 하나씩 지우면 해당 사례만 붉어지는 것을 확인했다.
+- 확인: lint · typecheck 통과, 단위 6920 통과(6 skip), 통합 pnl-list-detail 15 · pnl-access 11 · leak-scan 6394 통과, E2E project-pnl(CI=true 프로덕션 빌드) 6 통과(다른 Playwright 프로젝트 몫 18 skip). 13-03 코드는 `pnlDocVisibility`를 부르지 않아 고칠 호출자가 load.ts 하나였다.
+- NOTE N1(13-08 추가 칸 거르개) · N4(13-10 tx 전제)는 STATE Blockers/Concerns에 후속 확인으로 남겼다. N2 · N3 · N5 · N6 · N7은 고치지 않았다(정책 확인 · 현실 금액 범위 밖 · 무해 · 시험 빈틈 낮은 위험).

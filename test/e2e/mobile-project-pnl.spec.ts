@@ -12,8 +12,12 @@ async function assertNoOverflow(page: Page) {
     return root.scrollWidth - root.clientWidth;
   });
   expect(overflow).toBeLessThanOrEqual(0);
-  const groups = await block.locator("[data-pnl-item]").evaluateAll((nodes) =>
-    nodes.map((node) => ({ text: node.textContent ?? "", whiteSpace: getComputedStyle(node).whiteSpace, fits: node.scrollWidth <= node.clientWidth })),
+  // 묶음(inline span)은 scrollWidth · clientWidth가 늘 0이라 상자 끝으로 잰다 — 묶음 오른쪽 끝이 블록 · 화면 오른쪽 끝 안(13-03 검토 SF-2).
+  const blockRight = await block.evaluate((node) => Math.min(node.getBoundingClientRect().right, window.innerWidth));
+  const groups = await block.locator("[data-pnl-item]").evaluateAll(
+    (nodes, limit) =>
+      nodes.map((node) => ({ text: node.textContent ?? "", whiteSpace: getComputedStyle(node).whiteSpace, fits: node.getBoundingClientRect().right <= limit + 0.5 })),
+    blockRight,
   );
   expect(groups.length).toBeGreaterThanOrEqual(6);
   for (const group of groups) {

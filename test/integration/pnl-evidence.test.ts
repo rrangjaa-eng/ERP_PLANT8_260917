@@ -1,23 +1,26 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db/client";
-import { projects } from "@/db/schema";
-import { loadPnlEvidence, pnlEvidenceGate, type PnlEvidenceView } from "@/domain/pnl/evidence";
+import { corpCardUsages, expenseEvidenceReviews, expenses, files, projects, quoteLines } from "@/db/schema";
+import { loadPnlEvidence, pnlEvidenceGate, type PnlEvidenceDocRowDto, type PnlEvidenceView } from "@/domain/pnl/evidence";
 import { resolvePnl } from "@/domain/pnl/load";
 import { DEFAULT_ROLE_ID, TEAM_LEAD_ROLE_ID } from "@/domain/permissions/roles";
 import { createProject } from "@/domain/projects";
 import { changeProjectStatus } from "@/domain/projects/status";
 import { getCurrentQuoteRevision, saveQuoteLines } from "@/domain/quotes/lines";
+import { createRevisionFromCurrent } from "@/domain/quotes/revisions";
 import { SYSTEM_VIEWER, type Viewer } from "@/domain/viewer";
 import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { insertRole } from "@/repositories/roles";
 import { insertVendor } from "@/repositories/vendors";
 import { firstSelectableSubcategory } from "@/test/support/quote-subcategory";
 import { makePerson, teamIdByName } from "./approvals-fixtures";
-import { setupExpenseProject, testVendorAccount } from "./fixtures/expenses";
-import { approvedExpenseWithEvidence } from "./fixtures/payments";
-import { clearPreSettleBlockers } from "./fixtures/settlements";
+import { createIntakeManager, insertLinkFixture, insertRecordFixture } from "./fixtures/evidence";
+import { setupExpenseProject, testVendorAccount, type ExpenseFixture } from "./fixtures/expenses";
+import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence } from "./fixtures/payments";
+import { purchaseProject, request as createPurchaseRequestFixture } from "./fixtures/purchase-requests";
+import { clearPreSettleBlockers, linkCardUsage } from "./fixtures/settlements";
 
 // 13-05(PL-03 · PL-06) — 근거 화면 `/pnl/{id}` 로더 · 문턱. 계급은 픽스처로 직접 만든다(시드 기본은 pnl 메뉴 없음 · pnl.amount 숨김 — PL-07).
 // B = 손익 보기(pnl.amount 숨김) · C = 근거 보기(B + pnl.amount).
@@ -37,7 +40,7 @@ const INFO_ITEMS = [
 
 type RoleOpts = { pnl?: boolean; hidden?: readonly string[]; viewScope?: "company" | "team" | "own"; teamName?: string; archive?: boolean };
 
-async function personWith(opts: RoleOpts = {}): Promise<Viewer> {
+async function roleWith(opts: RoleOpts = {}): Promise<string> {
   const tag = randomUUID().slice(0, 8);
   const role = await insertRole(SYSTEM_VIEWER, { id: `role-${randomUUID()}`, name: `근거계급-${tag}`, workScope: "team", viewScope: opts.viewScope ?? "company" });
   await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu: "projects", action: "view", allowed: true });
@@ -45,11 +48,15 @@ async function personWith(opts: RoleOpts = {}): Promise<Viewer> {
   if (opts.pnl ?? true) await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu: "pnl", action: "view", allowed: true });
   if (opts.archive) await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu: "admin.archive", action: "view", allowed: true });
   for (const infoItem of INFO_ITEMS) await upsertVisibility(SYSTEM_VIEWER, { roleId: role.id, infoItem, visible: !(opts.hidden ?? []).includes(infoItem) });
-  return makePerson(`근거사람-${tag}`, role.id, opts.teamName ?? null);
+  return role.id;
+}
+
+async function personWith(opts: RoleOpts = {}): Promise<Viewer> {
+  return makePerson(`근거사람-${randomUUID().slice(0, 8)}`, await roleWith(opts), opts.teamName ?? null);
 }
 
 const roleB = () => personWith({ hidden: ["pnl.amount"] });
-const roleC = (opts: Omit<RoleOpts, "hidden"> = {}) => personWith(opts);
+const roleC = (opts: RoleOpts = {}) => personWith(opts);
 
 async function mustView(viewer: Viewer, projectId: string, opts: Parameters<typeof loadPnlEvidence>[2] = {}): Promise<PnlEvidenceView> {
   const view = await loadPnlEvidence(viewer, projectId, opts);
@@ -153,5 +160,323 @@ describe("근거 화면 한 길(13-05 Task 1)", () => {
     expect(await statusOf(projectId)).toBe("in_progress");
     expect(await pnlEvidenceGate(await roleC(), projectId)).not.toBeNull();
     expect(await statusOf(projectId)).toBe("settling");
+  }, 60_000);
+});
+
+// ── Task 2 — 근거 데이터 규칙 ──────────────────────────────────────────────
+
+const PRIVATE_TYPE = "personal_card_receipt";
+
+const allRows = (view: PnlEvidenceView): Partial<PnlEvidenceDocRowDto>[] => [...view.groups.flatMap((group) => group.rows ?? []), ...(view.orphanGroup?.rows ?? [])];
+
+function groupOf(view: PnlEvidenceView, lineId: string) {
+  const group = view.groups.find((entry) => entry.lineId === lineId);
+  if (!group) throw new Error(`그룹 없음: ${lineId}`);
+  return group;
+}
+
+function rowOf(view: PnlEvidenceView, docId: string): Partial<PnlEvidenceDocRowDto> {
+  const row = allRows(view).find((entry) => entry.docId === docId);
+  if (!row) throw new Error(`문서 행 없음: ${docId}`);
+  return row;
+}
+
+async function cardNumberOf(id: string): Promise<string> {
+  const [row] = await db.select({ number: corpCardUsages.number }).from(corpCardUsages).where(eq(corpCardUsages.id, id));
+  if (!row?.number) throw new Error("카드 사용 번호 없음");
+  return row.number;
+}
+
+async function insertFileFixture(ownerKind: "expense" | "corp_card_usage", ownerId: string, uploadedBy: string): Promise<void> {
+  await db.insert(files).values({
+    ownerKind,
+    ownerId,
+    objectKey: `evidence/${randomUUID()}`,
+    sha256: randomBytes(32).toString("hex"),
+    sizeBytes: 1_000,
+    contentType: "image/jpeg",
+    originalName: "경영관리 전표.jpg",
+    uploadedBy,
+  });
+}
+
+async function addLines(fx: ExpenseFixture, rows: { itemName: string; execution: number; lineKind?: "adjustment" }[]): Promise<string[]> {
+  const subcategory = (await firstSelectableSubcategory()).value;
+  const ids = rows.map(() => randomUUID());
+  await saveQuoteLines(SYSTEM_VIEWER, fx.revisionId, {
+    rows: rows.map((row, index) => ({
+      id: ids[index] ?? randomUUID(),
+      isNew: true as const,
+      subcategory,
+      itemName: row.itemName,
+      unitPrice: { currency: "KRW" as const, amount: 0, fxRate: 1 },
+      execution: { currency: "KRW" as const, amount: row.execution, fxRate: 1 },
+      ...(row.lineKind ? { lineKind: row.lineKind } : {}),
+    })),
+  });
+  return ids;
+}
+
+// 카드 사용을 다른 프로젝트의 구매 요청(요청자 = 그 프로젝트 PM)에서 생긴 것으로 만든다 — 시험 전용 조작(구매 처리 길을 거치지 않는다).
+async function cardFromPurchaseRequest(cardId: string): Promise<string> {
+  const purchase = await purchaseProject();
+  const requested = await createPurchaseRequestFixture(purchase, purchase.onlineLine);
+  await db.update(corpCardUsages).set({ purchaseRequestId: requested.id, registeredVia: "purchase" }).where(eq(corpCardUsages.id, cardId));
+  return requested.id;
+}
+
+describe("근거 데이터 규칙(13-05 Task 2)", () => {
+  it("D 계급(카드 금액 숨김) — 카드가 붙은 줄은 줄 비용 null · 숨긴 문서 1 · 남은 실행가 키 없음, 카드 식별이 응답에 없다", async () => {
+    const fx = await setupExpenseProject();
+    await approvedExpenseWithEvidence(fx);
+    const cardId = await linkCardUsage(fx.pm, fx.lines.noVendor);
+    const view = await mustView(await roleC({ hidden: ["card_usage.amount"] }), fx.projectId);
+
+    const cardLine = groupOf(view, fx.lines.noVendor);
+    expect(cardLine.costKrw).toBeNull();
+    expect(cardLine.hiddenDocCount).toBe(1);
+    expect("remainingExecutionKrw" in cardLine).toBe(false);
+    expect(cardLine.rows).toEqual([]);
+    const serialized = JSON.stringify(view);
+    expect(serialized).not.toContain(cardId);
+    expect(serialized).not.toContain(await cardNumberOf(cardId));
+    expect(groupOf(view, fx.lines.withVendor).hiddenDocCount).toBe(0);
+  }, 60_000);
+
+  it("남은 실행가 — 문서 합 < 실행가이고 숨긴 문서가 없으면 차이, 같으면 키 없음", async () => {
+    const fx = await setupExpenseProject();
+    const approved = await approvedExpenseWithEvidence(fx);
+    const full = groupOf(await mustView(await roleC(), fx.projectId), fx.lines.withVendor);
+    expect("remainingExecutionKrw" in full).toBe(false);
+    await db.update(expenses).set({ supplyAmountKrw: 12_000_000 }).where(eq(expenses.id, approved.expenseId));
+    const short = groupOf(await mustView(await roleC(), fx.projectId), fx.lines.withVendor);
+    expect(short.costKrw).toBe(12_000_000);
+    expect(short.remainingExecutionKrw).toBe(400_000);
+  }, 60_000);
+
+  it("「공급가액」 — 공급가 100,000 · 부가세 10,000 증빙 기록의 하위 항목은 supplyKrw 100000이고 totalKrw 키가 없다", async () => {
+    const fx = await setupExpenseProject();
+    const approved = await approvedExpenseWithEvidence(fx);
+    const manager = await createIntakeManager();
+    const record = await insertRecordFixture(manager, { supplyKrw: 100_000, vatKrw: 10_000, issuedOn: "2026-09-12" });
+    await insertLinkFixture({ recordId: record, ownerId: approved.expenseId, attachedBy: manager.id });
+
+    const row = rowOf(await mustView(await roleC(), fx.projectId), approved.expenseId);
+    expect(row.evidence).toHaveLength(1);
+    const [item] = row.evidence ?? [];
+    expect(item?.supplyKrw).toBe(100_000);
+    expect(item && "totalKrw" in item).toBe(false);
+    expect(item?.issuedOn).toBe("2026-09-12");
+    expect(row.hiddenEvidence).toBe(0);
+  }, 60_000);
+
+  it("E 계급(evidence.value 숨김) — 하위 항목은 supplyKrw만, 지출결의 행에 evidenceStatus 키가 없다", async () => {
+    const fx = await setupExpenseProject();
+    const approved = await approvedExpenseWithEvidence(fx);
+    const manager = await createIntakeManager();
+    const record = await insertRecordFixture(manager, { supplyKrw: 100_000, vatKrw: 10_000 });
+    await insertLinkFixture({ recordId: record, ownerId: approved.expenseId, attachedBy: manager.id });
+
+    const row = rowOf(await mustView(await roleC({ hidden: ["evidence.value"] }), fx.projectId), approved.expenseId);
+    const [item] = row.evidence ?? [];
+    expect(item?.supplyKrw).toBe(100_000);
+    for (const key of ["typeLabel", "issuedOn", "needsCheck", "recordId", "linkId"]) expect(item && key in item).toBe(false);
+    expect("evidenceStatus" in row).toBe(false);
+  }, 60_000);
+
+  it("「05 파일 보이는 것만」 — 결재자 0 · 1, 기안자 1 · 1, 전사 범위 2 · 0, 연결 · 파일이 함께 숨어도 1", async () => {
+    const fx = await setupExpenseProject();
+    const approved = await approvedExpenseWithEvidence(fx);
+    const manager = await createIntakeManager();
+    await insertFileFixture("expense", approved.expenseId, manager.id);
+    await db.update(expenses).set({ evidenceType: PRIVATE_TYPE }).where(eq(expenses.id, approved.expenseId));
+    const teamRole = await roleWith({ viewScope: "team" });
+    const approver: Viewer = { id: fx.lead.id, roleId: teamRole };
+    const drafter: Viewer = { id: fx.pm.id, roleId: teamRole };
+
+    const fileFacts = async (viewer: Viewer) => {
+      const view = await mustView(viewer, fx.projectId);
+      const row = rowOf(view, approved.expenseId);
+      expect(JSON.stringify(view)).not.toContain("경영관리 전표.jpg");
+      return [row.evidenceFileCount, row.hiddenEvidence];
+    };
+    expect(await fileFacts(approver)).toEqual([0, 1]);
+    expect(await fileFacts(drafter)).toEqual([1, 1]);
+    expect(await fileFacts(await roleC())).toEqual([2, 0]);
+
+    const record = await insertRecordFixture(manager, { evidenceType: PRIVATE_TYPE, nameOnDocument: "개인카드사" });
+    await insertLinkFixture({ recordId: record, ownerId: approved.expenseId, attachedBy: manager.id });
+    expect(await fileFacts(approver)).toEqual([0, 1]);
+  }, 90_000);
+
+  it("비공개 연결 2건 → 항목 0 · 숨김 1, 보이는 1 + 비공개 2 → 항목 1 · 숨김 1, 전사 범위는 다 보여 0", async () => {
+    const fx = await setupExpenseProject();
+    const approved = await approvedExpenseWithEvidence(fx);
+    const manager = await createIntakeManager();
+    for (const name of ["개인카드사", "개인카드사 둘"]) {
+      const record = await insertRecordFixture(manager, { evidenceType: PRIVATE_TYPE, nameOnDocument: name });
+      await insertLinkFixture({ recordId: record, ownerId: approved.expenseId, attachedBy: manager.id });
+    }
+    const teamViewer = await personWith({ viewScope: "team", teamName: "기획1팀" });
+    const hiddenOnly = rowOf(await mustView(teamViewer, fx.projectId), approved.expenseId);
+    expect(hiddenOnly.evidence).toEqual([]);
+    expect(hiddenOnly.hiddenEvidence).toBe(1);
+
+    const visible = await insertRecordFixture(manager, { evidenceType: "tax_invoice", nameOnDocument: "스테이지원" });
+    await insertLinkFixture({ recordId: visible, ownerId: approved.expenseId, attachedBy: manager.id });
+    const mixed = rowOf(await mustView(teamViewer, fx.projectId), approved.expenseId);
+    expect(mixed.evidence).toHaveLength(1);
+    expect(mixed.hiddenEvidence).toBe(1);
+
+    const all = rowOf(await mustView(await roleC(), fx.projectId), approved.expenseId);
+    expect(all.evidence).toHaveLength(3);
+    expect(all.hiddenEvidence).toBe(0);
+  }, 90_000);
+
+  it("확인 기록만 다른 두 지출결의 — 확인됨 · 확인 전, 카드 사용 행 · 증빙 없는 지출결의 행에는 evidenceStatus 키가 없다", async () => {
+    const fx = await setupExpenseProject();
+    const confirmed = await approvedExpenseWithEvidence(fx, fx.lines.withVendor);
+    const pending = await approvedExpenseWithEvidence(fx, fx.lines.split);
+    await db.delete(expenseEvidenceReviews).where(eq(expenseEvidenceReviews.expenseId, pending.expenseId));
+    await db.delete(expenseEvidenceReviews).where(eq(expenseEvidenceReviews.expenseId, confirmed.expenseId));
+    await db.insert(expenseEvidenceReviews).values({ expenseId: confirmed.expenseId, status: "confirmed", reviewedBy: fx.ceo.id });
+    const cardId = await linkCardUsage(fx.pm, fx.lines.noVendor);
+
+    const view = await mustView(await roleC(), fx.projectId);
+    expect(rowOf(view, confirmed.expenseId).evidenceStatus).toBe("확인됨");
+    expect(rowOf(view, pending.expenseId).evidenceStatus).toBe("확인 전");
+    expect("evidenceStatus" in rowOf(view, cardId)).toBe(false);
+
+    const other = await setupExpenseProject();
+    const bare = await approvedExpenseWithoutEvidence(other);
+    expect("evidenceStatus" in rowOf(await mustView(await roleC(), other.projectId), bare.expenseId)).toBe(false);
+  }, 90_000);
+
+  it("F 계급(문서 *.value 숨김) — 지출결의 · 카드 사용 행은 보이고 식별 네 칸 키가 없다", async () => {
+    const fx = await setupExpenseProject();
+    await approvedExpenseWithEvidence(fx);
+    await linkCardUsage(fx.pm, fx.lines.noVendor);
+    const view = await mustView(await roleC({ hidden: ["expense.value", "card_usage.value"] }), fx.projectId);
+
+    for (const [lineId, kind] of [
+      [fx.lines.withVendor, "expense"],
+      [fx.lines.noVendor, "card"],
+    ] as const) {
+      const [row] = groupOf(view, lineId).rows ?? [];
+      expect(row?.kind).toBe(kind);
+      expect(typeof row?.amountKrw).toBe("number");
+      expect(row?.tier).toBeDefined();
+      for (const key of ["docId", "number", "href", "vendorName", "evidenceStatus"]) expect(row && key in row).toBe(false);
+    }
+  }, 60_000);
+
+  it("「프로젝트 정보 숨김 G+C」 — 그룹에 lineId · label · cancelled 키가 없고 직렬화에 줄 이름 · 줄 id가 없다(문턱은 그대로)", async () => {
+    const fx = await setupExpenseProject();
+    await approvedExpenseWithEvidence(fx);
+    // 취소 줄(문서 있음 — 결정 R7로 그룹이 남는다) — 문서를 올린 뒤 줄을 취소한다.
+    const cancelledLine = fx.lines.split;
+    const approvedCancelled = await approvedExpenseWithEvidence(fx, cancelledLine);
+    await db.update(quoteLines).set({ lineStatus: "cancelled" }).where(eq(quoteLines.id, cancelledLine));
+
+    const full = await mustView(await roleC(), fx.projectId);
+    const hidden = await mustView(await roleC({ hidden: ["project.value"] }), fx.projectId);
+    for (const group of hidden.groups) for (const key of ["lineId", "label", "cancelled"]) expect(key in group).toBe(false);
+    expect(hidden.groups.map((group) => [group.no, group.costKrw])).toEqual(full.groups.map((group) => [group.no, group.costKrw]));
+    expect(rowOf(hidden, approvedCancelled.expenseId).amountKrw).toBe(rowOf(full, approvedCancelled.expenseId).amountKrw);
+    const serialized = JSON.stringify(hidden.groups);
+    for (const text of ["무대 제작", "영상 제작(분할)", fx.lines.withVendor, cancelledLine, "\"cancelled\""]) expect(serialized).not.toContain(text);
+  }, 90_000);
+
+  it("범위 밖 구매 요청에서 생긴 카드 — 요청 증빙은 항목 0 · 숨김 0, 굳기는 트레이스 그대로", async () => {
+    const fx = await setupExpenseProject();
+    const cardId = await linkCardUsage(fx.pm, fx.lines.noVendor);
+    const requestId = await cardFromPurchaseRequest(cardId);
+    const manager = await createIntakeManager();
+    for (const name of ["요청 증빙 하나", "요청 증빙 둘"]) {
+      const record = await insertRecordFixture(manager, { nameOnDocument: name });
+      await insertLinkFixture({ recordId: record, ownerKind: "purchase_request", ownerId: requestId, attachedBy: manager.id });
+    }
+    // 카드를 등록한 PM이 팀 범위 C 계급으로 본다 — 자기 카드 사용은 보이고, 남(다른 프로젝트 PM)의 구매 요청은 범위 밖이다.
+    const viewer: Viewer = { id: fx.pm.id, roleId: await roleWith({ viewScope: "team" }) };
+    const row = rowOf(await mustView(viewer, fx.projectId), cardId);
+    const trace = (await resolvePnl([fx.projectId])).get(fx.projectId)?.result.lines.flatMap((line) => line.docs).find((doc) => doc.docId === cardId);
+    expect(row.evidence).toEqual([]);
+    expect(row.hiddenEvidence).toBe(0);
+    expect(row.tier).toBe(trace?.tier);
+  }, 90_000);
+
+  it("「구매 요청 증빙」 — 원 구매 요청에만 증빙이 붙은 카드 사용은 굳기 proven(트레이스) · 하위 행에 요청 증빙", async () => {
+    const fx = await setupExpenseProject();
+    const cardId = await linkCardUsage(fx.pm, fx.lines.noVendor);
+    const requestId = await cardFromPurchaseRequest(cardId);
+    const manager = await createIntakeManager();
+    const record = await insertRecordFixture(manager, { supplyKrw: 90_000, vatKrw: 9_000, nameOnDocument: "쿠팡" });
+    await insertLinkFixture({ recordId: record, ownerKind: "purchase_request", ownerId: requestId, attachedBy: manager.id });
+
+    const row = rowOf(await mustView(await roleC(), fx.projectId), cardId);
+    expect(row.tier).toBe("proven");
+    expect(row.evidence?.map((item) => item.supplyKrw)).toEqual([90_000]);
+    expect(row.hiddenEvidence).toBe(0);
+  }, 90_000);
+
+  it("「굳기 합 = S1」 · 「음수 조정 줄 행」 · 문서 없는 줄 · 취소 줄 · tier 거름", async () => {
+    const fx = await setupExpenseProject();
+    await approvedExpenseWithEvidence(fx, fx.lines.withVendor);
+    await approvedExpenseWithoutEvidence(fx, fx.lines.split);
+    const [adjustment, cancelled] = await addLines(fx, [
+      { itemName: "대납 조정", execution: -50_000, lineKind: "adjustment" },
+      { itemName: "취소 줄", execution: 700_000 },
+    ]);
+    await db.update(quoteLines).set({ lineStatus: "cancelled" }).where(eq(quoteLines.id, cancelled ?? ""));
+    const viewer = await roleC();
+    const view = await mustView(viewer, fx.projectId);
+
+    const sums = { proven: 0, approved: 0, estimated: 0 };
+    for (const row of allRows(view)) if (row.tier && typeof row.amountKrw === "number") sums[row.tier] += row.amountKrw;
+    expect(sums).toEqual(view.summary.costByTier);
+
+    const [adjustmentRow] = groupOf(view, adjustment ?? "").rows ?? [];
+    expect(adjustmentRow).toMatchObject({ kind: "line", amountKrw: -50_000, tier: "approved" });
+    const [docless] = groupOf(view, fx.lines.noVendor).rows ?? [];
+    expect(docless).toMatchObject({ kind: "line", amountKrw: 3_000_000, tier: "estimated" });
+    expect(view.groups.some((group) => group.lineId === cancelled)).toBe(false);
+
+    const proven = await mustView(viewer, fx.projectId, { tier: "proven" });
+    expect(allRows(proven).every((row) => row.tier === "proven")).toBe(true);
+    expect(proven.groups.map((group) => group.lineId)).toEqual([fx.lines.withVendor]);
+    expect(proven.tierCounts).toEqual(view.tierCounts);
+    expect(view.tierCounts.proven).toBe(1);
+    expect((await mustView(viewer, fx.projectId, { tier: "nonsense" })).tier).toBeNull();
+  }, 90_000);
+
+  it("계산 불가 그룹 — 줄 없는 문서는 orphanGroup에, 하나라도 못 보면 amountKrw 키가 없다", async () => {
+    const fx = await setupExpenseProject();
+    const approved = await approvedExpenseWithEvidence(fx);
+    const cardId = await linkCardUsage(fx.pm, fx.lines.noVendor);
+    const second = await createRevisionFromCurrent(fx.pm, { projectId: fx.projectId, fromRevisionId: fx.revisionId });
+    await db.update(quoteLines).set({ copiedFromLineId: null }).where(eq(quoteLines.revisionId, second.revisionId));
+
+    const all = await mustView(await roleC(), fx.projectId);
+    expect(all.orphanGroup?.rows?.map((row) => row.docId).sort()).toEqual([approved.expenseId, cardId].sort());
+    expect(typeof all.orphanGroup?.amountKrw).toBe("number");
+    const partial = await mustView(await roleC({ hidden: ["card_usage.amount"] }), fx.projectId);
+    expect(partial.orphanGroup?.hiddenDocCount).toBe(1);
+    expect(partial.orphanGroup && "amountKrw" in partial.orphanGroup).toBe(false);
+  }, 60_000);
+
+  it("쪽 나눔 — 51행이면 50행 쪽 둘, 범위 밖 page는 마지막 쪽", async () => {
+    const fx = await setupExpenseProject();
+    await addLines(
+      fx,
+      Array.from({ length: 48 }, (_, index) => ({ itemName: `쪽 줄 ${index + 1}`, execution: 10_000 })),
+    );
+    const viewer = await roleC();
+    const first = await mustView(viewer, fx.projectId);
+    expect(first.rowCount).toBe(51);
+    expect(first.pageCount).toBe(2);
+    expect(allRows(first)).toHaveLength(50);
+    const last = await mustView(viewer, fx.projectId, { page: "99" });
+    expect(last.page).toBe(2);
+    expect(allRows(last)).toHaveLength(1);
   }, 60_000);
 });

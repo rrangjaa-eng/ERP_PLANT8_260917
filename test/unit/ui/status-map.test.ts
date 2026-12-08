@@ -160,6 +160,21 @@ describe("status-map — 낱말 → 색 한 표", () => {
     }
   });
 
+  // 13-03 S1(결정 Q4 · U1) — 굳기 낱말 셋. 증빙 확정 success · 승인됨 accent · 실행가 추정 muted(새 색 없음).
+  describe("13 굳기 낱말", () => {
+    const WORDS: [string, StatusKind][] = [
+      ["증빙 확정", "success"],
+      ["승인됨", "accent"],
+      ["실행가 추정", "muted"],
+    ];
+    for (const [word, kind] of WORDS) {
+      it(`${word} → ${kind}(표에 있다)`, () => {
+        expect(word in STATUS_KIND, `${word}이 표에 있다`).toBe(true);
+        expect(statusKind(word as StatusWord)).toBe(kind);
+      });
+    }
+  });
+
   describe("07.2-15 S18 연차 취소", () => {
     it("`취소 요청 중` → accent · `취소됨` → muted · `취소 요청 반려` → danger", () => {
       expect(statusKind("취소 요청 중")).toBe("accent");

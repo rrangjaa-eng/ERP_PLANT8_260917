@@ -1,57 +1,11 @@
-import { randomUUID } from "node:crypto";
-import { test, expect, type Locator, type Page } from "@playwright/test";
-import { SYSTEM_VIEWER } from "@/domain/viewer";
-import { createAccount } from "@/domain/auth/accounts";
-import { teamIdByName } from "@/test/integration/approvals-fixtures";
+import { test, expect } from "@playwright/test";
 import { setupExpenseProject } from "@/test/integration/fixtures/expenses";
-import { approvedExpenseWithEvidence } from "@/test/integration/fixtures/payments";
-import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
-import { assignTeam } from "@/domain/org";
-import { kstToday } from "@/lib/kst-date";
-import { insertTempRole } from "./temp-roles";
+import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence } from "@/test/integration/fixtures/payments";
+import { login, makeViewer, pnlBlock, pnlProject, projectWithConfirmedCost, setProjectStatus, tokenAsColor, valueOf } from "./project-pnl-helpers";
 
 // 13-03(PL-01 · PL-02 · PL-05 · PL-06) — 프로젝트 상세 손익 블록 S1(UI-SPEC §S1). 수익금 = 매출 기준 − 확정 비용(결정 U2),
 // 줄 1 순서 `견적 · 확정 비용 · 수익금 · 예상 비용`(결정 P18). 계급 A(손익 보기 없음)는 블록이 DOM에 없다(T-13-13).
-const TODAY = kstToday(new Date());
-
-type Account = { userId: string; email: string; password: string };
-
-// 손익 보기 계급 — 프로젝트 보기(회사 범위) + 선택: pnl 보기. 금액 항목(견적 · 발행)은 보이고 pnl.amount(근거)는 숨김 = 계급 B.
-async function makeViewer(options: { pnl: boolean }): Promise<Account> {
-  const role = await insertTempRole(SYSTEM_VIEWER, { id: `role-${randomUUID()}`, name: `E2E손익-${randomUUID().slice(0, 8)}`, workScope: "company" });
-  await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu: "projects", action: "view", allowed: true });
-  if (options.pnl) await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu: "pnl", action: "view", allowed: true });
-  for (const infoItem of ["project.value", "vendor.value", "team.value", "person.value", "quote.amount", "revenue.issued_amount", "pnl.amount"]) {
-    await upsertVisibility(SYSTEM_VIEWER, { roleId: role.id, infoItem, visible: infoItem !== "pnl.amount" });
-  }
-  const email = `e2e-pnl-${randomUUID()}@example.test`;
-  const { userId, tempPassword } = await createAccount(SYSTEM_VIEWER, { email, name: "E2E 손익", roleId: role.id });
-  await assignTeam(SYSTEM_VIEWER, { userId, teamId: await teamIdByName("기획1팀"), effectiveFrom: TODAY });
-  return { userId, email, password: tempPassword };
-}
-
-async function login(page: Page, account: Account) {
-  await page.goto("/login");
-  await page.getByLabel("이메일").fill(account.email);
-  await page.getByLabel("비밀번호").fill(account.password);
-  await page.getByRole("button", { name: "로그인" }).click();
-  await expect(page).toHaveURL(/\/account$/);
-}
-
-function pnlBlock(page: Page): Locator {
-  return page.getByRole("group", { name: "손익", exact: true });
-}
-
-/** 금액 글자(`12,400,000` · `-200,000`)를 수로. */
-function krw(text: string): number {
-  const trimmed = text.trim();
-  if (!/^-?[\d,]+$/.test(trimmed)) throw new Error(`금액 글자 아님: ${trimmed}`);
-  return Number(trimmed.replace(/,/g, ""));
-}
-
-async function valueOf(block: Locator, key: string): Promise<number> {
-  return krw(await block.locator(`[data-pnl-value="${key}"]`).innerText());
-}
+// 공용 설정(수익률 기준선)은 바꾸지 않는다 — 시드 기본 15(N7). 기준선 값별 경계는 test/unit/pnl/pnl-lines.test.ts.
 
 test.describe("프로젝트 상세 손익 블록 S1 (13-03)", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
@@ -79,5 +33,112 @@ test.describe("프로젝트 상세 손익 블록 S1 (13-03)", () => {
     await expect(other.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(pnlBlock(other)).toHaveCount(0);
     await other.close();
+  });
+
+  test("항등식 · 수익금 식 — 줄 1 확정 비용 + 줄 2 `승인됨` · `실행가 추정` = 예상 비용, 수익금 = 견적 − 확정 비용(예상 비용을 빼지 않는다), 굳기 낱말은 지정 색", async ({ page }) => {
+    const fx = await setupExpenseProject();
+    await approvedExpenseWithEvidence(fx, fx.lines.withVendor);
+    await approvedExpenseWithoutEvidence(fx, fx.lines.split);
+    await login(page, await makeViewer({ pnl: true }));
+    await page.goto(`/projects/${fx.projectId}`);
+
+    const block = pnlBlock(page);
+    await expect(block).toBeVisible();
+    const quote = await valueOf(block, "quote");
+    const confirmed = await valueOf(block, "confirmed");
+    const expected = await valueOf(block, "expected");
+    const approved = await valueOf(block, "approved");
+    const estimated = await valueOf(block, "estimated");
+    expect(confirmed).toBeGreaterThan(0);
+    expect(approved).toBeGreaterThan(0);
+    expect(estimated).toBeGreaterThan(0);
+    // 「항등식」
+    expect(confirmed + approved + estimated).toBe(expected);
+    // 「수익금 식」
+    const profit = await valueOf(block, "profit");
+    expect(profit).toBe(quote - confirmed);
+    expect(profit).not.toBe(quote - expected);
+
+    // 줄 2는 두 묶음 — `증빙 확정` 금액은 줄 1 확정 비용이라 다시 쓰지 않는다(P18).
+    const tierWords = await block.locator("[data-pnl-line='tiers'] [data-pnl-tier-word]").allInnerTexts();
+    expect(tierWords).toEqual(["승인됨", "실행가 추정"]);
+    await expect(block.getByText("증빙 확정", { exact: true })).toHaveCount(0);
+    const accent = await tokenAsColor(page, "--status-accent");
+    const muted = await tokenAsColor(page, "--status-muted");
+    expect(await block.getByText("승인됨", { exact: true }).evaluate((node) => getComputedStyle(node).color)).toBe(accent);
+    expect(await block.getByText("실행가 추정", { exact: true }).evaluate((node) => getComputedStyle(node).color)).toBe(muted);
+
+    // 진행 중 — 기준 줄에 고정 문구가 없다.
+    await expect(block.locator("[data-pnl-line='basis']")).toHaveText("공급가액 · 매출 기준 견적 합계");
+    await expect(block.locator("[data-pnl-line='reasons']")).toHaveCount(0);
+  });
+
+  test("계산 불가 · 견적 합계 0 — 수익률 `—`, 비용 숫자는 그대로, `계산 불가 1건` 버튼을 Enter · Space로 펼치고 닫는다(툴팁 없음)", async ({ page }) => {
+    const { fx } = await pnlProject([{ itemName: "견적가 0 줄", unitPrice: 0, execution: 500_000 }]);
+    await login(page, await makeViewer({ pnl: true }));
+    await page.goto(`/projects/${fx.projectId}`);
+
+    const block = pnlBlock(page);
+    await expect(block.locator("[data-pnl-value='rate']")).toHaveText("—");
+    expect(await valueOf(block, "expected")).toBe(500_000);
+    expect(await valueOf(block, "estimated")).toBe(500_000);
+
+    const toggle = block.getByRole("button", { name: "계산 불가 1건", exact: true });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(await toggle.getAttribute("title")).toBeNull();
+    const controls = await toggle.getAttribute("aria-controls");
+    expect(controls).toBeTruthy();
+    const reasons = page.locator(`[id="${controls}"]`);
+    await expect(reasons).toBeHidden();
+
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(reasons).toBeVisible();
+    await expect(reasons).toHaveText("계산 불가 · 견적 없음");
+    await page.keyboard.press("Space");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(reasons).toBeHidden();
+  });
+
+  test("음수 수익금은 하이픈 마이너스이고 붉은색이 아니다", async ({ page }) => {
+    const projectId = await projectWithConfirmedCost(1_200_000);
+    await login(page, await makeViewer({ pnl: true }));
+    await page.goto(`/projects/${projectId}`);
+
+    const block = pnlBlock(page);
+    const profit = block.locator("[data-pnl-value='profit']");
+    await expect(profit).toHaveText("-200,000");
+    const danger = await tokenAsColor(page, "--status-danger");
+    const strong = await tokenAsColor(page, "--text-strong");
+    expect(await profit.evaluate((node) => getComputedStyle(node).color)).toBe(strong);
+    expect(await profit.evaluate((node) => getComputedStyle(node).color)).not.toBe(danger);
+  });
+
+  test("수익률 기준선 — 시드 기본 15에서 10.0%는 위험색, 25.0%는 기본 색", async ({ page }) => {
+    const below = await projectWithConfirmedCost(900_000);
+    const above = await projectWithConfirmedCost(750_000);
+    await login(page, await makeViewer({ pnl: true }));
+
+    await page.goto(`/projects/${below}`);
+    const danger = await tokenAsColor(page, "--status-danger");
+    const strong = await tokenAsColor(page, "--text-strong");
+    const belowRate = pnlBlock(page).locator("[data-pnl-value='rate']");
+    await expect(belowRate).toHaveText("10.0%");
+    expect(await belowRate.evaluate((node) => getComputedStyle(node).color)).toBe(danger);
+
+    await page.goto(`/projects/${above}`);
+    const aboveRate = pnlBlock(page).locator("[data-pnl-value='rate']");
+    await expect(aboveRate).toHaveText("25.0%");
+    expect(await aboveRate.evaluate((node) => getComputedStyle(node).color)).toBe(strong);
+  });
+
+  test("고정 전 — 완료 프로젝트(스냅샷 없음)는 기준 줄 끝에 ` · 고정 전`", async ({ page }) => {
+    const { fx } = await pnlProject([{ itemName: "완료 줄", unitPrice: 2_000_000, execution: 1_000_000 }]);
+    await setProjectStatus(fx.projectId, "completed");
+    await login(page, await makeViewer({ pnl: true }));
+    await page.goto(`/projects/${fx.projectId}`);
+
+    await expect(pnlBlock(page).locator("[data-pnl-line='basis']")).toHaveText("공급가액 · 매출 기준 견적 합계 · 고정 전");
   });
 });

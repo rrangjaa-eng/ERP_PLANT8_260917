@@ -1,7 +1,8 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { setupExpenseProject } from "@/test/integration/fixtures/expenses";
-import { approvedExpenseWithEvidence } from "@/test/integration/fixtures/payments";
-import { login } from "./project-pnl-helpers";
+import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence } from "@/test/integration/fixtures/payments";
+import { linkCardUsage } from "@/test/integration/fixtures/settlements";
+import { login, tapReach } from "./project-pnl-helpers";
 import { linkEvidenceRecord, makeEvidenceViewer } from "./pnl-evidence-helpers";
 
 // 13-05 S3 폰(375 · 320) — 증빙 하위 행이 없고 문서 행 접힌 줄에 `증빙 N건`(보이는 하위 항목 + 보이는 05 파일), 행은 두 줄 이하,
@@ -12,6 +13,22 @@ async function overflowOf(page: Page): Promise<number> {
     const root = document.scrollingElement ?? document.documentElement;
     return root.scrollWidth - root.clientWidth;
   });
+}
+
+const CARD_NUMBER = /^\d{5}-K\d{4}$/;
+
+/** 감사 시드 R — 증빙 붙은 지출결의(증빙 확정 · 링크) + 증빙 없는 지출결의(승인됨 · 링크) + 카드 사용(승인됨 · 링크 없는 번호). */
+async function seedLinkedAndPlainRows() {
+  const fx = await setupExpenseProject();
+  const withEvidence = await approvedExpenseWithEvidence(fx, fx.lines.withVendor);
+  await linkEvidenceRecord(withEvidence.expenseId, { supplyKrw: 100_000, vatKrw: 10_000 });
+  await approvedExpenseWithoutEvidence(fx, fx.lines.split);
+  await linkCardUsage(fx.pm, fx.lines.noVendor);
+  return { projectId: fx.projectId, docNumber: withEvidence.number };
+}
+
+function mainRowOf(page: Page, cell: Locator): Locator {
+  return page.locator("tbody tr", { has: cell }).filter({ visible: true });
 }
 
 for (const width of [375, 320]) {
@@ -62,11 +79,31 @@ for (const width of [375, 320]) {
         expect(box.width).toBeGreaterThanOrEqual(44);
       }
 
-      const link = await docLink.boundingBox();
-      expect(link?.height ?? 0).toBeGreaterThanOrEqual(44);
+      const reach = await tapReach(docLink);
+      expect(reach.height).toBeGreaterThanOrEqual(44);
+      expect(reach.width).toBeGreaterThanOrEqual(44);
       const open = await page.getByRole("link", { name: "프로젝트 열기", exact: true }).boundingBox();
       expect(open?.height ?? 0).toBeGreaterThanOrEqual(44);
 
+      expect(await overflowOf(page)).toBeLessThanOrEqual(0);
+    });
+
+    // 13-06 독립 DOM 감사 D1 — 링크 있는 문서 주 행이 44 링크 상자로 부풀지 않는다(링크 없는 카드 사용 주 행과 같은 높이).
+    // 보이는 링크 상자는 글자 크기 그대로이고, 누르는 영역은 투명 히트 영역으로 44×44 이상(SYSTEM §3 · DECISIONS 2026-10-29).
+    test(`${width} — 문서 주 행 높이 = 링크 없는 주 행 · 누르는 영역 44 (D1)`, async ({ page }) => {
+      const fx = await seedLinkedAndPlainRows();
+      await login(page, await makeEvidenceViewer());
+      await page.goto(`/pnl/${fx.projectId}`);
+      const docLink = page.getByRole("link", { name: fx.docNumber, exact: true });
+      const cardRow = mainRowOf(page, page.locator("td", { hasText: CARD_NUMBER }));
+      await expect(cardRow).toHaveCount(1);
+      const docRow = mainRowOf(page, docLink);
+      const [docHeight, cardHeight] = [(await docRow.boundingBox())?.height ?? 0, (await cardRow.boundingBox())?.height ?? 0];
+      expect(docHeight, `문서 행 ${docHeight} · 카드 행 ${cardHeight}`).toBeLessThanOrEqual(cardHeight + 0.5);
+      const reach = await tapReach(docLink);
+      expect(reach.box.height).toBeLessThan(44);
+      expect(reach.height).toBeGreaterThanOrEqual(44);
+      expect(reach.width).toBeGreaterThanOrEqual(44);
       expect(await overflowOf(page)).toBeLessThanOrEqual(0);
     });
   });

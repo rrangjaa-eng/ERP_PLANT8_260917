@@ -72,10 +72,17 @@
     min-height: var(--touch-min);
   }
 
+  /* 문서 번호 링크 — 누르는 영역 44×44는 투명 ::after(보이는 크기 · 행 높이 불변 — DECISIONS 2026-10-29, KvList 값 칸 링크 결).
+     보이는 상자를 44로 키우면 문서 주 행이 링크 없는 행(46.5)보다 부푼다(13-06 감사 D1 — 68). */
   .docLink {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--touch-min);
+    position: relative;
+  }
+
+  .docLink::after {
+    content: "";
+    position: absolute;
+    inset-block: calc((1lh - var(--touch-min)) / 2);
+    inset-inline: min(0%, calc((100% - var(--touch-min)) / 2));
   }
 
   /* 폰에는 증빙 하위 행이 없다 — 문서 행 접힌 줄의 `증빙 N건`만(행 두 줄 규칙). */

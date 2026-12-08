@@ -1,0 +1,76 @@
+/* 13-05 S3 근거 화면 — 토큰만(tokens.css). 표 틀은 ui/table, 여기는 선택 링크 줄 · 하위 행 글자 · 폰 하위 행 숨김만. */
+
+.tiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  margin: 0 0 var(--s-3);
+  padding: 0;
+  list-style: none;
+}
+
+.tierLink {
+  font-size: var(--text-aux);
+  font-weight: var(--fw-medium);
+  color: var(--text-link);
+  text-decoration: none;
+}
+
+.tierLink:hover {
+  text-decoration: underline;
+  text-decoration-thickness: var(--line-w);
+  text-underline-offset: var(--underline-offset);
+}
+
+/* 현재 항목 — aria-current + 밑줄(UI-SPEC S3 선택 링크 줄). */
+.tierLink[aria-current="page"] {
+  color: var(--text-strong);
+  font-weight: var(--fw-bold);
+  text-decoration: underline;
+  text-decoration-thickness: var(--underline-w-hover);
+  text-underline-offset: var(--underline-offset);
+}
+
+/* 증빙 하위 행 · 숨김 표시 — 문서 행 바로 아래 들여쓴 보조 글자. */
+.sub {
+  display: inline-block;
+  padding-inline-start: var(--s-4);
+  color: var(--text-muted);
+  font-size: var(--text-aux);
+}
+
+.note {
+  color: var(--text-muted);
+  font-size: var(--text-aux);
+}
+
+.muted {
+  color: var(--text-muted);
+  font-weight: var(--fw-medium);
+}
+
+@media (max-width: 699.98px) {
+  /* 선택 링크 넷 — 2열 격자 44px 두 줄(S:§3). */
+  .tiers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 var(--s-2);
+  }
+
+  .tierLink {
+    display: flex;
+    align-items: center;
+    min-height: var(--touch-min);
+  }
+
+  .docLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-min);
+  }
+
+  /* 폰에는 증빙 하위 행이 없다 — 문서 행 접힌 줄의 `증빙 N건`만(행 두 줄 규칙). */
+  .table tr:has(.sub) {
+    display: none;
+  }
+}

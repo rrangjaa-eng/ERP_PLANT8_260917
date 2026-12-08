@@ -26,10 +26,28 @@ key-files:
     - test/e2e/pnl.spec.ts
     - test/e2e/mobile-pnl.spec.ts
     - test/e2e/project-pnl-helpers.ts
+    # 리뷰 고침(독립 DOM 감사 D1 · D2, 독립 검토 S1~S3)
+    - app/(app)/pnl/(list)/pnl-table.tsx
+    - app/(app)/pnl/(list)/pnl-list.module.css
+    - app/(app)/pnl/(list)/loading.tsx
+    - ui/table/TableSkeleton.tsx
+    - docs/design/checks/2026-12-08-13-09-review-fixes.md
+    - docs/design/checks/2026-12-08-13-09-pnl-menu.md
+    - test/e2e/tablet-shell.spec.ts
+    - test/unit/app/pnl-loading.test.ts
+    - test/unit/ui/presentational.test.ts
+    - test/integration/fixtures/expenses.ts
+    - test/integration/pre-settle-check.test.ts
+    - test/integration/settlement-approval.test.ts
+    - test/integration/expense-create-idempotency.test.ts
+    - test/integration/expense-participant-write.test.ts
 key-decisions:
   - "손익 1차 메뉴 노출 = allowedMenus에 pnl ∧ pnlAccess(viewer).view — /pnl (list) 404 문턱과 같은 함수라 메뉴를 눌러 404가 나는 계급이 없다(결정 U4, 2026-11-04 「손익 메뉴 없음」 번복)"
   - "폰 하단 탭 4개(ROLE_BOTTOM_TABS)는 그대로, 손익은 더보기 시트에만"
   - "13-08 SF-2: /pnl E2E 시드 기간을 올해 1/1 ~ 내년 12/31(PNL_SEED_PERIOD)로 — 2027-01-01부터 기본(올해) 목록이 비는 날짜 폭탄 제거"
+  - "D1은 공용 ui/table 규칙을 바꾸지 않고 pnl-table 안에서 고친다(폰에서 2행 감싸개 숨김) — 다른 표 화면 영향 0"
+  - "TableSkeleton은 선택 값 collapseBelow · foldBelow를 받는다(안 주면 그대로) — loading 뼈대가 폭마다 표와 같은 열"
+  - "공유 통합 fixture 기간 = 올해 1/1 ~ 내년 12/31(FIXTURE_PROJECT_PERIOD), 자동 정산 시계 = FIXTURE_AFTER_END"
 requirements-completed: [PL-03]
 actuals:
   tokens: 12389
@@ -55,8 +73,18 @@ metrics:
 
 ## 독립 DOM 감사
 
-- **독립 DOM 감사(4폭 × 계정 A · B · C): 미실시.** 실행자가 서브에이전트를 띄울 수 없었다. 같은 이유로 risk: permissions의 Opus 독립 검토 1명도 미실시다. 페이즈 PR 게이트(/review · /cso · /design-review → /qa)에서 다시 본다.
-- 아래는 실행자가 잰 값이다(Codex 캡처 measurements.json과 E2E 단언, CI=true 빌드, 계정 = print-settlement 시드의 회사 범위 viewer).
+- **실시함(실행 뒤, 별도 서브에이전트, 2026-12-08, head `11ce58a7`).** 보고서: `/mnt/project-files/13-review/exec-09/dom-audit.md`. CI=true 빌드 · `pnpm start`, 142 페이지, 4폭(1280 · 768 · 375 · 320) × 계급 10종(C · B · G · GC · Ex · A · Aq · Ar · E0 · Ey). 스크립트 · 원자료: `/tmp/claude-0/-home-user/f90ef489-2e44-54d5-89ef-3bc8b78a2fd6/scratchpad/audit09/`
+- 판정: **FAIL 2건 → 둘 다 고침**. 그 밖의 점검 15항목(넘침 · 탭 44 · 링크 색 · 숫자 정렬 · 합계 = 행 합 · 위험색 · 굳기 낱말 · 보기 없음 404 · B/G/GC 노출 · 메뉴 = /pnl 허용 32조합 · 키보드 · 빈 화면 · 페이지 · error · 13-06 재확인)은 PASS. Codex 후보 4건은 감사도 모두 기각.
+- 고친 뒤 재측정(실행자, 같은 audit09 스크립트 · CI=true 빌드, 2026-12-08):
+
+| # | 결함 | 고치기 전 | 고친 뒤 | 커밋 |
+|---|---|---|---|---|
+| D1 | `project.value`를 못 보는 계급(G · G+C) 폰 `/pnl`: 계산 불가 행 「계산 불가 N건」 2회 · 주 행 부풂 | G · GC 375 · 320 주 행 **70** / 46.5, 「계산 불가」 2회인 행 **3 / 10**(전체 목록 **45 / 50**) | 주 행 **46.5**(모든 행), 2회인 행 **0**(56 페이지 전부 0), 가로 넘침 0. 768 · 1280 G · GC는 2행 그대로(52.5 · 53.5) — ≥700 영향 없음 | 1d885c19 |
+| D2 | loading 뼈대 열이 700–1279에서 로드 뒤 표와 다름(열 점프) | 768 뼈대 머리글 **10** → 로드 뒤 5 | 768 뼈대 **5** = 로드 뒤 5(같은 열 이름), 375 3 = 3. 1280은 13자 금액 쪽에서 로드 뒤 9열(collapseEarly, 데이터에 따름 — 감사 관찰 그대로) | d1f5ca6c |
+
+- D1 원인: 공용 표의 폰 2행 숨김(`ui/table/Table.module.css` `.table:is([data-row-sheet], :has([data-row-link])) .cellSecondary`)이 행 링크가 있는 표에만 걸린다. G · G+C 행은 링크가 없다. 고침은 pnl-table 안에서만 했다(2행 태그에 `.tabletLine`, 폰에서 그 2행 감싸개째 숨김) — `ui/table/Table.tsx` · `Table.module.css`는 바꾸지 않아 다른 표 화면에 영향이 없다. 회귀 시험: mobile-pnl.spec G 계급 375 · 320.
+- D2 고침: `TableSkeleton` 열에 선택 값 `collapseBelow` · `foldBelow`(표와 같은 클래스). 안 주면 전과 같다 — 다른 호출 파일 21개는 이 값을 넘기지 않는다(previous-revision은 열 정의에 값이 있지만 key · label · align만 골라 넘긴다. d1f5ca6c 본문의 「19곳」은 잘못 센 것이다). 손익 loading이 pnl-table 열 선언과 같은 값을 넘긴다(단위 시험이 소스와 대조).
+- 아래 표는 실행 때 실행자가 잰 값이다(Codex 캡처 measurements.json과 E2E 단언, CI=true 빌드, 계정 = print-settlement 시드의 회사 범위 viewer). 위 감사가 대신한다.
 
 | 폭 | 페이지 가로 넘침 | 주 행 높이 | 프로젝트명 보이는 줄 | P2(PM · 수익률 · 상태) | 판정 |
 |---|---|---|---|---|---|
@@ -66,6 +94,18 @@ metrics:
 | 320 | 0 | 47 | 1(`[data-cell-text]` lineCount, mobile-pnl 단언) | 접힌 줄 | 결함 0 |
 
 - 메뉴는 계급별로 E2E가 쟀다. B(1280 레일): 손익의 위치 = index(결재)+1, href /pnl, 누르면 /pnl 제목. A: 레일에 손익 없음, `a[href="/pnl"]` 0. 증거만 막힌 viewer: 손익 없음, /pnl 404. 폰 375: 하단 탭 4개 그대로, 더보기 시트에 손익.
+
+## 독립 검토(Opus, risk: permissions)
+
+- 보고서: `/mnt/project-files/13-review/exec-09/independent-review.md`(`54e0c858..11ce58a7`, 읽기 전용). BLOCKING 1 · SHOULD-FIX 3 · NOTE 9.
+- 메뉴 판정 = `/pnl` 404 문턱(N1)은 검토가 코드로 확인했다.
+
+| # | 지적 | 처리 | 커밋 |
+|---|---|---|---|
+| B1 | 독립 DOM 감사 미실시인데 complete | 위 「독립 DOM 감사」가 실시됨 — FAIL 2건 고침 · 재측정 | 1d885c19 · d1f5ca6c |
+| S1 | SYSTEM §6-0 레일 도식에 「손익」 줄 없음 | 도식 결재 아래 「손익」 줄(손익 보기 계급만), DECISIONS 2026-12-08 바뀐 규칙에 「레일 도식」 | 163e8b71 |
+| S2 | 공유 fixture 2026 고정 → 2027-01-01부터 project-pnl:186 · :202, pnl-evidence:196 실패 | `FIXTURE_PROJECT_PERIOD`(올해 1/1 ~ 내년 12/31) · 승인일 기간 첫날 · `FIXTURE_AFTER_END`. 가짜 시계 2027-01-04: 고치기 전 정확히 그 셋 실패 → 고친 뒤 project-pnl 12 · pnl-evidence 14 · mobile-pnl-evidence 6 · evidence-attach 12 통과. 옛 종료일에 기대던 통합 4 파일도 픽스처 값으로 | 90ddaeef |
+| S3 | 점검표 키보드 근거가 실제 시험보다 넓음(두 스펙 모두 사원 로그인) | tablet-shell.spec 768: 손익 보기 계급 ≡ 레일 「손익」 결재 다음 · Tab 순서 `프로젝트 · 지출결의 · 법인카드 · 결재 · 손익`, 사원은 없음. 점검표 근거 줄을 바로잡음 | 5003ae44 |
 
 ## Codex 디자인 검토
 
@@ -116,6 +156,14 @@ CUTOVER §0과 같은 문장이다. 권한표에서 손익 메뉴를 켜고, 정
   - 단위 2개가 실패했다.
   - E2E B 레일이 손익 없이 ["프로젝트","지출결의","법인카드","결재"]를 받아 실패했다.
 
+### 리뷰 고침 패스(2026-12-08, 커밋 1d885c19 · d1f5ca6c · 163e8b71 · 5003ae44 · 90ddaeef)
+
+- lint 0 · typecheck 0. 전체 단위 431 파일, 6948 통과 · 6 skip(새 시험 3).
+- RED → GREEN: D1 mobile-pnl G 사례 375 · 320 「계산 불가」 2회로 실패 → 통과. D2 단위 2개 실패 → 통과. S2 가짜 시계 2027-01-04 project-pnl 2 · pnl-evidence 1 실패 → 통과. S3는 제품 코드 변경 없는 시험 추가라 처음부터 통과(모은 Tab 순서를 한 번 찍어 확인).
+- E2E(CI=true 빌드 · `pnpm start`, 실제 날짜, 스펙 하나씩): pnl 25 · tablet-shell 11 · keyboard-nav 7 · project-pnl 12 · pnl-evidence 14 · projects-list 36(뼈대 공용) · mobile-pnl 5 · mobile-320-no-overflow 41(2 skip — 전과 같음, events-new).
+- 가짜 시계 2027-01-04: project-pnl 12 · pnl-evidence 14 · mobile-pnl-evidence 6 · evidence-attach 12.
+- 통합: 픽스처를 쓰는 92 파일 하나씩(실제 날짜) — 88 통과 · 4 실패(옛 종료일 결합) → 고친 뒤 4 파일 통과(실제 · 가짜 시계 둘 다).
+
 ## Deviations from Plan
 
 ### Auto-fixed Issues
@@ -138,13 +186,12 @@ CUTOVER §0과 같은 문장이다. 권한표에서 손익 메뉴를 켜고, 정
 
 ## 남은 문제
 
-1. **날짜 폭탄(범위 밖, 고치지 않음):**
-   - `test/integration/fixtures/expenses.ts` setupExpenseProject는 기간이 2026-09-01..12-31로 고정이다(67-68 · 112행).
-   - 2027년이 되면 프로젝트가 자동으로 정산으로 넘어간다. 그러면 새 차수가 거부된다(「정산 · 새 차수 없음」).
-   - 그래서 2027-01-01부터 project-pnl.spec:186 · :202와 pnl-evidence.spec:196이 실패한다.
-   - 공유 통합 fixture라 별도 작업이 필요하다.
-2. 독립 DOM 감사(4폭 × A · B · C)와 Opus 독립 검토는 미실시다. 페이즈 게이트에서 다룬다.
-3. 13-08 SF-1(G/G+C 필터 노출)은 페이즈 /cso 몫이다. 손대지 않았다.
+1. ~~날짜 폭탄~~ — **고침(90ddaeef, 독립 검토 S2)**. 공유 fixture 기간 · 승인일을 실행일 기준으로 바꿨다. 남은 것: 픽스처를 쓰는 통합 92 파일 전체는 실제 날짜로만 돌렸고 가짜 시계로는 고친 4 파일 · E2E 4 스펙만 돌렸다. `addApprovedRevision`의 둘째 승인일 `2026-09-20`과 다른 통합 시험의 자체 고정 날짜(예: corp-card-usages-proxy · pnl-list-detail 기본 기간)는 손대지 않았다 — 2027년 전체 가짜 시계 스윕은 따로 할 일이다.
+2. ~~독립 DOM 감사 · Opus 독립 검토 미실시~~ — **둘 다 실시함**(위 두 절). DOM 감사 FAIL 2건과 검토 S1~S3를 고쳤다.
+3. **/cso로 넘길 것(페이즈 PR 게이트):**
+   - G · G+C(프로젝트 정보 숨김) 계급에서 `?q=` 검색 · 필터가 숨긴 프로젝트 이름 · 값으로도 걸러진다(13-08 SF-1, 행 수로 존재가 드러남). 손대지 않았다.
+   - DOM 감사 O1: 보기 없는 계급(A · Aq · Ar)의 `/pnl` 404 응답(HTML · RSC)에 (list) loading 뼈대의 머리글 낱말 · 열 키(`profitKrw` 등)가 실린다. 값(id · 이름 · 금액)은 0이다. 「화면 존재 노출」로 볼지 판단할 후보.
+   - DOM 감사 O2(768 페이지 줄 링크 8×21 · 22×21, 공용 Pagination)는 13-07~09 diff 밖이라 관찰만.
 4. 빌드 때 Next.js 보안 업그레이드 안내 프롬프트가 나왔다. 재시도로 넘겼고 업그레이드는 하지 않았다(사용자 결정 대기).
 5. 추적되지 않은 `AGENTS.md`가 작업 트리에 있다. 이 플랜 것이 아니라 손대지 않았다.
 
@@ -156,7 +203,8 @@ CUTOVER §0과 같은 문장이다. 권한표에서 손익 메뉴를 켜고, 정
   - docs/design/checks/2026-12-08-13-09-pnl-menu.md
   - .planning/phases/13-project-pnl/13-09-DESIGN-REVIEW.md
   - /mnt/project-files/13-review/exec-09/
-- 커밋 있음: 1614c118 · 4a8e5b05 · a2a4dc7b
+- 커밋 있음: 1614c118 · 4a8e5b05 · a2a4dc7b · (리뷰 고침) 1d885c19 · d1f5ca6c · 163e8b71 · 5003ae44 · 90ddaeef
+- 감사 · 검토 보고서 있음: `/mnt/project-files/13-review/exec-09/dom-audit.md` · `independent-review.md`, 점검표 `docs/design/checks/2026-12-08-13-09-review-fixes.md`
 - 인수 grep 통과:
   - canViewPnl은 두 파일 모두, pnlAccess는 레이아웃에 있다.
   - ROLE_BOTTOM_TABS diff 0, 금지 이름 0.

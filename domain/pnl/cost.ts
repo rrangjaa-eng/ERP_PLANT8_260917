@@ -261,7 +261,7 @@ export function accumulatePnlTotals(acc: PnlTotals, results: Iterable<PnlResult>
     next.profitKrw = sumKrw([next.profitKrw, result.profitKrw]);
   }
   for (const [key, value] of Object.entries(next)) {
-    if (!Number.isSafeInteger(value)) throw new RangeError(`손익 합계 칸이 안전 정수 범위를 넘었습니다: ${key}`);
+    if (!Number.isSafeInteger(value)) throw new RangeError(`손익 합계 칸 안전 정수 범위 초과 · ${key}`);
   }
   return next;
 }

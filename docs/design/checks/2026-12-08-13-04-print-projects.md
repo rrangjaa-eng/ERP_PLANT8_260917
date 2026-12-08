@@ -20,5 +20,5 @@
 
 ## 시스템
 - [x] 새 색·서체·radius·그림자를 만들지 않았다(tokens.css 변수만) — 근거: `.css` · `tokens.css` diff 0. 인쇄는 기존 `styles.metricValue` · `styles.metricNote` 클래스 그대로.
-- [x] 폰 320에서 가로 넘침 없음 · 터치 44px — 근거: 인쇄는 A4 고정 레이아웃 · 칸 구조 불변(새 요소 없음), 손익 칸 글자 길이는 옛 값과 같은 꼴(금액 · `nn.n%` · 기존 note). 4폭 실측은 Task 3 독립 DOM 감사가 갱신한다(13-04-SUMMARY).
-- [x] 실제 앱 화면(PC 1280 · 폰 390)을 찍어 보고 확인했다 — 스크린샷 경로: Task 1 시점은 `CI=true` 빌드의 E2E `print-settlement.spec.ts` 8건(DOM 단언 — 네 라벨 · 인쇄 = S1 글자 · A 계급 응답 원문). 캡처 경로는 Task 3 Codex 검토 보고서 머리에 갱신한다.
+- [x] 폰 320에서 가로 넘침 없음 · 터치 44px — 근거: Codex 캡처 실측(`CI=true`, measurements-projects-*.json) `/projects` 375 · 320 · 768 · 1280 모두 scrollWidth = clientWidth(넘침 0). 정산서 인쇄는 A4 용지 `.sheet { width: 210mm }`(794px, 2026-11-10부터 · `app/print/**` 인쇄 영구 예외)라 768 이하 미리보기에서 794px — 이 플랜이 바꾸지 않은 기존 계약이고 손익 칸 구조도 그대로. 이 작업은 터치 대상을 더하지 않았다. 독립 DOM 감사(별도 에이전트) 표는 13-04-SUMMARY에 따로 남긴다.
+- [x] 실제 앱 화면(PC 1280 · 폰 390)을 찍어 보고 확인했다 — 스크린샷 경로: `test-results/codex-design-review/20261208-151723-8968/`(375 · 320 · 768 · 1280 × 인쇄 · /projects · 상세, 시드 print-settlement) · 보고서 `.planning/phases/13-project-pnl/13-04-DESIGN-REVIEW.md`. 판정은 DOM 실측(같은 폴더 measurements*.json · E2E)으로만.

@@ -1,6 +1,6 @@
 {
-  "id": "505cdf8a-e6cf-4089-9dd5-636876011842",
-  "prevId": "2ed51c3d-e689-4cab-99f9-ea1f5766bc63",
+  "id": "6d78cbca-23f8-46f3-adc2-a44227f10f12",
+  "prevId": "f4a806f0-f807-4792-92aa-d54d13d61055",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9493,6 +9493,10 @@
         "project_pnl_snapshots_ok_amounts_check": {
           "name": "project_pnl_snapshots_ok_amounts_check",
           "value": "\"project_pnl_snapshots\".\"result_kind\" <> 'ok' OR (\n        \"project_pnl_snapshots\".\"basis_kind\" IS NOT NULL\n        AND \"project_pnl_snapshots\".\"basis_krw\" IS NOT NULL AND \"project_pnl_snapshots\".\"quote_krw\" IS NOT NULL\n        AND \"project_pnl_snapshots\".\"expected_cost_krw\" IS NOT NULL AND \"project_pnl_snapshots\".\"confirmed_cost_krw\" IS NOT NULL\n        AND \"project_pnl_snapshots\".\"cost_proven_krw\" IS NOT NULL AND \"project_pnl_snapshots\".\"cost_approved_krw\" IS NOT NULL\n        AND \"project_pnl_snapshots\".\"cost_estimated_krw\" IS NOT NULL AND \"project_pnl_snapshots\".\"profit_krw\" IS NOT NULL\n        AND \"project_pnl_snapshots\".\"confirmed_cost_krw\" = \"project_pnl_snapshots\".\"cost_proven_krw\"\n        AND \"project_pnl_snapshots\".\"expected_cost_krw\" = \"project_pnl_snapshots\".\"cost_proven_krw\" + \"project_pnl_snapshots\".\"cost_approved_krw\" + \"project_pnl_snapshots\".\"cost_estimated_krw\"\n        AND \"project_pnl_snapshots\".\"profit_krw\" = \"project_pnl_snapshots\".\"basis_krw\" - \"project_pnl_snapshots\".\"confirmed_cost_krw\"\n      )"
+        },
+        "project_pnl_snapshots_non_ok_amounts_check": {
+          "name": "project_pnl_snapshots_non_ok_amounts_check",
+          "value": "\"project_pnl_snapshots\".\"result_kind\" = 'ok' OR (\n        \"project_pnl_snapshots\".\"basis_krw\" IS NULL AND \"project_pnl_snapshots\".\"quote_krw\" IS NULL\n        AND \"project_pnl_snapshots\".\"expected_cost_krw\" IS NULL AND \"project_pnl_snapshots\".\"confirmed_cost_krw\" IS NULL\n        AND \"project_pnl_snapshots\".\"cost_proven_krw\" IS NULL AND \"project_pnl_snapshots\".\"cost_approved_krw\" IS NULL\n        AND \"project_pnl_snapshots\".\"cost_estimated_krw\" IS NULL AND \"project_pnl_snapshots\".\"profit_krw\" IS NULL\n      )"
         }
       },
       "isRLSEnabled": false

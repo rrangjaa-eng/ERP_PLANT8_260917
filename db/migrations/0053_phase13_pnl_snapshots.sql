@@ -1,6 +1,7 @@
 -- 13-02(PL-04) — 정산 승인 순간의 손익 숫자를 굳혀 둘 새 표 project_pnl_snapshots(승인 차수마다 한 행, 유일 (settlement_approval_id, round)).
 -- 금액은 bigint 원 정수(공급가액), 수익률 칸은 없다(profit ÷ basis로 읽는다). ok 행은 금액 칸 NOT NULL · 확정 = 증빙 · 예상 = 세 금액 합 ·
--- 수익금 = 기준 − 확정 비용을 CHECK로 지킨다. 불변 트리거는 *_phase13_pnl_snapshots_immutable.sql. 기존 표는 ALTER하지 않는다.
+-- 수익금 = 기준 − 확정 비용을 CHECK로 지킨다. ok가 아닌 행(no_revision)은 금액 여덟 칸이 모두 NULL이다(13-01 PnlNoRevisionResult — basis_kind는 묶지 않는다).
+-- 불변 트리거는 *_phase13_pnl_snapshots_immutable.sql. 기존 표는 ALTER하지 않는다.
 -- 잠금: 새 표라 비어 있어 CHECK · FK에 검증 미룸이 필요 없다(0050 선례). FK 셋은 부모 표(projects · settlement_approvals · users)에
 -- SHARE ROW EXCLUSIVE를 짧게 잡는다(쓰기 막힘, 데이터 훑기는 빈 자식 표뿐) — 대기는 lock_timeout = 1s, 문장은 statement_timeout = 5s로 묶는다.
 -- rollback-floor를 두지 않는다 — 더하기만. 옛 리비전은 이 표를 읽지도 쓰지도 않는다.
@@ -42,6 +43,12 @@ CREATE TABLE "project_pnl_snapshots" (
         AND "project_pnl_snapshots"."confirmed_cost_krw" = "project_pnl_snapshots"."cost_proven_krw"
         AND "project_pnl_snapshots"."expected_cost_krw" = "project_pnl_snapshots"."cost_proven_krw" + "project_pnl_snapshots"."cost_approved_krw" + "project_pnl_snapshots"."cost_estimated_krw"
         AND "project_pnl_snapshots"."profit_krw" = "project_pnl_snapshots"."basis_krw" - "project_pnl_snapshots"."confirmed_cost_krw"
+      )),
+	CONSTRAINT "project_pnl_snapshots_non_ok_amounts_check" CHECK ("project_pnl_snapshots"."result_kind" = 'ok' OR (
+        "project_pnl_snapshots"."basis_krw" IS NULL AND "project_pnl_snapshots"."quote_krw" IS NULL
+        AND "project_pnl_snapshots"."expected_cost_krw" IS NULL AND "project_pnl_snapshots"."confirmed_cost_krw" IS NULL
+        AND "project_pnl_snapshots"."cost_proven_krw" IS NULL AND "project_pnl_snapshots"."cost_approved_krw" IS NULL
+        AND "project_pnl_snapshots"."cost_estimated_krw" IS NULL AND "project_pnl_snapshots"."profit_krw" IS NULL
       ))
 );
 --> statement-breakpoint

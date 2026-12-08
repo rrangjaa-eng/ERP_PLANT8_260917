@@ -6,7 +6,7 @@ import { settlementApprovals } from "./settlement-approvals";
 
 // 13-02(PL-04): 정산 승인 순간의 손익 숫자 — 승인 차수(round)마다 한 행. append-only — 앱은 insert · select만(13-10),
 // DB 불변 트리거가 UPDATE · TRUNCATE를 늘 거부하고 DELETE는 전환 apply · 견본 purge(tx 설정, domain/cutover/tables.ts PURGE_FLAG_TABLES)만 받는다.
-// 금액은 원 정수(공급가액). 수익률은 저장하지 않는다(profit ÷ basis로 읽는다). no_revision(견적 차수 없음)이면 금액 칸 · basis_kind가 비어도 된다.
+// 금액은 원 정수(공급가액). 수익률은 저장하지 않는다(profit ÷ basis로 읽는다). no_revision(견적 차수 없음)이면 금액 여덟 칸은 비어야 하고 basis_kind는 있어도 된다(13-01 PnlNoRevisionResult).
 export const projectPnlSnapshots = pgTable(
   "project_pnl_snapshots",
   {
@@ -58,6 +58,17 @@ export const projectPnlSnapshots = pgTable(
         AND ${table.confirmedCostKrw} = ${table.costProvenKrw}
         AND ${table.expectedCostKrw} = ${table.costProvenKrw} + ${table.costApprovedKrw} + ${table.costEstimatedKrw}
         AND ${table.profitKrw} = ${table.basisKrw} - ${table.confirmedCostKrw}
+      )`,
+    ),
+    // ok가 아니면(no_revision) 금액 여덟 칸이 모두 NULL — 13-01 PnlNoRevisionResult가 숫자 칸을 전부 null로 정한다.
+    // basis_kind는 DTO가 값을 싣기에 묶지 않는다. uncomputable_count · excluded_krw는 금액 결과가 아니라 계산 불가 집계라 NOT NULL 그대로다.
+    check(
+      "project_pnl_snapshots_non_ok_amounts_check",
+      sql`${table.resultKind} = 'ok' OR (
+        ${table.basisKrw} IS NULL AND ${table.quoteKrw} IS NULL
+        AND ${table.expectedCostKrw} IS NULL AND ${table.confirmedCostKrw} IS NULL
+        AND ${table.costProvenKrw} IS NULL AND ${table.costApprovedKrw} IS NULL
+        AND ${table.costEstimatedKrw} IS NULL AND ${table.profitKrw} IS NULL
       )`,
     ),
   ],

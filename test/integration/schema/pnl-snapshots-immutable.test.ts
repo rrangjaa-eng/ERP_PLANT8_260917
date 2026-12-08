@@ -71,6 +71,20 @@ function okRow(f: Fixture, round = 1) {
   };
 }
 
+function noRevisionRow(f: Fixture) {
+  return {
+    projectId: f.projectId,
+    settlementApprovalId: f.settlementId,
+    round: 1,
+    resultKind: "no_revision",
+    uncomputableCount: 1,
+    excludedKrw: 0,
+    trace: { lines: [], orphanDocs: [], uncomputable: [{ code: "NO_CURRENT_REVISION", count: 1 }] },
+    formulaVersion: 1,
+    takenBy: f.userId,
+  };
+}
+
 async function countSnapshots(settlementId: string): Promise<number> {
   return (await db.select({ id: projectPnlSnapshots.id }).from(projectPnlSnapshots).where(eq(projectPnlSnapshots.settlementApprovalId, settlementId))).length;
 }
@@ -110,18 +124,30 @@ describe("project_pnl_snapshots — 삽입 · 유일 · CHECK", () => {
 
   it("result_kind no_revision 행은 금액 칸 · basis_kind 없이 들어간다", async () => {
     const f = await fixture();
-    await db.insert(projectPnlSnapshots).values({
-      projectId: f.projectId,
-      settlementApprovalId: f.settlementId,
-      round: 1,
-      resultKind: "no_revision",
-      uncomputableCount: 1,
-      excludedKrw: 0,
-      trace: { lines: [], orphanDocs: [], uncomputable: [{ code: "NO_CURRENT_REVISION", count: 1 }] },
-      formulaVersion: 1,
-      takenBy: f.userId,
-    });
+    await db.insert(projectPnlSnapshots).values(noRevisionRow(f));
     expect(await countSnapshots(f.settlementId)).toBe(1);
+  });
+
+  // 13-01 PnlNoRevisionResult는 basisKind만 값을 싣고 금액 여덟 칸은 모두 null이다 — basis_kind는 허용, 금액은 거부.
+  it("result_kind no_revision 행은 basis_kind를 실어도 들어간다", async () => {
+    const f = await fixture();
+    await db.insert(projectPnlSnapshots).values({ ...noRevisionRow(f), basisKind: "issued" });
+    expect(await countSnapshots(f.settlementId)).toBe(1);
+  });
+
+  it.each([
+    ["basis_krw", { basisKrw: 1_000_000 }],
+    ["quote_krw", { quoteKrw: 1_000_000 }],
+    ["expected_cost_krw", { expectedCostKrw: 0 }],
+    ["confirmed_cost_krw", { confirmedCostKrw: 0 }],
+    ["cost_proven_krw", { costProvenKrw: 0 }],
+    ["cost_approved_krw", { costApprovedKrw: 0 }],
+    ["cost_estimated_krw", { costEstimatedKrw: 0 }],
+    ["profit_krw", { profitKrw: 0 }],
+  ])("no_revision인데 %s 금액 있음 → CHECK 위반(23514)", async (_name, patch) => {
+    const f = await fixture();
+    expect((await pgError(() => db.insert(projectPnlSnapshots).values({ ...noRevisionRow(f), ...patch }))).code).toBe("23514");
+    expect(await countSnapshots(f.settlementId)).toBe(0);
   });
 });
 

@@ -1,18 +1,29 @@
-import type { ProjectProfitSummary } from "@/domain/projects/profit-summary";
+import type { PnlSummaryDto } from "@/domain/pnl/access";
 import { formatKrw, formatPercent } from "@/lib/format-number";
 
-// 07.4-03 D-7402 · 디자인 검토 B3: 정산서 손익 네 칸 값 글자 한 곳. 값은 loadProjectProfit이 준 그대로(다시 세지 않는다).
-// 계산 불가면 수익금 · 수익률 칸이 「계산 불가 · {이유}」(note — 12px) — 「—」는 값이 없을 때만 쓰므로 여기서는 돌려주지 않는다.
+// 07.4-03 D-7402 · 디자인 검토 B3: 정산서 손익 네 칸 값 글자 한 곳. 값은 loadProjectPnl이 준 DTO 그대로(다시 세지 않는다 — 13-04 E4).
+// `확정 실행가` 칸 = 확정 비용(결정 P1), 라벨 넷 · 순서는 인쇄 계약 그대로.
+// 계산 불가면 수익금 · 수익률 칸이 「계산 불가 · {이유}」(note — 12px) — 「—」는 값이 없을 때(no_revision의 null 칸)만 쓴다.
 export type ProfitCell = { label: "매출 기준" | "확정 실행가" | "수익금" | "수익률"; text: string; note: boolean };
 
-export function profitCells(profit: ProjectProfitSummary, executionTotalKrw: number): ProfitCell[] {
+function krwOrDash(value: number | null): string {
+  return value === null ? "—" : formatKrw(value);
+}
+
+export function profitCells(dto: PnlSummaryDto): ProfitCell[] {
   const known: ProfitCell[] = [
-    { label: "매출 기준", text: formatKrw(profit.basisKrw), note: false },
-    { label: "확정 실행가", text: formatKrw(executionTotalKrw), note: false },
+    { label: "매출 기준", text: krwOrDash(dto.basisKrw), note: false },
+    { label: "확정 실행가", text: krwOrDash(dto.confirmedCostKrw), note: false },
   ];
-  if (profit.kind === "unavailable") {
-    const text = `계산 불가 · ${profit.reason}`;
+  if (dto.kind === "no_revision") {
+    const text = "계산 불가 · 견적 없음";
     return [...known, { label: "수익금", text, note: true }, { label: "수익률", text, note: true }];
   }
-  return [...known, { label: "수익금", text: formatKrw(profit.profitKrw), note: false }, { label: "수익률", text: formatPercent(profit.ratePct), note: false }];
+  const profit: ProfitCell = { label: "수익금", text: krwOrDash(dto.profitKrw), note: false };
+  if (dto.profitRatePct === null) {
+    // 기준 ≤ 0(NO_BASIS) — 수익금은 값, 수익률만 계산 불가(S1 이유 줄과 같은 사유 낱말).
+    const reason = dto.uncomputable.find((entry) => entry.code === "NO_BASIS")?.reason ?? "견적 없음";
+    return [...known, profit, { label: "수익률", text: `계산 불가 · ${reason}`, note: true }];
+  }
+  return [...known, profit, { label: "수익률", text: formatPercent(dto.profitRatePct), note: false }];
 }

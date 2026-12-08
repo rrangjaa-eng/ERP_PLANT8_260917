@@ -5,7 +5,7 @@ import { db } from "@/db/client";
 import { actionLog, projects, purchaseRequests } from "@/db/schema";
 import { createAccount } from "@/domain/auth/accounts";
 import { INFO_ITEMS } from "@/domain/permissions/info-items";
-import { loadProjectProfit } from "@/domain/projects";
+import { loadProjectPnl } from "@/domain/pnl/load";
 import { SYSTEM_VIEWER, type Viewer } from "@/domain/viewer";
 import { formatKrw } from "@/lib/format-number";
 import { approveDocument, getApprovalView } from "@/domain/approvals";
@@ -29,7 +29,7 @@ import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
 import { submitReadyDraft, testVendorAccount } from "../integration/fixtures/expenses";
 import { makePerson, setupLeaveOrg, type LeaveOrg, type Person } from "./leave-org";
 import { E2E_ONLINE_VENDOR_NAME, enableOnlineVendorSetting } from "./online-vendor";
-import { expandProjectInfo, projectInfo } from "./project-info-helpers";
+import { pnlBlock } from "./project-pnl-helpers";
 import { setupSettlementE2E, submitSettlementE2E, type SettlementE2E } from "./settlement-fixture";
 import { insertTempRole } from "./temp-roles";
 
@@ -108,10 +108,13 @@ async function waitForPaper(page: Page): Promise<void> {
   await expect(articleOf(page).getByRole("heading", { level: 1, name: "프로젝트 정산서" })).toBeVisible();
 }
 
+// 13-04(E4) — 인쇄 손익 칸은 상세 S1과 같은 로더(loadProjectPnl)의 DTO다. 숫자 칸이 null이면(no_revision) 이 시드가 아니다.
 async function profitOf(viewer: Viewer) {
-  const profit = await loadProjectProfit(viewer, fx.projectId);
-  if (profit?.kind !== "ok") throw new Error(`손익이 계산되지 않았다: ${JSON.stringify(profit)}`);
-  return profit;
+  const pnl = await loadProjectPnl(viewer, fx.projectId);
+  if (pnl?.kind !== "ok" || pnl.basisKrw === null || pnl.confirmedCostKrw === null || pnl.profitKrw === null) {
+    throw new Error(`손익이 계산되지 않았다: ${JSON.stringify(pnl)}`);
+  }
+  return { basisKrw: pnl.basisKrw, confirmedCostKrw: pnl.confirmedCostKrw, profitKrw: pnl.profitKrw };
 }
 
 test.describe("입구 · 종이 · 손익 · 기록", () => {
@@ -137,10 +140,12 @@ test.describe("입구 · 종이 · 손익 · 기록", () => {
     await expect(numberLine(popup).locator("span").last()).toHaveText(/^\S+ 결재 중$/);
     await expect(sheet.locator('[data-state="submitted"]').first()).toContainText("기안");
 
-    // 종이 안 셈: 매출 기준 − 확정 실행가 = 수익금(다시 세지 않은 값이 맞는지).
+    // 종이 안 셈: 매출 기준 − 확정 실행가 = 수익금(다시 세지 않은 값이 맞는지). `확정 실행가` 칸 = 확정 비용(결정 P1).
     const profit = await profitOf(pnlViewer.viewer);
     expect(normalize(await metricValue(popup, "매출 기준").innerText())).toBe(formatKrw(profit.basisKrw));
+    expect(normalize(await metricValue(popup, "확정 실행가").innerText())).toBe(formatKrw(profit.confirmedCostKrw));
     expect(normalize(await metricValue(popup, "수익금").innerText())).toBe(formatKrw(profit.profitKrw));
+    expect(profit.basisKrw - profit.confirmedCostKrw).toBe(profit.profitKrw);
 
     await expect.poll(() => printCalls(popup)).toBe(1);
     await expect.poll(async () => (await printRows(fx.projectId)).length, { timeout: 10_000 }).toBe(1);
@@ -149,14 +154,15 @@ test.describe("입구 · 종이 · 손익 · 기록", () => {
     await context.close();
   });
 
-  test("F-S1: 종이 수익금 · 수익률 = 같은 열람자의 프로젝트 화면 손익 「수익」 값", async ({ browser, baseURL }) => {
+  test("F-S1: 인쇄 = S1 — 종이 수익금 · 수익률 글자가 같은 열람자의 프로젝트 상세 손익 블록 글자와 같다", async ({ browser, baseURL }) => {
     const { context, page } = await loggedIn(browser, baseURL, pnlViewer);
     await page.goto(`/projects/${fx.projectId}`);
-    await expandProjectInfo(page);
-    const group = projectInfo(page).getByRole("group", { name: "손익" });
-    await expect(group).toHaveCount(1);
-    const screen = normalize(await group.getByText("수익", { exact: true }).locator("xpath=following-sibling::span[1]").innerText());
-    const [screenProfit, screenRate] = screen.split(" · ");
+    const block = pnlBlock(page);
+    await expect(block).toHaveCount(1);
+    const screenProfit = normalize(await block.locator("[data-pnl-value='profit']").innerText());
+    const screenRate = normalize(await block.locator("[data-pnl-value='rate']").innerText());
+    expect(screenProfit).toMatch(/^-?[\d,]+$/);
+    expect(screenRate).toMatch(/^-?\d+\.\d%$/);
 
     await page.goto(printPath(fx.projectId));
     await waitForPaper(page);

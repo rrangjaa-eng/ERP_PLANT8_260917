@@ -72,17 +72,27 @@
     min-height: var(--touch-min);
   }
 
-  /* 문서 번호 링크 — 누르는 영역 44×44는 투명 ::after(보이는 크기 · 행 높이 불변 — DECISIONS 2026-10-29, KvList 값 칸 링크 결).
-     보이는 상자를 44로 키우면 문서 주 행이 링크 없는 행(46.5)보다 부푼다(13-06 감사 D1 — 68). */
-  .docLink {
+  /* 문서 번호는 주 행 안에서 한 줄(§7-3 폰 주 행 · 13-06 감사 D4 — 320에서 `26003-` / `0001` 두 줄로 꺾였다).
+     칸은 금액 · 굳기 칸이 자기 글자 폭을 지킨 나머지를 받고(width 100%), 번호 감싸개는 제 글자 폭을 열 폭에 내세우지 않아(contain)
+     칸보다 길 때만(13자리 금액 줄 320) 한 줄 말줄임이 된다 — nowrap만 두면 표가 감싸개를 3px 넘었다. 전체 글자는 링크 이름 · 문서 화면. */
+  .table td:has(.docNumber) {
+    width: 100%;
     position: relative;
   }
 
+  .table [data-cell-text]:has(> .docNumber) {
+    contain: inline-size;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* 문서 번호 링크의 누르는 영역은 그 칸 전체(투명 ::after — 보이는 크기 · 행 높이 불변, DECISIONS 2026-10-29 · 13-06 감사 D1).
+     말줄임 감싸개(overflow: hidden) 안의 링크를 기준으로 넓히면 잘리므로 기준 상자는 칸(td)이다 — 칸은 행 높이(≥ --row-h 44) × 남은 폭. */
   .docLink::after {
     content: "";
     position: absolute;
-    inset-block: calc((1lh - var(--touch-min)) / 2);
-    inset-inline: min(0%, calc((100% - var(--touch-min)) / 2));
+    inset: 0;
   }
 
   /* 폰에는 증빙 하위 행이 없다 — 문서 행 접힌 줄의 `증빙 N건`만(행 두 줄 규칙). */

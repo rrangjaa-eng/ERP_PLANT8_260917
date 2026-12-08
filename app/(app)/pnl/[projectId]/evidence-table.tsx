@@ -54,14 +54,15 @@ function docLines(info: GroupInfo, rows: readonly DocRow[], hiddenDocCount: numb
 
 function docCell(doc: DocRow): ReactNode {
   if (doc.kind === "line") return "견적 실행가";
+  // 문서 번호는 폰 주 행 안에서 한 줄(넘치면 말줄임 — .docNumber, 13-06 감사 D4). 전체 글자는 링크 이름 · 문서 화면.
   if (doc.href && doc.number) {
     return (
-      <Link href={doc.href} className={styles.docLink}>
+      <Link href={doc.href} className={`${styles.docLink} ${styles.docNumber}`}>
         {doc.number}
       </Link>
     );
   }
-  return doc.number ?? "—";
+  return doc.number ? <span className={styles.docNumber}>{doc.number}</span> : "—";
 }
 
 function groupHeader(info: GroupInfo): ReactNode {

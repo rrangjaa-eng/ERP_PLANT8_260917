@@ -2,7 +2,7 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import { setupExpenseProject } from "@/test/integration/fixtures/expenses";
 import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence } from "@/test/integration/fixtures/payments";
 import { linkCardUsage } from "@/test/integration/fixtures/settlements";
-import { login, tapReach } from "./project-pnl-helpers";
+import { login, pnlProject, tapReach } from "./project-pnl-helpers";
 import { linkEvidenceRecord, makeEvidenceViewer } from "./pnl-evidence-helpers";
 
 // 13-05 S3 폰(375 · 320) — 증빙 하위 행이 없고 문서 행 접힌 줄에 `증빙 N건`(보이는 하위 항목 + 보이는 05 파일), 행은 두 줄 이하,
@@ -29,6 +29,20 @@ async function seedLinkedAndPlainRows() {
 
 function mainRowOf(page: Page, cell: Locator): Locator {
   return page.locator("tbody tr", { has: cell }).filter({ visible: true });
+}
+
+/** 첫 칸 글자가 놓인 줄 수(말줄임으로 가려져도 줄 상자가 따로 잡히면 센다). */
+function firstCellLines(row: Locator): Promise<number> {
+  return row.locator("td").first().evaluate((cell) => {
+    const tops = new Set<number>();
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const rect of range.getClientRects()) if (rect.width > 0 && rect.height > 0) tops.add(Math.round(rect.top));
+    }
+    return tops.size;
+  });
 }
 
 for (const width of [375, 320]) {
@@ -102,6 +116,34 @@ for (const width of [375, 320]) {
       expect(docHeight, `문서 행 ${docHeight} · 카드 행 ${cardHeight}`).toBeLessThanOrEqual(cardHeight + 0.5);
       const reach = await tapReach(docLink);
       expect(reach.box.height).toBeLessThan(44);
+      expect(reach.height).toBeGreaterThanOrEqual(44);
+      expect(reach.width).toBeGreaterThanOrEqual(44);
+      expect(await overflowOf(page)).toBeLessThanOrEqual(0);
+    });
+
+    // 13-06 독립 DOM 감사 D4 — 문서 번호(링크 · 카드 번호)는 폰 주 행 안에서 한 줄. 칸보다 길면(13자리 금액 줄 320) 한 줄 말줄임이고
+    // 전체 글자는 링크 이름 · 문서 화면이 맡는다. 표는 감싸개 안, 누르는 영역은 그대로 44 이상.
+    test(`${width} — 문서 번호 한 줄 · 13자리 금액 줄도 표가 감싸개 안 (D4)`, async ({ page }) => {
+      const fx = await seedLinkedAndPlainRows();
+      const big = await pnlProject([{ itemName: "큰 금액 줄", unitPrice: 2_000_000_000, execution: 1_234_567_890 }]);
+      const bigDoc = await approvedExpenseWithEvidence(big.fx, big.lineIds[0]);
+      await login(page, await makeEvidenceViewer());
+
+      await page.goto(`/pnl/${fx.projectId}`);
+      const docRow = mainRowOf(page, page.getByRole("link", { name: fx.docNumber, exact: true }));
+      const cardRow = mainRowOf(page, page.locator("td", { hasText: CARD_NUMBER }));
+      expect(await firstCellLines(docRow)).toBe(1);
+      expect(await firstCellLines(cardRow)).toBe(1);
+      expect(await overflowOf(page)).toBeLessThanOrEqual(0);
+
+      await page.goto(`/pnl/${big.fx.projectId}`);
+      const bigLink = page.getByRole("link", { name: bigDoc.number, exact: true });
+      const bigRow = mainRowOf(page, bigLink);
+      expect(await firstCellLines(bigRow)).toBe(1);
+      expect((await bigRow.boundingBox())?.height ?? 0).toBeLessThan(50);
+      const fits = await page.locator("main table").evaluate((table) => table.getBoundingClientRect().width <= (table.parentElement?.getBoundingClientRect().width ?? 0) + 0.5);
+      expect(fits).toBe(true);
+      const reach = await tapReach(bigLink);
       expect(reach.height).toBeGreaterThanOrEqual(44);
       expect(reach.width).toBeGreaterThanOrEqual(44);
       expect(await overflowOf(page)).toBeLessThanOrEqual(0);

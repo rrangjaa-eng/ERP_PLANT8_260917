@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
-import { login, makeViewer, pnlBlock, pnlProject } from "./project-pnl-helpers";
+import { login, makeViewer, pnlBlock, pnlProject, tapReach } from "./project-pnl-helpers";
+import { makeEvidenceViewer } from "./pnl-evidence-helpers";
 
 // 13-03 S1 폰(375 · 320) — 문서 가로 넘침 0, 금액 묶음은 꺾이지 않고(nowrap) 칸 안에 들어간다(13자리 `1,234,567,890` 시드),
 // 계산 불가는 PC와 같은 버튼을 탭해 펼친다(44px), 정보 면 접힘과 무관하게 블록이 보인다. 4폭 DOM 감사는 13-06.
@@ -61,6 +62,36 @@ for (const width of [375, 320]) {
       await expect(toggle).toHaveAttribute("aria-expanded", "true");
       await expect(reasons).toHaveText("계산 불가 · 견적 없음");
       await assertNoOverflow(page);
+    });
+
+    // 13-06 독립 DOM 감사 D2 · D3 — 숫자 링크가 보이는 상자를 44로 키워 줄 1을 부풀리지 않는다(링크 없는 B와 같은 높이),
+    // 누르는 영역은 투명 히트 영역으로 44×44 이상 — 한 글자 `0`(확정 비용 0)도 폭 44.
+    test(`${width} — 숫자 링크 줄 1 높이 = 링크 없는 B · 누르는 영역 44×44(\`0\` 포함) (D2 · D3)`, async ({ page, browser }) => {
+      const { fx } = await pnlProject([{ itemName: "큰 금액 줄", unitPrice: 1_234_567_890, execution: 100_000 }]);
+      const url = `/projects/${fx.projectId}`;
+      await login(page, await makeEvidenceViewer());
+      await page.goto(url);
+      const line = pnlBlock(page).locator("[data-pnl-line='numbers']");
+      const links = line.getByRole("link");
+      await expect(links).toHaveCount(4);
+      await expect(pnlBlock(page).locator("[data-pnl-value='confirmed']")).toHaveText("0");
+      for (const link of await links.all()) {
+        const reach = await tapReach(link);
+        const name = (await link.textContent()) ?? "";
+        expect.soft(reach.box.height, `${name} 보이는 높이`).toBeLessThan(44);
+        expect.soft(reach.height, `${name} 누르는 높이`).toBeGreaterThanOrEqual(44);
+        expect.soft(reach.width, `${name} 누르는 폭`).toBeGreaterThanOrEqual(44);
+      }
+      const linked = (await line.boundingBox())?.height ?? 0;
+
+      const other = await browser.newPage({ viewport: { width, height: 800 } });
+      await login(other, await makeViewer({ pnl: true }));
+      await other.goto(url);
+      const plainLine = pnlBlock(other).locator("[data-pnl-line='numbers']");
+      await expect(plainLine.getByRole("link")).toHaveCount(0);
+      const plain = (await plainLine.boundingBox())?.height ?? 0;
+      await other.close();
+      expect(linked, `링크 줄 ${linked} · 링크 없는 줄 ${plain}`).toBeLessThanOrEqual(plain + 0.5);
     });
   });
 }

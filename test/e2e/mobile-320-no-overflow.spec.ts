@@ -18,7 +18,7 @@ import { db } from "@/db/client";
 import { quoteLines } from "@/db/schema";
 import { createRevisionFromCurrent } from "@/domain/quotes/revisions";
 import { approvedExpenseWithEvidence } from "@/test/integration/fixtures/payments";
-import { login as loginAccount, pnlBlock, pnlProject } from "./project-pnl-helpers";
+import { login as loginAccount, pnlBlock, pnlProject, tapReach } from "./project-pnl-helpers";
 import { linkEvidenceRecord, makeEvidenceViewer } from "./pnl-evidence-helpers";
 import {
   PANEL_ROUTES,
@@ -352,14 +352,20 @@ test.describe("폭 320 — 어느 화면도 가로로 넘치지 않는다", () =
         expect.soft(group.whiteSpace, `${url} ${group.text}`).toBe("nowrap");
         expect.soft(group.fits, `${url} ${group.text}`).toBe(true);
       }
-      // 숫자 링크 넷 · `문서 보기` 누르는 높이 ≥ 44(§3 글 속 링크).
-      const numberLinks = await block.locator("[data-pnl-line='numbers'] a").evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height));
-      expect.soft(numberLinks, `${url} 숫자 링크`).toHaveLength(4);
-      for (const height of numberLinks) expect.soft(height, `${url} 숫자 링크 높이`).toBeGreaterThanOrEqual(44);
+      // 숫자 링크 넷 · `문서 보기` 누르는 영역 ≥ 44×44(§3 글 속 링크 — 투명 히트 영역, 보이는 크기 불변 · 13-06 감사 D2 · D3).
+      const numberLinks = block.locator("[data-pnl-line='numbers'] a");
+      await expect(numberLinks).toHaveCount(4);
+      for (const link of await numberLinks.all()) {
+        const reach = await tapReach(link);
+        expect.soft(reach.height, `${url} 숫자 링크 누르는 높이`).toBeGreaterThanOrEqual(44);
+        expect.soft(reach.width, `${url} 숫자 링크 누르는 폭`).toBeGreaterThanOrEqual(44);
+      }
       await block.getByRole("button", { name: /^계산 불가 \d+건$/ }).click();
       const docs = block.getByRole("link", { name: "문서 보기", exact: true });
       await expect(docs).toBeVisible();
-      expect.soft((await docs.boundingBox())?.height ?? 0, `${url} 문서 보기 높이`).toBeGreaterThanOrEqual(44);
+      const docsReach = await tapReach(docs);
+      expect.soft(docsReach.height, `${url} 문서 보기 누르는 높이`).toBeGreaterThanOrEqual(44);
+      expect.soft(docsReach.width, `${url} 문서 보기 누르는 폭`).toBeGreaterThanOrEqual(44);
       expectMeasured(`320px ${url} 이유 줄 펼침`, await measure(page));
     }
     // 근거 표의 금액 칸도 칸 안(넘침 없음).

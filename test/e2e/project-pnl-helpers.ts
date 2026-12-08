@@ -152,3 +152,29 @@ export function tokenAsColor(page: Page, name: string): Promise<string> {
     return color;
   }, name);
 }
+
+/**
+ * 링크의 누르는 영역(13-06 독립 DOM 감사 D1~D3) — 투명 ::after가 넓히므로 상자 크기 대신 링크 가운데를 지나는 가로 · 세로선에서
+ * elementFromPoint가 그 링크를 가리키는 구간 길이로 잰다(mobile-next-turn.spec 선례). box는 보이는 링크 상자.
+ */
+export async function tapReach(link: Locator): Promise<{ width: number; height: number; box: { width: number; height: number } }> {
+  await link.scrollIntoViewIfNeeded();
+  return link.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const hits = (at: (step: number) => [number, number], from: number, to: number) => {
+      let count = 0;
+      for (let step = Math.floor(from); step <= Math.ceil(to); step += 1) {
+        const [px, py] = at(step + 0.5);
+        if (document.elementFromPoint(px, py)?.closest("a") === el) count += 1;
+      }
+      return count;
+    };
+    return {
+      width: hits((step) => [step, y], rect.left - 60, rect.right + 60),
+      height: hits((step) => [x, step], rect.top - 40, rect.bottom + 40),
+      box: { width: rect.width, height: rect.height },
+    };
+  });
+}

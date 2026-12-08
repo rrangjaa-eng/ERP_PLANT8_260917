@@ -48,11 +48,17 @@
 }
 
 @media (max-width: 699.98px) {
-  /* §3 글 속 링크 — 폰 누르는 높이 44(13-05 .docLink · .tierLink 결). */
+  /* §3 글 속 링크 — 폰 누르는 영역 44×44는 투명 ::after로 넓힌다(보이는 크기 · 줄 높이 불변 — DECISIONS 2026-10-29, KvList 값 칸 링크 결).
+     보이는 상자를 44로 키우면 줄 1이 부풀고(13-06 감사 D2), 한 글자 `0`은 폭이 9px이었다(D3). */
   .numLink {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--touch-min);
+    position: relative;
+  }
+
+  .numLink::after {
+    content: "";
+    position: absolute;
+    inset-block: calc((1lh - var(--touch-min)) / 2);
+    inset-inline: min(0%, calc((100% - var(--touch-min)) / 2));
   }
 }
 

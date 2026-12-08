@@ -249,7 +249,7 @@ export async function listPnlExpenseRefs(
 }
 
 /** 근거 화면(13-05) 문서 행의 상세 — 거래처(지출결의) · 가맹점(카드 사용) 이름, 지출결의 선결제 · 문서 증빙 종류(확인 낱말 · 05 파일 보임 재료). */
-export type PnlDocDetail = { id: string; kind: "expense" | "card"; vendorName: string | null; prepaid: boolean; evidenceType: string | null };
+export type PnlDocDetail = { id: string; kind: "expense" | "card"; vendorName: string | null; prepaid: boolean; evidenceType: string | null; purchaseRequestId: string | null };
 
 // 13-05 — 보임 판정(pnlDocVisibility)을 지난 문서 id 묶음만 받는다(호출자 domain/pnl/evidence.ts). 질의 둘(종류마다 하나), 범위는 걸지 않는다.
 export async function listPnlDocDetails(
@@ -272,12 +272,12 @@ export async function listPnlDocDetails(
     cardIds.length === 0
       ? []
       : await tx
-          .select({ id: corpCardUsages.id, vendorName: vendors.name })
+          .select({ id: corpCardUsages.id, vendorName: vendors.name, purchaseRequestId: corpCardUsages.purchaseRequestId })
           .from(corpCardUsages)
           .leftJoin(vendors, eq(vendors.id, corpCardUsages.merchantVendorId))
           .where(inArray(corpCardUsages.id, cardIds));
   return [
-    ...expenseRows.map((row) => ({ id: row.id, kind: "expense" as const, vendorName: row.vendorName, prepaid: row.prepaid, evidenceType: row.evidenceType })),
-    ...cardRows.map((row) => ({ id: row.id, kind: "card" as const, vendorName: row.vendorName, prepaid: false, evidenceType: null })),
+    ...expenseRows.map((row) => ({ id: row.id, kind: "expense" as const, vendorName: row.vendorName, prepaid: row.prepaid, evidenceType: row.evidenceType, purchaseRequestId: null })),
+    ...cardRows.map((row) => ({ id: row.id, kind: "card" as const, vendorName: row.vendorName, prepaid: false, evidenceType: null, purchaseRequestId: row.purchaseRequestId })),
   ];
 }

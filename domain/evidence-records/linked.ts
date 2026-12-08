@@ -10,7 +10,7 @@ import { canSeePurchaseRequest, purchaseRequestReadScope } from "@/domain/purcha
 import type { Viewer } from "@/domain/viewer";
 import { UserFacingError } from "@/lib/actions/user-facing-error";
 import { kstDateOf } from "@/lib/kst-date";
-import { listLinkedEvidenceRows, listLiveLinksWithRecords, type LinkedEvidenceRow } from "@/repositories/evidence-record-links";
+import { listLinkedEvidenceRows, listLiveLinksWithRecords, type LinkedEvidenceRow, type LiveLinkWithRecord } from "@/repositories/evidence-record-links";
 import { filterPurchaseRequestIdsInScope } from "@/repositories/purchase-requests";
 
 // 06.1-06(E21): 문서 「증빙」 섹션의 붙은 증빙 기록 읽기 행. 문서 읽기 판정(지출결의 05 canSee · 구매 요청 06 listAccess 범위)을 통과하지 못하면
@@ -142,4 +142,62 @@ export async function listLinkedEvidenceForOwners(viewer: Viewer, input: { kind:
   const entries = [...first.entries()];
   const projected = await projectMany(viewer, entries.map(([, item]) => item), EVIDENCE_LINKED_ITEM_DTO_SPEC);
   return Object.fromEntries(entries.map(([ownerId], index) => [ownerId, projected[index] ?? {}]));
+}
+
+// 13-05(PL-03 · 손익 근거 화면 증빙 하위 행): 금액 칸이 증빙 기록의 공급가액(부가세 제외 — PL-05 · Codex r3 #3)인 항목. 기존 명세에서
+// 부가세 포함 합계 칸을 공급가액 칸으로 바꿨을 뿐 나머지 칸 · 정보 항목은 같다(기존 EVIDENCE_LINKED_ITEM_DTO_SPEC은 그대로).
+export type EvidenceLinkedSupplyItemDto = Omit<EvidenceLinkedItemDto, "totalKrw"> & { supplyKrw: number };
+
+export const EVIDENCE_LINKED_SUPPLY_ITEM_DTO_SPEC: DtoSpec<EvidenceLinkedSupplyItemDto, EvidenceLinkedSupplyItemDto> = {
+  fields: [
+    { key: "linkId", from: "linkId", infoItem: "evidence.value" },
+    { key: "recordId", from: "recordId", infoItem: "evidence.value" },
+    { key: "typeLabel", from: "typeLabel", infoItem: "evidence.value" },
+    { key: "counterparty", from: "counterparty", infoItem: "evidence.value" },
+    { key: "issuedOn", from: "issuedOn", infoItem: "evidence.value" },
+    { key: "supplyKrw", from: "supplyKrw", infoItem: "evidence.amount" },
+    { key: "attachMode", from: "attachMode", infoItem: "evidence.value" },
+    { key: "pickedBy", from: "pickedBy", infoItem: "evidence.value" },
+    { key: "pickedOn", from: "pickedOn", infoItem: "evidence.value" },
+    { key: "action", from: "action", infoItem: "evidence.value" },
+    { key: "ownDetach", from: "ownDetach", infoItem: "evidence.value" },
+    { key: "needsCheck", from: "needsCheck", infoItem: "evidence.value" },
+  ],
+};
+
+registerDto({ name: "EvidenceLinkedSupplyItemDto", fields: EVIDENCE_LINKED_SUPPLY_ITEM_DTO_SPEC.fields.map((field) => ({ key: field.key, infoItem: field.infoItem })) });
+
+export type LinkedSupplyEvidence = { items: Partial<EvidenceLinkedSupplyItemDto>[]; hidden: 0 | 1 };
+
+// 붙임 행 → 보는 사람 거름(visibleRows) → 항목 · 숨김 표시. 행 출처만 바꿔 같은 투영을 쓴다(결정 U5 — 13-10 고정 갈래는 승인 당시 기록 id로 읽은 행을 넘긴다).
+// hidden은 linkCountOf와 같은 뜻의 있음 표시 — 숨긴 행이 하나라도 있으면 1(건수를 싣지 않는다, G15).
+async function projectLinkedSupplyRows(viewer: Viewer, ownerIds: readonly string[], rows: readonly LiveLinkWithRecord[]): Promise<Record<string, LinkedSupplyEvidence>> {
+  const typeNames = await codeLabelsOf(viewer, "evidence_type");
+  const shown = await visibleRows(viewer, rows);
+  const items = shown.map((row) => {
+    const { totalKrw, ...rest } = itemOf({ ...row, attachedByName: null }, typeNames, null);
+    void totalKrw;
+    return { ...rest, supplyKrw: row.supplyKrw };
+  });
+  const projected = await projectMany(viewer, items, EVIDENCE_LINKED_SUPPLY_ITEM_DTO_SPEC);
+  const result: Record<string, LinkedSupplyEvidence> = {};
+  for (const ownerId of ownerIds) {
+    const live = rows.filter((row) => row.ownerId === ownerId).length;
+    const own = shown.flatMap((row, index) => (row.ownerId === ownerId ? [projected[index] ?? {}] : []));
+    result[ownerId] = { items: own, hidden: live > own.length ? 1 : 0 };
+  }
+  return result;
+}
+
+// 13-05: 문서 묶음의 붙은 증빙(손익 근거 화면). 문서 보임은 부르는 쪽(pnlDocVisibility)이 먼저 판정한다. 구매 요청은 06 목록 범위로 id를 먼저
+// 거르고, 걸러진 id는 행 질의에 넣지 않는다 — 결과에 키가 없고 숨김 표시에도 들어가지 않는다(listLinkedEvidenceForOwners와 같은 범위).
+export async function listLinkedEvidenceByOwners(
+  viewer: Viewer,
+  input: { kind: "expense" | "corp_card_usage" | "purchase_request"; ids: readonly string[] },
+): Promise<Record<string, LinkedSupplyEvidence>> {
+  if (input.ids.length === 0) return {};
+  const ids =
+    input.kind === "purchase_request" ? await filterPurchaseRequestIdsInScope(viewer, { ids: input.ids, scope: await purchaseRequestReadScope(viewer) }) : [...input.ids];
+  const rows = await listLiveLinksWithRecords(viewer, { ownerKind: input.kind, ownerIds: ids });
+  return projectLinkedSupplyRows(viewer, ids, [...rows].sort((a, b) => a.attachedAt.getTime() - b.attachedAt.getTime()));
 }

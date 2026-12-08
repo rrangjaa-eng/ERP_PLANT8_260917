@@ -10,6 +10,11 @@ import type { PnlDocTrace, PnlLineTrace, PnlTier } from "@/domain/pnl/cost";
 import { pnlAccess, pnlDocVisibility, toPnlSummaryDto, type PnlDocRef, type PnlSummaryDto } from "@/domain/pnl/access";
 import { resolvePnl } from "@/domain/pnl/load";
 import { clampPage, LIST_PAGE_SIZE, pageCountFrom } from "@/lib/paging";
+import { fileVisibilityFor } from "@/domain/evidence/private-files";
+import { listLinkedEvidenceByOwners, type EvidenceLinkedSupplyItemDto, type LinkedSupplyEvidence } from "@/domain/evidence-records/linked";
+import { resolveEvidenceStatus, type EvidenceStatus } from "@/domain/evidence-reviews";
+import { listReviewStatusByExpenses } from "@/repositories/expense-evidence-reviews";
+import { listAliveByOwners } from "@/repositories/files";
 import { listPnlDocDetails, type PnlDocDetail } from "@/repositories/pnl-reads";
 
 // 13-05(PL-03 · PL-06) — 근거 화면 `/pnl/{id}`. 견적 줄(그룹) → 문서(지출결의 · 카드 사용) → 증빙(하위 행)을 13-01 트레이스 그대로 내려간다.
@@ -28,7 +33,8 @@ export type PnlEvidenceDocRowDto = {
   kind: "expense" | "card" | "line";
   amountKrw: number | null;
   tier: PnlTier;
-  evidence: never[];
+  /** 보는 사람 거름을 지난 붙은 증빙(금액 = 공급가액). 카드 사용은 자기 증빙 + 범위 안 원 구매 요청 증빙(결정 P14). */
+  evidence: Partial<EvidenceLinkedSupplyItemDto>[];
   /** 숨긴 증빙(연결 · 05 파일) 있음 표시 — 건수가 아니다(0 · 1). */
   hiddenEvidence: 0 | 1;
   /** 13-10 고정 갈래만 싣는다(당시 증빙 기록이 지금 없음) — 라이브에서는 키가 없다. */
@@ -39,6 +45,8 @@ export type PnlEvidenceDocRowDto = {
   number?: string | null;
   href?: string | null;
   vendorName?: string | null;
+  /** 지출결의 행 · 증빙(연결 또는 05 파일 — 거름 전)이 있을 때만 · all-of expense.value + evidence.value. */
+  evidenceStatus?: EvidenceStatus;
 };
 
 /** 근거 화면 그룹(견적 줄). 줄 id · 이름 · 취소는 project.value(견적 줄 DTO와 같은 항목) — 숨기면 키가 없다. */
@@ -78,18 +86,22 @@ type DocRowSource = PnlEvidenceDocRowDto & { docId: string | null; number: strin
 const COMMON_ROW_KEYS = ["kind", "tier", "evidence", "hiddenEvidence", "missingEvidence", "evidenceFileCount"] as const;
 const IDENTITY_KEYS = ["docId", "number", "href", "vendorName"] as const;
 
-function rowSpec(amountItem: string | readonly string[], identityItem: string | null): DtoSpec<DocRowSource, PnlEvidenceDocRowDto> {
+type RowField = DtoSpec<DocRowSource, PnlEvidenceDocRowDto>["fields"][number];
+
+function rowSpec(amountItem: string | readonly string[], identityItem: string | null, extra: readonly RowField[] = []): DtoSpec<DocRowSource, PnlEvidenceDocRowDto> {
   return {
     fields: [
       ...COMMON_ROW_KEYS.map((key) => ({ key, from: key, infoItem: PNL_EVIDENCE_ITEMS })),
       { key: "amountKrw", from: "amountKrw", infoItem: amountItem },
       ...(identityItem ? IDENTITY_KEYS.map((key) => ({ key, from: key, infoItem: identityItem })) : []),
+      ...extra,
     ],
   };
 }
 
 // 문서 행은 종류별 명세 둘(Codex r2 새 1) — 행이 보이는지(pnlDocVisibility — *.amount)와 식별 칸이 보이는지(*.value)는 따로다.
-const EXPENSE_ROW_SPEC = rowSpec("expense.amount", "expense.value");
+// 확인 낱말은 지출결의 행에만(확인 기록 표는 지출결의 것 — Codex r2 #3).
+const EXPENSE_ROW_SPEC = rowSpec("expense.amount", "expense.value", [{ key: "evidenceStatus", from: "evidenceStatus", infoItem: ["expense.value", "evidence.value"] }]);
 const CARD_ROW_SPEC = rowSpec("card_usage.amount", "card_usage.value");
 // 문서 없는 줄의 `견적 실행가` 행 — 금액은 견적 줄 실행가라 근거 보기 항목 그대로.
 const LINE_ROW_SPEC = rowSpec(PNL_EVIDENCE_ITEMS, null);
@@ -130,28 +142,89 @@ function docRefsOf(traces: readonly PnlDocTrace[]): PnlDocRef[] {
 
 type RowBuild = { trace: PnlDocTrace; detail: PnlDocDetail | undefined };
 
-function rowSource({ trace, detail }: RowBuild): DocRowSource {
+type DocEvidence = { items: Partial<EvidenceLinkedSupplyItemDto>[]; hidden: 0 | 1; fileCount: number; status?: EvidenceStatus };
+
+const NO_EVIDENCE: DocEvidence = { items: [], hidden: 0, fileCount: 0 };
+const NO_LINKS: LinkedSupplyEvidence = { items: [], hidden: 0 };
+
+const uniqueIds = (ids: readonly (string | null | undefined)[]): string[] => [...new Set(ids.flatMap((id) => (id ? [id] : [])))];
+
+/**
+ * 그리는 문서 행의 증빙 — 종류마다 한 번씩 읽는다(문서마다 따로 읽지 않는다). 숨김은 있음 표시 0 · 1(연결 ∨ 05 파일 — 더하지 않는다, Codex r2 새 2 · r3 #1),
+ * 05 파일은 보이는 것만 센다(지출결의는 문서 증빙 종류 값마다 fileVisibilityFor 한 번 — 결재 시트 선례). 확인 낱말의 「증빙 있음」은 거름 전 존재.
+ */
+async function docEvidence(viewer: Viewer, builds: readonly RowBuild[]): Promise<Map<string, DocEvidence>> {
+  const expenseBuilds = builds.filter((build) => build.trace.kind === "expense" && build.trace.docId);
+  const cardBuilds = builds.filter((build) => build.trace.kind === "card" && build.trace.docId);
+  const expenseIds = uniqueIds(expenseBuilds.map((build) => build.trace.docId));
+  const cardIds = uniqueIds(cardBuilds.map((build) => build.trace.docId));
+  const requestIds = uniqueIds(cardBuilds.map((build) => build.detail?.purchaseRequestId));
+  const [expenseLinks, cardLinks, requestLinks, expenseFiles, cardFiles, reviews] = await Promise.all([
+    listLinkedEvidenceByOwners(viewer, { kind: "expense", ids: expenseIds }),
+    listLinkedEvidenceByOwners(viewer, { kind: "corp_card_usage", ids: cardIds }),
+    listLinkedEvidenceByOwners(viewer, { kind: "purchase_request", ids: requestIds }),
+    listAliveByOwners(viewer, { ownerKind: "expense", ownerIds: expenseIds }),
+    listAliveByOwners(viewer, { ownerKind: "corp_card_usage", ownerIds: cardIds }),
+    listReviewStatusByExpenses(viewer, expenseIds),
+  ]);
+  const evidenceTypes = [...new Set(expenseBuilds.map((build) => build.detail?.evidenceType ?? null))];
+  const visibilities = new Map(
+    await Promise.all(evidenceTypes.map(async (evidenceType) => [evidenceType, await fileVisibilityFor(viewer, { ownerKind: "expense", evidenceType })] as const)),
+  );
+
+  const result = new Map<string, DocEvidence>();
+  for (const { trace, detail } of expenseBuilds) {
+    const id = trace.docId ?? "";
+    const links = expenseLinks[id] ?? NO_LINKS;
+    const ownFiles = expenseFiles.filter((file) => file.ownerId === id);
+    const visibility = visibilities.get(detail?.evidenceType ?? null);
+    const visibleFiles = visibility ? ownFiles.filter((file) => visibility.visible(file)) : ownFiles;
+    const hasEvidence = links.items.length > 0 || links.hidden === 1 || ownFiles.length > 0;
+    const review = reviews.get(id);
+    result.set(id, {
+      items: links.items,
+      hidden: links.hidden === 1 || visibleFiles.length < ownFiles.length ? 1 : 0,
+      fileCount: visibleFiles.length,
+      ...(hasEvidence ? { status: resolveEvidenceStatus({ hasEvidence, prepaid: detail?.prepaid ?? false, review: review ? { status: review } : null }) } : {}),
+    });
+  }
+  for (const { trace, detail } of cardBuilds) {
+    const id = trace.docId ?? "";
+    const own = cardLinks[id] ?? NO_LINKS;
+    // 범위 밖 구매 요청은 결과에 키가 없다 — 그 증빙은 항목에도 숨김 표시에도 들어가지 않는다.
+    const requested = detail?.purchaseRequestId ? (requestLinks[detail.purchaseRequestId] ?? NO_LINKS) : NO_LINKS;
+    result.set(id, {
+      items: [...own.items, ...requested.items],
+      hidden: own.hidden === 1 || requested.hidden === 1 ? 1 : 0,
+      fileCount: cardFiles.filter((file) => file.ownerId === id).length,
+    });
+  }
+  return result;
+}
+
+function rowSource({ trace, detail }: RowBuild, evidence: DocEvidence): DocRowSource {
   return {
     kind: trace.kind,
     amountKrw: trace.amountKrw,
     tier: trace.tier,
-    evidence: [],
-    hiddenEvidence: 0,
-    evidenceFileCount: 0,
+    evidence: evidence.items,
+    hiddenEvidence: evidence.hidden,
+    evidenceFileCount: evidence.fileCount,
     docId: trace.docId,
     number: trace.number,
     href: trace.kind === "expense" && trace.docId ? `/expenses/${trace.docId}` : null,
     vendorName: detail?.vendorName ?? null,
+    ...(evidence.status ? { evidenceStatus: evidence.status } : {}),
   };
 }
 
-async function projectRows(viewer: Viewer, builds: readonly RowBuild[]): Promise<Partial<PnlEvidenceDocRowDto>[]> {
+async function projectRows(viewer: Viewer, builds: readonly RowBuild[], evidence: ReadonlyMap<string, DocEvidence>): Promise<Partial<PnlEvidenceDocRowDto>[]> {
   const specOf = (kind: PnlDocTrace["kind"]) => (kind === "expense" ? EXPENSE_ROW_SPEC : kind === "card" ? CARD_ROW_SPEC : LINE_ROW_SPEC);
   const out = Array.from({ length: builds.length }, (): Partial<PnlEvidenceDocRowDto> => ({}));
   for (const kind of ["expense", "card", "line"] as const) {
     const indexes = builds.flatMap((build, index) => (build.trace.kind === kind ? [index] : []));
     if (indexes.length === 0) continue;
-    const projected = await projectMany(viewer, indexes.map((index) => rowSource(builds[index] as RowBuild)), specOf(kind));
+    const projected = await projectMany(viewer, indexes.map((index) => rowSource(builds[index] as RowBuild, evidence.get((builds[index] as RowBuild).trace.docId ?? "") ?? NO_EVIDENCE)), specOf(kind));
     indexes.forEach((index, at) => (out[index] = projected[at] ?? {}));
   }
   return out;
@@ -221,22 +294,25 @@ export async function loadPnlEvidence(viewer: Viewer, projectId: string, opts: {
   const page = clampPage(opts.page === undefined ? undefined : String(opts.page), pageCount);
   const pageSlots = slots.slice((page - 1) * LIST_PAGE_SIZE, page * LIST_PAGE_SIZE);
 
+  const orphanVisible = result.orphanDocs.filter(visibleDoc);
+  const orphanHidden = result.orphanDocs.length - orphanVisible.length;
+  const orphanRows = orphanVisible.filter(matches).map(buildOf);
+  // 증빙은 이 쪽에 그리는 문서 행만 읽는다(쪽 행 + 계산 불가 그룹).
+  const evidence = await docEvidence(viewer, [...pageSlots.flatMap((slot) => (slot.row ? [slot.row] : [])), ...orphanRows]);
+
   const groupSources: GroupSource[] = [];
   for (const [lineIndex, build] of lineBuilds.entries()) {
     const own = pageSlots.filter((slot) => slot.lineIndex === lineIndex);
     if (own.length === 0) continue;
     const rows = own.flatMap((slot) => (slot.row ? [slot.row] : []));
-    groupSources.push(groupSource(build, await projectRows(viewer, rows)));
+    groupSources.push(groupSource(build, await projectRows(viewer, rows, evidence)));
   }
   const groups = await projectMany(viewer, groupSources, GROUP_SPEC);
 
-  const orphanVisible = result.orphanDocs.filter(visibleDoc);
-  const orphanHidden = result.orphanDocs.length - orphanVisible.length;
-  const orphanRows = orphanVisible.filter(matches).map(buildOf);
   const orphanGroup: PnlEvidenceOrphanGroup | null =
     orphanRows.length > 0 || (tier === null && orphanHidden > 0)
       ? {
-          rows: await projectRows(viewer, orphanRows),
+          rows: await projectRows(viewer, orphanRows, evidence),
           hiddenDocCount: orphanHidden,
           ...(orphanHidden === 0 ? { amountKrw: sumKrw(result.orphanDocs.flatMap((trace) => (trace.amountKrw !== null ? [trace.amountKrw] : []))) } : {}),
         }

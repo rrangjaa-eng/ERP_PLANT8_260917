@@ -2,7 +2,13 @@ import type { Viewer } from "@/domain/viewer";
 import { can } from "@/domain/permissions/can";
 import { visible } from "@/domain/permissions/visible";
 import { registerDto } from "@/domain/permissions/dto-registry";
-import type { PnlResult, PnlTier, PnlUncomputableCode } from "@/domain/pnl/cost";
+import { projectMany, type DtoSpec } from "@/domain/permissions/project";
+import { canSeeExpense } from "@/domain/expenses/access";
+import { cardUsageReadScope } from "@/domain/corp-card-usages";
+import type { PnlResult, PnlTier, PnlTotals, PnlUncomputableCode } from "@/domain/pnl/cost";
+import { isCardUsageInListScope } from "@/repositories/corp-card-usages";
+import type { DbOrTx } from "@/repositories/document-counters";
+import type { ProjectListRow } from "@/repositories/projects";
 
 // 13-01(PL-03 · PL-07) — 손익 보기 · 근거 보기 판정 한 곳과 DTO. 판정은 can · visible만 쓴다(계급 id · 조직 이름 없음 — PL-07).
 // 손익 보기(B) = 메뉴 pnl 보기 ∧ quote.amount ∧ revenue.issued_amount(지금 상세 손익과 같은 금액 항목),
@@ -80,17 +86,10 @@ function uncomputableDto(result: PnlResult): PnlUncomputableDto[] {
   return result.uncomputable.map((entry) => ({ code: entry.code, count: entry.count, ...(entry.reason ? { reason: entry.reason } : {}) }));
 }
 
-/**
- * 손익 보기(B) 아니면 null. B는 숫자 · 굳기 세 금액 · weakestTier · 계산 불가 건수와 사유, C만 drillable · orphanAmountKrw(호출자가
- * pnlDocVisibility로 줄 없는 문서를 모두 볼 수 있을 때만 넘긴다).
- */
-export function toPnlSummaryDto(
-  result: PnlResult,
-  access: PnlAccess,
-  extra: { notFrozen: boolean; orphanAmountKrw?: number },
-): PnlSummaryDto | null {
-  if (!access.view) return null;
-  const dto: PnlSummaryDto = {
+type PnlNumberFields = Omit<PnlSummaryDto, "drillable" | "orphanAmountKrw">;
+
+function numberFields(result: PnlResult, notFrozen: boolean): PnlNumberFields {
+  return {
     kind: result.kind,
     formulaVersion: result.formulaVersion,
     basisKind: result.basisKind,
@@ -104,11 +103,94 @@ export function toPnlSummaryDto(
     profitRatePct: result.profitRatePct,
     uncomputable: uncomputableDto(result),
     frozen: null,
-    notFrozen: extra.notFrozen,
+    notFrozen,
     changedSinceFrozen: null,
   };
+}
+
+/**
+ * 손익 보기(B) 아니면 null. B는 숫자 · 굳기 세 금액 · weakestTier · 계산 불가 건수와 사유, C만 drillable · orphanAmountKrw(호출자가
+ * pnlDocVisibility로 줄 없는 문서를 모두 볼 수 있을 때만 넘긴다).
+ */
+export function toPnlSummaryDto(
+  result: PnlResult,
+  access: PnlAccess,
+  extra: { notFrozen: boolean; orphanAmountKrw?: number },
+): PnlSummaryDto | null {
+  if (!access.view) return null;
+  const dto: PnlSummaryDto = numberFields(result, extra.notFrozen);
   if (!access.evidence) return dto;
   return { ...dto, drillable: true, ...(extra.orphanAmountKrw !== undefined ? { orphanAmountKrw: extra.orphanAmountKrw } : {}) };
 }
 
 registerDto({ name: "PnlSummaryDto", fields: PNL_SUMMARY_FIELDS });
+
+/** /pnl 합계 줄 — 손익 보기(B)만(목록 로더가 pnlAccess로 거른다). 수익률 = 수익금 합 ÷ 매출 기준 합(백분율 — 결정 P12 · P18). */
+export type PnlTotalsDto = PnlTotals & { profitRatePct: number | null };
+
+registerDto({
+  name: "PnlTotalsDto",
+  fields: (["count", "quoteKrw", "basisKrw", "expectedCostKrw", "confirmedCostKrw", "profitKrw", "excludedCount", "profitRatePct"] as const).map((key) => ({
+    key,
+    infoItem: PNL_NUMBER_ITEMS,
+  })),
+});
+
+/** 문서 보임 판정 입력 — 지출결의는 기안자 · 번호가 있어야 canSeeExpense를 부를 수 있다. */
+export type PnlDocRef = { id: string; kind: "expense" | "card"; drafterId: string | null; number: string | null };
+
+/**
+ * 볼 수 있는 문서 id 묶음(결정 P15). 지출결의 = expense.amount 노출 ∧ canSeeExpense, 카드 사용 = card_usage.amount 노출 ∧
+ * cardUsageReadScope 범위(isCardUsageInListScope — 카드 목록 · 카드 증빙 읽기와 같은 범위). 문서마다 기존 판정을 부르므로 한 프로젝트
+ * 입구(상세 · 근거 화면 · 고정 값)에서만 부른다 — /pnl 목록은 부르지 않는다.
+ */
+export async function pnlDocVisibility(viewer: Viewer, docs: readonly PnlDocRef[], tx?: DbOrTx): Promise<Set<string>> {
+  const seen = new Set<string>();
+  const expenseDocs = docs.filter((doc) => doc.kind === "expense");
+  const cardDocs = docs.filter((doc) => doc.kind === "card");
+  if (expenseDocs.length > 0 && (await visible(viewer, "expense.amount"))) {
+    for (const doc of expenseDocs) {
+      if (doc.drafterId !== null && (await canSeeExpense(viewer, { id: doc.id, drafterId: doc.drafterId, number: doc.number }))) seen.add(doc.id);
+    }
+  }
+  if (cardDocs.length > 0 && (await visible(viewer, "card_usage.amount"))) {
+    const scope = await cardUsageReadScope(viewer);
+    for (const doc of cardDocs) if (await isCardUsageInListScope(viewer, { id: doc.id, scope }, tx)) seen.add(doc.id);
+  }
+  return seen;
+}
+
+/** /pnl 목록 행 — 프로젝트 칸 여섯은 project.value(/projects 목록과 같은 항목), 숫자는 손익 보기, drillable은 근거 보기. 줄 없는 문서 금액 키는 없다. */
+export type PnlListRowDto = Partial<Pick<ProjectListRow, "id" | "number" | "name" | "status" | "clientName" | "pmUserName">> &
+  PnlNumberFields & { drillable?: true };
+
+type PnlListSource = Pick<ProjectListRow, "id" | "number" | "name" | "status" | "clientName" | "pmUserName"> & PnlNumberFields & { drillable: true };
+
+const PNL_LIST_ROW_DTO_SPEC: DtoSpec<PnlListSource, PnlListRowDto> = {
+  fields: [
+    ...(["id", "number", "name", "status", "clientName", "pmUserName"] as const).map((key) => ({ key, from: key, infoItem: "project.value" })),
+    ...PNL_SUMMARY_FIELDS.flatMap((field) =>
+      field.key === "orphanAmountKrw" ? [] : [{ key: field.key, from: field.key, infoItem: field.infoItem }],
+    ),
+  ],
+};
+
+/** 손익 보기(B)인 호출자만 부른다(목록 로더가 pnlAccess로 먼저 거른다). 키 투영은 projectMany 한 번 — 정보 항목 수만큼만 판정한다. */
+export async function toPnlListRowDto(
+  viewer: Viewer,
+  rows: readonly { project: Pick<ProjectListRow, "id" | "number" | "name" | "status" | "clientName" | "pmUserName">; result: PnlResult }[],
+): Promise<PnlListRowDto[]> {
+  const sources: PnlListSource[] = rows.map(({ project, result }) => ({
+    id: project.id,
+    number: project.number,
+    name: project.name,
+    status: project.status,
+    clientName: project.clientName,
+    pmUserName: project.pmUserName,
+    ...numberFields(result, project.status === "completed"),
+    drillable: true,
+  }));
+  return (await projectMany(viewer, sources, PNL_LIST_ROW_DTO_SPEC)) as PnlListRowDto[];
+}
+
+registerDto({ name: "PnlListRowDto", fields: PNL_LIST_ROW_DTO_SPEC.fields.map((field) => ({ key: field.key, infoItem: field.infoItem })) });

@@ -54,6 +54,7 @@ export const ROW_SCOPE_TAKERS: readonly string[] = [
   "listProjectIdsInScope",
   "listProjectsPage",
   "aggregateProjects",
+  "listFilteredProjectIds",
   "listLinkProjects",
   "findProjectNames",
   "listProjectOptions",

@@ -2,10 +2,50 @@ import type { Viewer } from "@/domain/viewer";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { ownersWithEvidence } from "@/domain/evidence/has-evidence";
 import { projectRowScope } from "@/domain/projects/visibility";
-import { computeProjectPnl, type PnlResult } from "@/domain/pnl/cost";
-import { pnlAccess, toPnlSummaryDto, type PnlSummaryDto } from "@/domain/pnl/access";
+import { settleForProjectList } from "@/domain/projects";
+import {
+  bucketTotal,
+  firstListParam,
+  isTeamIdShape,
+  isUserFiltered,
+  listColumnStep,
+  listEmptyKind,
+  normalizeListParams,
+  parseListPeriod,
+  resolveListPage,
+  resolveListRange,
+  type ListColumnStep,
+  type ListEmptyKind,
+  type ListParam,
+  type ListPeriodErrors,
+  type NormalizedListParams,
+} from "@/domain/projects/list-view";
+import { getSettingValue } from "@/domain/settings/registry";
+import { PROJECT_PROFIT_RATE_THRESHOLD } from "@/domain/settings/keys";
+import { accumulatePnlTotals, computeProjectPnl, emptyPnlTotals, profitRatePctOf, type PnlResult } from "@/domain/pnl/cost";
+import {
+  pnlAccess,
+  pnlDocVisibility,
+  toPnlListRowDto,
+  toPnlSummaryDto,
+  type PnlAccess,
+  type PnlDocRef,
+  type PnlListRowDto,
+  type PnlSummaryDto,
+  type PnlTotalsDto,
+} from "@/domain/pnl/access";
+import { kstYear } from "@/lib/kst-date";
 import type { DbOrTx } from "@/repositories/document-counters";
-import { findProjectInScope } from "@/repositories/projects";
+import {
+  aggregateProjects,
+  findProjectInScope,
+  listFilteredProjectIds,
+  listProjectsPage,
+  type ProjectListFilter,
+  type ProjectListRow,
+  type ProjectSort,
+} from "@/repositories/projects";
+import { listTeams } from "@/repositories/teams";
 import { PNL_READ_CHUNK, readPnlBatch, type PnlBatch } from "@/repositories/pnl-reads";
 
 // 13-01(PL-01 · PL-02 · PL-03) — 손익 로더. 목록 · 상세 · 근거 화면 · 스냅샷이 resolvePnl 하나로 재료를 읽고 computeProjectPnl 하나로 센다.
@@ -15,7 +55,8 @@ export { PNL_READ_CHUNK };
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type ResolvedPnl = { result: PnlResult; frozen: null };
+/** orphanDocs = 결과의 줄 없는 문서를 보임 판정에 넘길 모양(기안자 · 번호 포함). */
+export type ResolvedPnl = { result: PnlResult; frozen: null; orphanDocs: PnlDocRef[] };
 
 function chunked<T>(items: readonly T[], size: number): T[][] {
   const chunks: T[][] = [];
@@ -88,7 +129,11 @@ async function resolveChunk(projectIds: readonly string[], tx?: DbOrTx): Promise
               : cardEvidence.has(doc.id) || (doc.purchaseRequestId !== null && requestEvidence.has(doc.purchaseRequestId)),
         })),
     });
-    resolved.set(facts.projectId, { result, frozen: null });
+    const orphanIds = new Set(result.orphanDocs.flatMap((doc) => (doc.docId ? [doc.docId] : [])));
+    const orphanDocs = (docsOf.get(facts.projectId) ?? [])
+      .filter((doc) => orphanIds.has(doc.id))
+      .map((doc) => ({ id: doc.id, kind: doc.kind, drafterId: doc.drafterId, number: doc.number }));
+    resolved.set(facts.projectId, { result, frozen: null, orphanDocs });
   }
   return resolved;
 }
@@ -103,6 +148,15 @@ export async function resolvePnl(projectIds: readonly string[], tx?: DbOrTx): Pr
     for (const [id, value] of await resolveChunk(chunk, tx)) resolved.set(id, value);
   }
   return resolved;
+}
+
+// 줄 없는 문서 금액 — 근거 보기(C)이고 줄 없는 문서를 모두 볼 수 있을 때만(결정 R8 · P15). 하나라도 못 보면 undefined(키 없음 · 건수만).
+async function visibleOrphanAmount(viewer: Viewer, access: PnlAccess, resolved: ResolvedPnl): Promise<number | undefined> {
+  if (!access.evidence || resolved.orphanDocs.length === 0) return undefined;
+  const amount = resolved.result.uncomputable.find((entry) => entry.code === "ORPHAN_DOC")?.amountKrw;
+  if (amount === null || amount === undefined) return undefined;
+  const seen = await pnlDocVisibility(viewer, resolved.orphanDocs);
+  return resolved.orphanDocs.every((doc) => seen.has(doc.id)) ? amount : undefined;
 }
 
 /**
@@ -120,5 +174,100 @@ export async function loadProjectPnl(viewer: Viewer, projectId: string): Promise
   if (row.archivedAt !== null && !scope.includeArchived) return null;
   const resolved = (await resolvePnl([projectId])).get(projectId);
   if (!resolved) return null;
-  return toPnlSummaryDto(resolved.result, access, { notFrozen: row.status === "completed" });
+  const orphanAmountKrw = await visibleOrphanAmount(viewer, access, resolved);
+  return toPnlSummaryDto(resolved.result, access, { notFrozen: row.status === "completed", ...(orphanAmountKrw !== undefined ? { orphanAmountKrw } : {}) });
+}
+
+export type PnlListParams = { status?: ListParam; teamId?: ListParam; year?: ListParam; q?: ListParam; from?: ListParam; to?: ListParam; page?: ListParam };
+
+export type PnlListView = {
+  rows: PnlListRowDto[];
+  totals: PnlTotalsDto;
+  params: Omit<NormalizedListParams, "page" | "custom">;
+  page: number;
+  pageCount: number;
+  totalCount: number;
+  thresholdPercent: number;
+  columnStep: ListColumnStep;
+  emptyKind: ListEmptyKind | null;
+  hasFilter: boolean;
+  periodErrors: ListPeriodErrors;
+};
+
+export type PnlListDeps = {
+  /** 자동 정산 입구 — /projects 목록과 같은 함수 · 같은 주입 모양(결정 P2). */
+  settle: (viewer: Viewer) => Promise<void>;
+  /** 합계 나눠 읽기 크기 — 시험만 바꾼다(기본 PNL_READ_CHUNK, 결정 P11). */
+  chunkSize: number;
+};
+
+// /projects 목록 기본 정렬과 같다(정렬 파라미터는 받지 않는다 — 결정 Q6).
+const DEFAULT_SORT: ProjectSort = { key: "endDate", direction: "asc" };
+
+type PageProject = Pick<ProjectListRow, "id" | "number" | "name" | "status" | "clientName" | "pmUserName">;
+
+/**
+ * /pnl 목록 입구. 순서: 손익 보기(B) → 자동 정산(/projects와 같은 입구) → /projects와 같은 파라미터 정규화 · 기간 · 범위 →
+ * 필터 전체 id(listFilteredProjectIds) → 쪽 행(listProjectsPage 기본 정렬) → 합계는 전체 id를 조각마다 resolvePnl · accumulatePnlTotals로 쌓고
+ * 조각 결과는 쪽 행 것만 남긴다(메모리는 한 조각 몫). 행 DTO는 toPnlListRowDto(project.value 투영) — 줄 없는 문서 금액은 싣지 않는다.
+ */
+export async function loadPnlList(viewer: Viewer, rawParams: PnlListParams, deps?: Partial<PnlListDeps>): Promise<PnlListView | null> {
+  const access = await pnlAccess(viewer);
+  if (!access.view) return null;
+  await (deps?.settle ?? settleForProjectList)(viewer);
+
+  const thisYear = kstYear(new Date());
+  const teamIds = isTeamIdShape(firstListParam(rawParams.teamId))
+    ? (await listTeams(viewer, { scope: { rows: "all", includeArchived: false } })).map((team) => team.id)
+    : [];
+  const params = normalizeListParams(rawParams, { teamIds, thisYear });
+  const { period, errors: periodErrors } = parseListPeriod(params.from, params.to);
+  const range = resolveListRange({ year: params.year, ...(period ? { period } : {}) });
+  const filter: ProjectListFilter = {
+    status: params.status,
+    teamId: params.teamId,
+    search: params.q,
+    ...(range ? { range: { start: range.start, end: range.end } } : {}),
+  };
+
+  const scope = await projectRowScope(viewer);
+  const ids = await listFilteredProjectIds(viewer, { scope, filter });
+  const paging = resolveListPage([{ count: ids.length }], params.page);
+  const pageRows: PageProject[] =
+    paging.total > 0 ? await listProjectsPage(viewer, { scope, filter, sort: DEFAULT_SORT, offset: paging.offset, limit: paging.limit }) : [];
+  // 빈 갈래 판정(none)에만 쓰는 필터 없는 건수 — 0건일 때만 /projects와 같은 집계로 한 번 더 센다.
+  const visibleCount = paging.total > 0 ? 0 : bucketTotal(await aggregateProjects(viewer, { scope, filter: {} }));
+
+  const pageIds = new Set(pageRows.map((row) => row.id));
+  const pageResults = new Map<string, PnlResult>();
+  let totals = emptyPnlTotals();
+  for (const chunk of chunked(ids, deps?.chunkSize ?? PNL_READ_CHUNK)) {
+    const resolved = await resolvePnl(chunk);
+    totals = accumulatePnlTotals(totals, [...resolved.values()].map((value) => value.result));
+    for (const [id, value] of resolved) if (pageIds.has(id)) pageResults.set(id, value.result);
+  }
+
+  const rows = await toPnlListRowDto(
+    viewer,
+    pageRows.flatMap((project) => {
+      const result = pageResults.get(project.id);
+      return result ? [{ project, result }] : [];
+    }),
+  );
+  const hasFilter = isUserFiltered(params, thisYear);
+  return {
+    rows,
+    totals: { ...totals, profitRatePct: profitRatePctOf(totals.profitKrw, totals.basisKrw) },
+    params: { status: params.status, teamId: params.teamId, year: params.year, q: params.q, from: params.from, to: params.to },
+    page: paging.page,
+    pageCount: paging.pageCount,
+    totalCount: paging.total,
+    thresholdPercent: await getSettingValue(PROJECT_PROFIT_RATE_THRESHOLD),
+    columnStep: listColumnStep(
+      rows.flatMap((row) => [row.quoteKrw, row.basisKrw, row.expectedCostKrw, row.confirmedCostKrw, row.profitKrw].map((value) => ({ profitKrw: value ?? undefined }))),
+    ),
+    emptyKind: listEmptyKind({ total: paging.total, userFiltered: hasFilter, visibleCount }),
+    hasFilter,
+    periodErrors,
+  };
 }

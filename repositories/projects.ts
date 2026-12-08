@@ -333,6 +333,19 @@ export async function listProjectsPage(
   }));
 }
 
+// 13-01(PL-02 · 결정 P11) — /pnl 합계용: 목록과 같은 필터 · 범위 조건(projectFilterConditions)의 전체 id를 listProjectsPage 기본 정렬
+// (종료일 월 묶음 → 종료일 오름 → id) 순서로. 금액은 읽지 않는다 — 손익은 호출자가 id 조각마다 따로 센다.
+export async function listFilteredProjectIds(viewer: Viewer, opts: { scope: RowScope; filter: ProjectListFilter }): Promise<string[]> {
+  if (opts.scope.rows === "none") return [];
+  const rows = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .leftJoin(vendors, eq(vendors.id, projects.clientId))
+    .where(and(...projectFilterConditions(viewer, opts.filter, opts.scope)))
+    .orderBy(sql`(${projects.endDate} is null)`, sql`date_trunc('month', ${projects.endDate})`, sql`${projects.endDate} asc`, projects.id);
+  return rows.map((row) => row.id);
+}
+
 // 04-05 Task 1 ① · 04-17(D-88 · D-90) — 집계. **쿼리 한 번**으로 귀속 구간마다 건수·매출·견적·실행가·수익금·기준
 // 합과 수익률을 돌려준다(화면에 불러온 페이지와 무관 — 이 함수는 페이지 인자를 받지 않는다). `projectFilterConditions`를
 // 그대로 재사용해 목록과 같은 행만 더하고, 귀속은 그 위에 구간 식으로만 나눈다.

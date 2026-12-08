@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db/client";
 import { projects, quoteLines } from "@/db/schema";
+import { pnlDocVisibility } from "@/domain/pnl/access";
 import { loadPnlList, loadProjectPnl, resolvePnl, type PnlListView } from "@/domain/pnl/load";
 import { DEFAULT_ROLE_ID, TEAM_LEAD_ROLE_ID } from "@/domain/permissions/roles";
 import { createProject } from "@/domain/projects";
@@ -33,7 +34,7 @@ const INFO_ITEMS = [
   "card_usage.amount",
 ] as const;
 
-type RoleOpts = { pnl?: boolean; hidden?: readonly string[]; viewScope?: "company" | "own"; archive?: boolean };
+type RoleOpts = { pnl?: boolean; hidden?: readonly string[]; viewScope?: "company" | "team" | "own"; teamName?: string; archive?: boolean };
 
 async function personWith(opts: RoleOpts = {}): Promise<Viewer> {
   const tag = randomUUID().slice(0, 8);
@@ -43,7 +44,7 @@ async function personWith(opts: RoleOpts = {}): Promise<Viewer> {
   if (opts.pnl ?? true) await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu: "pnl", action: "view", allowed: true });
   if (opts.archive) await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu: "admin.archive", action: "view", allowed: true });
   for (const infoItem of INFO_ITEMS) await upsertVisibility(SYSTEM_VIEWER, { roleId: role.id, infoItem, visible: !(opts.hidden ?? []).includes(infoItem) });
-  return makePerson(`손익사람-${tag}`, role.id, null);
+  return makePerson(`손익사람-${tag}`, role.id, opts.teamName ?? null);
 }
 
 const B_HIDDEN = ["pnl.amount"] as const;
@@ -162,7 +163,14 @@ describe("손익 보기 판정(13-01 Task 3)", () => {
     await orphanCurrentDocs(fx);
     expect((await orphanEntry(fx.projectId))?.count).toBe(2);
 
-    const dto = await loadProjectPnl(await roleC(), fx.projectId);
+    // 회사 전체 계급은 카드 범위도 전체라(카드 목록과 같은 판정) 둘 다 보인다 — 금액이 실린다.
+    expect((await loadProjectPnl(await roleC(), fx.projectId))?.orphanAmountKrw).toBe((await orphanEntry(fx.projectId))?.amountKrw);
+    // 팀 범위 계급은 프로젝트 · 지출결의는 보지만 남의 개인 카드 사용은 범위 밖이다.
+    const teamC = await roleC({ viewScope: "team", teamName: "기획1팀" });
+    const orphans = (await resolvePnl([fx.projectId])).get(fx.projectId)?.orphanDocs ?? [];
+    const seen = await pnlDocVisibility(teamC, orphans);
+    expect(orphans.filter((doc) => seen.has(doc.id)).map((doc) => doc.kind)).toEqual(["expense"]);
+    const dto = await loadProjectPnl(teamC, fx.projectId);
     if (!dto) throw new Error("C 상세 없음");
     expect(dto.drillable).toBe(true);
     expect("orphanAmountKrw" in dto).toBe(false);

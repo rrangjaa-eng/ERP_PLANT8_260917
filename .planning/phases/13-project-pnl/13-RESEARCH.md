@@ -481,14 +481,17 @@ export function computeProjectPnl(input: PnlInput): PnlResult {
 | A6 | 훅 안 스냅샷 계산이 승인 지연을 만들 만큼 무겁지 않다(프로젝트 줄 수십~수백) | 스냅샷 설계 | 큰 프로젝트에서 승인 tx가 길어짐 — 성능 시험 필요 |
 | A7 | 신규 지출결의·카드 사용 종류가 생기지 않는 한 비용 문서는 둘뿐(구매 요청은 카드 사용으로 환원) | 비용 규칙 | 구매 요청 `purchased`이면서 카드 사용 없는 길이 있다면 누락 |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **훅 안에서 필요한 설정·권한 읽기를 `prepareFinalApproval`로 옮겨야 하는가?**
+1. **훅 안에서 필요한 설정·권한 읽기를 `prepareFinalApproval`로 옮겨야 하는가?** — RESOLVED
    - 안 것: 훅은 tx 리포지토리만 쓰는 규약. 스냅샷 계산은 viewer 무관이라 설정 읽기가 거의 없을 것.
-   - 불명: 승인 `lineChains` 읽기가 모두 tx 변형을 갖는지(`findLineLinks`는 `tx` 인자 있음, `listNumberedByLines`·`evidenceSourcesOf`도 `tx?` 있음 — 확인함. 증빙 파일 읽기 `listAliveByOwners`도 `tx` 인자를 받음).
-   - 권고: 계획에서 한 번 더 확인(통합 시험으로 고정).
-2. **한 프로젝트에 줄이 많을 때 `/pnl` 목록의 읽기 비용.** 페이지당 50 프로젝트 배치 읽기는 쿼리 수가 줄 수와 무관해야 한다 — 계획이 쿼리 수를 시험(`projects-list` 선례)으로 고정할 것을 권고.
-3. **스냅샷 jsonb 줄 트레이스의 크기 한도.** 현재 한 차수 줄 상한 설정 `QUOTE_LINE_MAX_PER_REVISION`(`domain/settings/keys`)이 있다 — 상한 값은 이번에 읽지 않았다(확인 못 함).
+   - 불명이던 것: 승인 `lineChains` 읽기가 모두 tx 변형을 갖는지(`findLineLinks`는 `tx` 인자 있음, `listNumberedByLines`·`evidenceSourcesOf`도 `tx?` 있음 — 확인함. 증빙 파일 읽기 `listAliveByOwners`도 `tx` 인자를 받음).
+   - **RESOLVED — 옮길 설정이 없다.** 손익 계산(`resolvePnl` → `computeProjectPnl`)은 설정을 읽지 않는다 — 매출 기준은 상태 · 발행 줄 수(`profitBasisFor`)뿐이고, 수익률 기준선은 DTO 투영에서만 읽는 표시 값이라 스냅샷 칸이 아니다(13-01 Interfaces · 결정 P12). 훅 안 읽기가 모두 넘겨받은 `tx`인지는 13-10 Task 1의 「tx 전달」 통합 사례(같은 tx 안 미커밋 카드 사용 · 증빙 붙임이 스냅샷에 들어간다 — 풀 읽기면 빠져서 붉어진다)와 `domain/pnl/snapshot.ts` 풀 import 검사(`@/db` · `@/db/client` 둘 다)가 고정한다.
+2. **한 프로젝트에 줄이 많을 때 `/pnl` 목록의 읽기 비용.** 페이지당 50 프로젝트 배치 읽기는 쿼리 수가 줄 수와 무관해야 한다 — 계획이 쿼리 수를 시험(`projects-list` 선례)으로 고정할 것을 권고. — RESOLVED
+   - **RESOLVED — 13-01 Task 3 「쿼리 수」 통합 사례**가 프로젝트 3개 · 12개, 그리고 프로젝트당 줄 1개 · 40개에서 `loadPnlList` 한 번의 쿼리 수가 같음을 고정한다(배치 `inArray`). 데이터 양에 따른 시간은 재지 않는다 — T-13-28 accept, 13-01 SUMMARY에 「확인 못 함」으로.
+3. **스냅샷 jsonb 줄 트레이스의 크기 한도.** 현재 한 차수 줄 상한 설정 `QUOTE_LINE_MAX_PER_REVISION`(`domain/settings/keys`)이 있다. — RESOLVED
+   - 읽은 값: `quote_line.max_per_revision` 기본 **300**(`domain/settings/keys.ts:219` `QUOTE_LINE_MAX_PER_REVISION_DEFAULT = 300`), 스키마 `z.coerce.number().int().min(1)` — **위 상한이 없다**(`:222`). 보관 줄은 빼고 조정 · 견적 외 · 취소 줄은 센다(`:216` 주석). 상한은 줄을 더할 때만 막는다.
+   - **RESOLVED — 결정(13-10 Task 1 · 결정 P16):** 트레이스는 자르지 않는다(자르면 고정 프로젝트의 근거 화면이 빈다). 대신 항목을 작게 고정한다 — 승인 순간 현재 차수 줄마다 한 항목(id · 줄 번호 · 종류 · 취소 · 실행가 · 줄 비용 · 굳기별 금액 · 문서 행) + 문서마다 한 항목(id · 종류 · 금액 · 굳기) + 줄 없는 문서 · 계산 불가 사유. 자유 글자(줄 이름 · 문서 번호 · 거래처)는 싣지 않고 id로 지금 읽는다(완료 프로젝트는 견적 줄 · 새 지출결의가 잠겨 있다 — 위 「승인 뒤 막히는 것」). 예산: 기본 상한 300줄 × 줄당 문서 3건에서 직렬화 크기 256KB 미만 — `test/unit/pnl/snapshot-trace.test.ts`가 고정. 설정을 300 위로 올리면 크기는 줄 · 문서 수에 비례해 늘고, 그것은 알고 받아들인다(T-13-45 · 13-10 SUMMARY).
 
 ## Sources
 

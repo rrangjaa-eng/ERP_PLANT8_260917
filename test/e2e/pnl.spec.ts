@@ -52,7 +52,8 @@ test.describe("손익 목록 S2 (13-07)", () => {
     await expect(page.locator('[data-ui="screen-title"]')).toHaveText("손익");
     const row = rowWith(page, inside.name);
     await expect(row).toHaveCount(1);
-    await expect(row.locator("td").nth(1)).toHaveText(/^-?[\d,]+$/);
+    // 수익금 = 매출 기준(견적 1,000,000) − 확정 비용 0(실행가 900,000은 추정) — 결정 U2. 다른 금액 칸을 그리면 빨갛다.
+    await expect(row.locator("td").nth(1)).toHaveText("1,000,000");
     await expect(row.locator("td").nth(2)).toHaveText("실행가 추정");
     await expect(row.getByRole("link", { name: inside.name })).toHaveAttribute("href", `/projects/${inside.id}`);
     await expect(rowsOf(page)).toHaveCount(1);
@@ -129,7 +130,7 @@ test.describe("손익 목록 S2 (13-07)", () => {
       await expect(rowsOf(page)).toHaveCount(1);
       const cells = rowsOf(page).first().locator("td");
       await expect(cells.nth(0)).toHaveText("—");
-      await expect(cells.nth(1)).toHaveText(/^-?[\d,]+$/);
+      await expect(cells.nth(1)).toHaveText("1,000,000");
       await expect(cells.nth(2)).toHaveText("실행가 추정");
       expect(await page.locator("main table a").count()).toBe(0);
       const html = await page.content();

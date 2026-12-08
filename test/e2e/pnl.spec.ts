@@ -98,7 +98,7 @@ test.describe("손익 목록 S2 (13-07)", () => {
 
     await signIn(page, await B());
     expect((await page.goto(`/pnl?q=${tag}`))?.status()).toBe(200);
-    await expect(page.locator('[data-ui="screen-title"]')).toHaveText("손익");
+    await expect(page.getByRole("heading", { level: 1, name: "손익", exact: true })).toBeVisible();
     const row = rowWith(page, inside.name);
     await expect(row).toHaveCount(1);
     // 수익금 = 매출 기준(견적 1,000,000) − 확정 비용 0(실행가 900,000은 추정) — 결정 U2. 다른 금액 칸을 그리면 빨갛다.
@@ -140,7 +140,7 @@ test.describe("손익 목록 S2 (13-07)", () => {
     await taggedProject(`PL${randomUUID().slice(0, 8)}`, "관리자");
     await loginAsSysadmin(page);
     expect((await page.goto("/pnl"))?.status()).toBe(200);
-    await expect(page.locator('[data-ui="screen-title"]')).toHaveText("손익");
+    await expect(page.getByRole("heading", { level: 1, name: "손익", exact: true })).toBeVisible();
     await expect(page.locator("main table")).toBeVisible();
     await expect(page.getByRole("link", { name: "리저브 대장" })).toHaveCount(0);
     expect((await page.goto("/pnl/reserves"))?.status()).toBe(200);
@@ -456,6 +456,44 @@ test.describe("손익 목록 S2 전부 (13-08)", () => {
     await page.goto(`/pnl?q=${tag}&page=9`);
     await expect(rowsOf(page)).toHaveCount(1);
     await expect(nav.locator('[aria-current="page"]').first()).toHaveText("2");
+  });
+});
+
+// 13-09(PL-03 메뉴 · 결정 U4) — 1차 메뉴 「손익」은 `/pnl` 404 문턱과 같은 판정(pnlAccess.view)일 때만, 레일에서 결재 바로 다음.
+test.describe("1차 메뉴 「손익」 (13-09)", () => {
+  const railLabels = async (page: Page) => page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link").allTextContents();
+
+  test("B는 레일(1280) 주 메뉴에서 결재 바로 다음에 「손익」(/pnl)을 보고, 누르면 `/pnl` 목록이다", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signIn(page, await B());
+    await page.goto("/projects");
+    const labels = (await railLabels(page)).map((label) => label.trim());
+    expect(labels).toContain("손익");
+    expect(labels.indexOf("손익")).toBe(labels.indexOf("결재") + 1);
+    const menu = page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: "손익", exact: true });
+    await expect(menu).toHaveAttribute("href", "/pnl");
+    await menu.click();
+    await expect(page).toHaveURL(/\/pnl$/);
+    await expect(page.getByRole("heading", { level: 1, name: "손익", exact: true })).toBeVisible();
+  });
+
+  test("A(pnl 보기 없음)는 레일(1280)에 「손익」 · `/pnl` 링크가 없다", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signIn(page, await makeViewer({ pnl: false }));
+    await page.goto("/projects");
+    const nav = page.getByRole("navigation", { name: "주 메뉴" });
+    await expect(nav.getByRole("link", { name: "결재", exact: true })).toBeVisible();
+    expect((await railLabels(page)).map((label) => label.trim())).not.toContain("손익");
+    expect(await nav.locator('a[href="/pnl"]').count()).toBe(0);
+  });
+
+  test("금액 항목(revenue.issued_amount)이 숨은 계급은 pnl 메뉴 권한이 있어도 「손익」이 없다 — 메뉴 = 404 문턱", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signIn(page, await makeEvidenceViewer({ viewScope: "team", hidden: ["pnl.amount", "revenue.issued_amount"] }));
+    await page.goto("/projects");
+    await expect(page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: "결재", exact: true })).toBeVisible();
+    expect((await railLabels(page)).map((label) => label.trim())).not.toContain("손익");
+    expect((await page.goto("/pnl"))?.status()).toBe(404);
   });
 });
 

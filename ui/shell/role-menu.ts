@@ -16,6 +16,8 @@ export type RoleMenuViewer = {
   canIntakeEvidence: boolean;
   /** 리저브 대장이 열리는 두 조건(손익 보기 + 리저브 금액 노출)을 layout이 can() · visible()로 계산해 넘긴다. true면 1차 메뉴 맨 끝에 「리저브」가 붙는다. */
   canViewReserves: boolean;
+  /** 손익 보기(`/pnl` 404 문턱과 같은 판정 — pnlAccess(viewer).view)를 layout이 계산해 넘긴다. true면 1차 메뉴 결재 다음에 「손익」이 끼인다(2026-12-08 결정 U4). */
+  canViewPnl: boolean;
 };
 
 export type MenuLink = {
@@ -30,7 +32,7 @@ export type AccountEntry =
 export type BottomTab = { label: string } & ({ kind: "link"; href: string } | { kind: "more" });
 
 export type RoleMenu = {
-  /** SYSTEM.md §6-0 1차 메뉴 — 넷은 대응 화면 유무와 무관하게 역할과 상관없이 항상 전부(D-22), 증빙 등록 권한자에게만 3번째 「증빙」, 리저브 대장 계급에게만 끝에 「리저브」. */
+  /** SYSTEM.md §6-0 1차 메뉴 — 넷은 대응 화면 유무와 무관하게 역할과 상관없이 항상 전부(D-22), 증빙 등록 권한자에게만 3번째 「증빙」, 손익 보기 계급에게만 결재 다음 「손익」, 리저브 대장 계급에게만 끝에 「리저브」. */
   topBarMenu: MenuLink[];
   /** SYSTEM.md §6-0 (a) PC 사용자 메뉴 · §7-8 「더보기」 시트의 「관리」 한 줄 —
    * 권한표에서 view 권한이 있는 admin.* 메뉴가 하나라도 있으면 `[{ label: "관리",
@@ -48,7 +50,7 @@ export type RoleMenu = {
  * 관리자 화면 항목(허용된 것만). 항목이 0개인 그룹은 배열에 아예 나타나지 않는다. */
 export type AdminMenuGroup = { label: string; items: MenuLink[] };
 
-// 1차 메뉴 넷의 URL 정본(이 페이즈의 유일한 출처; 「손익」은 2026-11-04 사용자 결정으로 뺐다). 02-05가 정확히 이 경로로
+// 1차 메뉴 넷의 URL 정본(이 페이즈의 유일한 출처; 「손익」은 넷에 들지 않고 손익 보기 계급에게만 아래 PNL_MENU로 붙는다 — 2026-12-08 결정 U4). 02-05가 정확히 이 경로로
 // 화면을 만들고, 그 플랜의 라우트 대조 검증이 이 목록과 실제 라우트를 맞춰 본다 —
 // 다른 곳에 URL 문자열을 복제하지 않는다.
 const TOP_BAR_MENU: readonly MenuLink[] = [
@@ -61,6 +63,9 @@ const TOP_BAR_MENU: readonly MenuLink[] = [
 // 증빙 등록 권한자(`evidence.intake` 쓰기, 화면 게이트 expenses/evidence/layout.tsx와 같은 판정)에게만 3번째(지출결의 다음)에 끼는 1차 메뉴.
 const EVIDENCE_MENU: MenuLink = { label: "증빙", href: "/expenses/evidence" };
 const EVIDENCE_MENU_INDEX = 2;
+
+// 2026-12-08 결정 U4 — 손익 보기 계급(`/pnl` 404 문턱과 같은 판정 pnlAccess.view)에게만 결재 다음 · 리저브 앞에 끼는 1차 메뉴. 폰 하단 탭은 바꾸지 않는다(더보기 시트로만).
+const PNL_MENU: MenuLink = { label: "손익", href: "/pnl" };
 
 // 2026-11-04 사용자 결정 — 「손익」 메뉴 대신 리저브 대장(/pnl/reserves)의 진입점. 04-42 B-13 게이트(reserves/layout.tsx)와 같은 판정으로 열리는 계급에게만 맨 끝에 붙는다.
 const RESERVES_MENU: MenuLink = { label: "리저브", href: "/pnl/reserves" };
@@ -257,8 +262,9 @@ export function roleMenu(viewer: RoleMenuViewer): RoleMenu {
   const primaryMenu = viewer.canIntakeEvidence
     ? [...TOP_BAR_MENU.slice(0, EVIDENCE_MENU_INDEX), EVIDENCE_MENU, ...TOP_BAR_MENU.slice(EVIDENCE_MENU_INDEX)]
     : [...TOP_BAR_MENU];
+  const withPnl = viewer.canViewPnl ? [...primaryMenu, PNL_MENU] : primaryMenu;
   return {
-    topBarMenu: viewer.canViewReserves ? [...primaryMenu, RESERVES_MENU] : primaryMenu,
+    topBarMenu: viewer.canViewReserves ? [...withPnl, RESERVES_MENU] : withPnl,
     adminMenu: buildAdminMenu(viewer),
     accountGroup: buildAccountGroup(viewer),
     bottomTabs: buildBottomTabs(viewer),

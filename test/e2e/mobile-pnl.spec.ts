@@ -106,3 +106,19 @@ for (const width of [375, 320]) {
     });
   });
 }
+
+// 13-09(결정 U4) — 폰에서 「손익」은 더보기 시트에만 있고, 하단 탭 4개는 계급 표 그대로(손익 메뉴 전과 같은 글자)다.
+test("375 — B는 더보기 시트에 「손익」(/pnl)이 있고 하단 탭은 내 차례 · 프로젝트 · 지출결의 · 더보기 그대로", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await login(page, await B());
+  await page.goto("/projects");
+  const tabs = page.getByRole("navigation", { name: "하단 탭" });
+  const tabLabels = (await tabs.locator("a, button").allTextContents()).map((text) => text.trim().replace(/\s*\d+$/, ""));
+  expect(tabLabels).toEqual(["내 차례", "프로젝트", "지출결의", "더보기"]);
+  expect(await tabs.locator('a[href="/pnl"]').count()).toBe(0);
+
+  await page.getByRole("button", { name: "더보기" }).click();
+  const sheet = page.getByRole("dialog", { name: "더보기" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("link", { name: "손익", exact: true })).toHaveAttribute("href", "/pnl");
+});

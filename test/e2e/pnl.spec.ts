@@ -10,6 +10,8 @@ import { teamIdByName } from "@/test/integration/approvals-fixtures";
 import { login, makeViewer, pnlProject, type Account } from "./project-pnl-helpers";
 import { makeEvidenceViewer } from "./pnl-evidence-helpers";
 import { loginAsSysadmin } from "./row-actions-helpers";
+import { checkPrinciples } from "./principles-check";
+import { isStrict } from "./design-principles";
 
 // 13-07(PL-03 목록 한 길) — `/pnl` 프로젝트별 손익 목록(UI-SPEC §S2). 계급은 이름이 아니라 권한으로 만든다(PL-07):
 // A = pnl 보기 없음 · B = 손익 보기(pnl.amount 숨김) · C = B + pnl.amount · G = B에서 project.value만 숨김 · G+C = C에서 project.value만 숨김.
@@ -58,6 +60,16 @@ test.describe("손익 목록 S2 (13-07)", () => {
     const html = await page.content();
     expect(html.includes(outside.name)).toBe(false);
     expect(html.includes(outside.id)).toBe(false);
+  });
+
+  // 13-07 Task 2 — page-chrome 「화면 사용성 원칙」 순회에서 옮겼다: 기획 PM(A)은 이제 404라 원칙 검사가 목록을 재려면 손익 보기 계급이어야 한다.
+  test("화면 사용성 원칙(막는 모드) — B 계급 `/pnl` 목록", async ({ page }) => {
+    const tag = `PL${randomUUID().slice(0, 8)}`;
+    await taggedProject(tag, "원칙");
+    await signIn(page, await B());
+    const routes = [`/pnl?q=${tag}`];
+    const report = await checkPrinciples(page, routes, { strict: isStrict(process.env.DESIGN_PRINCIPLES_STRICT) });
+    expect(report.map((entry) => entry.route)).toEqual(routes);
   });
 
   test("C의 행 링크는 `/pnl/{id}`", async ({ page }) => {

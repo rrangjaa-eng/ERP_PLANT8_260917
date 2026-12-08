@@ -114,7 +114,7 @@ export async function pnlProject(lines: SeedLine[]): Promise<{ fx: ExpenseFixtur
   });
   await changeProjectStatus(lead, project.id, { from: "bidding", to: "in_progress" });
   const basis = await approvalBasis(SYSTEM_VIEWER, revision.id);
-  await setCustomerApproval(pm, revision.id, { approvalBasis: "verbal", approvedOn: "2026-09-15", seenTotalKrw: basis.totalKrw, contentToken: basis.contentToken });
+  await setCustomerApproval(pm, revision.id, { approvalBasis: "verbal", approvedOn: PNL_SEED_PERIOD.startDate, seenTotalKrw: basis.totalKrw, contentToken: basis.contentToken });
   const first = lineIds[0] ?? "";
   return {
     fx: {

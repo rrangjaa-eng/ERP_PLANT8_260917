@@ -18,6 +18,7 @@ import { completeEvidenceUpload, requestEvidenceUpload } from "@/domain/evidence
 import { firstSelectableSubcategory } from "@/test/support/quote-subcategory";
 import { makePerson, teamIdByName } from "../approvals-fixtures";
 import { createMemoryStorage, type MemoryStorage } from "../fakes/memory-storage";
+import { kstToday } from "@/lib/kst-date";
 
 // 05-03 지출결의 통합 픽스처 — 사람 · 발령 · 프로젝트 · 차수 승인 · 견적 줄은 도메인 · 리포지토리 함수로만 만든다
 // (SQL 직접 삽입 없음). 기획1팀: 기획 PM 박서연 · 팀장 김도윤 · 무관한 기획 PM, 대표 최대표(팀 없음).
@@ -25,6 +26,13 @@ import { createMemoryStorage, type MemoryStorage } from "../fakes/memory-storage
 
 // 06.5 D-6507(EP2-B6): 새 초안의 지급 방식 기본값이 계좌이체라 제출하는 테스트의 거래처에는 쓸 수 있는 계좌(은행 · 예금주 · 암호문)를
 // 기본으로 둔다 — 판정을 약하게 하지 않는다. 막힘 사례만 계좌 없는 거래처를 따로 만든다.
+/** 픽스처 프로젝트 기간 — 올해 1월 1일 ~ 내년 12월 31일(실행일 기준, e2e PNL_SEED_PERIOD와 같은 식). 종료일이 지나 자동 정산되지 않아
+ *  새 차수를 늘 만들 수 있다(13-09 독립 검토 S2 — 2026 고정이면 2027-01-01부터 정산돼 새 차수가 막힌다). 고객 승인일은 기간 첫날(미래가 아니다). */
+const FIXTURE_YEAR = Number(kstToday(new Date()).slice(0, 4));
+export const FIXTURE_PROJECT_PERIOD = { startDate: `${FIXTURE_YEAR}-01-01`, endDate: `${FIXTURE_YEAR + 1}-12-31` } as const;
+/** 픽스처 종료일 다음 날(KST 정오) — 자동 정산 사례의 시계. 전에는 종료일 2026-12-31에 맞춘 고정 `2027-01-02T03:00:00Z`였다. */
+export const FIXTURE_AFTER_END = new Date(`${FIXTURE_YEAR + 2}-01-02T03:00:00Z`);
+
 export function testVendorAccount(): Pick<VendorInsertInput, "accountBank" | "accountHolder" | "accountNumberEncrypted" | "accountNumberLast4"> {
   const plan = planAccountNumberUpdate("110-123-456789");
   if (plan.kind !== "set") throw new Error("계좌번호 암호화 계획 없음");
@@ -64,8 +72,7 @@ export async function setupExpenseProject(): Promise<ExpenseFixture> {
     teamId: await teamIdByName("기획1팀"),
     pmUserId: pm.id,
     name: "가을 팝업",
-    startDate: "2026-09-01",
-    endDate: "2026-12-31",
+    ...FIXTURE_PROJECT_PERIOD,
   });
   const revision = await getCurrentQuoteRevision(SYSTEM_VIEWER, project.id);
   if (!revision || !project.id || !project.number) throw new Error("프로젝트 · 1차 차수가 없습니다");
@@ -91,7 +98,7 @@ export async function setupExpenseProject(): Promise<ExpenseFixture> {
 
   await changeProjectStatus(lead, project.id, { from: "bidding", to: "in_progress" });
   const basis = await approvalBasis(SYSTEM_VIEWER, revision.id);
-  await setCustomerApproval(pm, revision.id, { approvalBasis: "verbal", approvedOn: "2026-09-15", seenTotalKrw: basis.totalKrw, contentToken: basis.contentToken });
+  await setCustomerApproval(pm, revision.id, { approvalBasis: "verbal", approvedOn: FIXTURE_PROJECT_PERIOD.startDate, seenTotalKrw: basis.totalKrw, contentToken: basis.contentToken });
 
   return {
     pm,
@@ -109,7 +116,7 @@ export async function setupExpenseProject(): Promise<ExpenseFixture> {
 // 06.2-08 — 지출결의를 결재 통과까지 낼 수 있는 프로젝트(진행 · 1차 고객 승인 · 거래처 있는 줄 하나) — 시스템 주체가 만들고(다른 팀 PM 지정) 고객 승인은 담당 PM이 한다.
 export async function setupApprovedProject(name: string, teamId: string, pm: Viewer, vendorId: string): Promise<{ id: string; lineId: string }> {
   const client = await insertVendor(SYSTEM_VIEWER, { name: `클라이언트-${randomUUID()}`, normalizedName: `클라이언트-${randomUUID()}`, ...testVendorAccount() });
-  const project = await createProject(SYSTEM_VIEWER, { clientId: client.id, teamId, pmUserId: pm.id, name, startDate: "2026-09-01", endDate: "2026-12-31" });
+  const project = await createProject(SYSTEM_VIEWER, { clientId: client.id, teamId, pmUserId: pm.id, name, ...FIXTURE_PROJECT_PERIOD });
   const revision = await getCurrentQuoteRevision(SYSTEM_VIEWER, project.id);
   if (!revision) throw new Error(`1차 차수 없음: ${name}`);
   const subcategory = (await firstSelectableSubcategory()).value;
@@ -130,7 +137,7 @@ export async function setupApprovedProject(name: string, teamId: string, pm: Vie
   if (!lineId) throw new Error(`견적 줄 없음: ${name}`);
   await changeProjectStatus(SYSTEM_VIEWER, project.id, { from: "bidding", to: "in_progress" });
   const basis = await approvalBasis(SYSTEM_VIEWER, revision.id);
-  await setCustomerApproval(pm, revision.id, { approvalBasis: "verbal", approvedOn: "2026-09-15", seenTotalKrw: basis.totalKrw, contentToken: basis.contentToken });
+  await setCustomerApproval(pm, revision.id, { approvalBasis: "verbal", approvedOn: FIXTURE_PROJECT_PERIOD.startDate, seenTotalKrw: basis.totalKrw, contentToken: basis.contentToken });
   return { id: project.id, lineId };
 }
 

@@ -34,7 +34,7 @@ import {
 import { cancelPurchaseRequest, createPurchaseRequest, precheckPurchaseCancel, precheckPurchaseRequest } from "@/domain/purchase-requests";
 import { CompletedProjectError } from "@/domain/projects";
 import { insertVendor } from "@/repositories/vendors";
-import { addApprovedRevision, makeEvidenceManager, setupExpenseProject, submitReadyDraft, type ExpenseFixture } from "./fixtures/expenses";
+import { addApprovedRevision, FIXTURE_AFTER_END, FIXTURE_PROJECT_PERIOD, makeEvidenceManager, setupExpenseProject, submitReadyDraft, type ExpenseFixture } from "./fixtures/expenses";
 import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence, makePaymentManager } from "./fixtures/payments";
 import { requestInput } from "./fixtures/purchase-requests";
 import { makePerson, NOW_2026 } from "./approvals-fixtures";
@@ -89,7 +89,7 @@ beforeEach(() => {
   reviewReads.single = 0;
 });
 
-const AFTER_END = { now: () => new Date("2027-01-02T03:00:00Z") };
+const AFTER_END = { now: () => FIXTURE_AFTER_END };
 
 async function settlementDocs(projectIds: readonly string[]) {
   return db.select().from(settlementApprovals).where(inArray(settlementApprovals.projectId, [...projectIds]));
@@ -697,7 +697,7 @@ describe("완료 전 점검 — 대표 최종 승인 재점검(O-16 · 05 정산
     const { fx, doc } = await draftedWithOpen({ inReview: true });
     await saveProjectLedger(fx.lead, fx.projectId, {
       seenStatus: "settling",
-      period: { startDate: "2026-09-01", endDate: "2099-12-31", baseline: { startDate: "2026-09-01", endDate: "2026-12-31" } },
+      period: { startDate: FIXTURE_PROJECT_PERIOD.startDate, endDate: "2099-12-31", baseline: FIXTURE_PROJECT_PERIOD },
     });
     expect(await projectStatusOf(fx.projectId)).toBe("in_progress");
     inject.computeCalls = 0;
@@ -974,7 +974,7 @@ describe("완료 전 점검 — 정산 결재 문서 요약(getSettlementPreSett
     const { fx } = await draftedWithOpen({});
     await saveProjectLedger(fx.lead, fx.projectId, {
       seenStatus: "settling",
-      period: { startDate: "2026-09-01", endDate: "2099-12-31", baseline: { startDate: "2026-09-01", endDate: "2026-12-31" } },
+      period: { startDate: FIXTURE_PROJECT_PERIOD.startDate, endDate: "2099-12-31", baseline: FIXTURE_PROJECT_PERIOD },
     });
     expect(await getSettlementPreSettleSummary(fx.ceo, { projectId: fx.projectId })).toBeNull();
   });
@@ -1186,7 +1186,7 @@ describe("PD3 — 정산 결재 문서 칸의 `증빙 대기 {N}건` 행", () =>
     const back = await pendingSettlement(1);
     await saveProjectLedger(back.fx.lead, back.fx.projectId, {
       seenStatus: "settling",
-      period: { startDate: "2026-09-01", endDate: "2099-12-31", baseline: { startDate: "2026-09-01", endDate: "2026-12-31" } },
+      period: { startDate: FIXTURE_PROJECT_PERIOD.startDate, endDate: "2099-12-31", baseline: FIXTURE_PROJECT_PERIOD },
     });
     inject.loadCalls = 0;
     inject.computeCalls = 0;

@@ -14,7 +14,7 @@ import { createProject } from "@/domain/projects";
 import { insertVendor } from "@/repositories/vendors";
 import { reviveOrInsertMembers } from "@/repositories/project-members";
 import { makePerson, teamIdByName } from "./approvals-fixtures";
-import { attachEvidence, setupApprovedProject, setupExpenseProject, submitReadyDraft, type ExpenseFixture } from "./fixtures/expenses";
+import { attachEvidence, FIXTURE_PROJECT_PERIOD, setupApprovedProject, setupExpenseProject, submitReadyDraft, type ExpenseFixture } from "./fixtures/expenses";
 
 // 06.2-10(D-6214 — 사용자 답 대기, 추천 「올리기 허용」으로 진행): 프로젝트의 살아 있는 참여자는 담당 PM · 업무 범위가 덮는 사람과
 // 똑같이 그 프로젝트 견적 줄에서 지출결의를 쓴다(260907 `O: server/src/expenses.ts:1823-1836`). 보임이 먼저 — 참여자 아닌 사람은 없는 줄.
@@ -118,8 +118,8 @@ describe("참여자 지출결의 쓰기 — 나머지 입구 · 떼기 (06.2-10 
   it("참여는 프로젝트 쓰기 권리가 아니다 — 상태 전환 · 원장 저장은 여전히 거부(D-6213)", async () => {
     const w = await setup();
     // 원장은 칸마다 권리를 본다 — 빈 저장은 쓰는 것이 없어 기간 칸으로 잰다.
-    const period = { startDate: "2026-09-01", endDate: "2026-12-31" };
-    await expect(saveProjectLedger(w.member, w.p3.id, { seenStatus: "in_progress", period: { ...period, endDate: "2027-01-31", baseline: period } })).rejects.toThrow();
+    const period = FIXTURE_PROJECT_PERIOD;
+    await expect(saveProjectLedger(w.member, w.p3.id, { seenStatus: "in_progress", period: { ...period, endDate: "2099-12-31", baseline: period } })).rejects.toThrow();
     const [after] = await db.select({ endDate: projects.endDate }).from(projects).where(eq(projects.id, w.p3.id));
     expect(after?.endDate).toBe(period.endDate);
     // 진행 중 P3에는 수동 전환이 없어 입찰 프로젝트를 하나 더 둔다(입찰 → 실주는 사람 전환).

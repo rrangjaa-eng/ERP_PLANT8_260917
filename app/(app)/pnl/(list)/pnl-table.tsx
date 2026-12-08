@@ -23,6 +23,11 @@ function uncomputable(row: PnlTableRow) {
   return row.uncomputableTag ? <span className={`${tagStyles.base} ${tagStyles.muted} ${tagStyles.text}`}>{row.uncomputableTag}</span> : null;
 }
 
+/** 2행 쪽 — 폰에서는 숨는다(pnl-list.module.css `.tabletLine`). 공용 표의 폰 2행 숨김은 행 링크가 있는 표에만 걸려 링크 없는 계급(G · G+C)에서 두 번 보였다(13-09 DOM 감사 D1). */
+function uncomputableLine(row: PnlTableRow) {
+  return row.uncomputableTag ? <span className={`${tagStyles.base} ${tagStyles.muted} ${tagStyles.text} ${styles.tabletLine}`}>{row.uncomputableTag}</span> : null;
+}
+
 function nameCell(row: PnlTableRow) {
   if (row.href === null) return <span className={styles.nameCell}>{row.name ?? "—"}</span>;
   return (
@@ -38,7 +43,7 @@ const amount = (value: number | null) => value ?? "—";
 
 function columns(thresholdPercent: number): TableColumn<PnlTableRow>[] {
   return [
-    { key: "name", header: LABELS.name, priority: "p1", cell: nameCell, secondaryLine: uncomputable, secondaryText: uncomputable },
+    { key: "name", header: LABELS.name, priority: "p1", cell: nameCell, secondaryLine: uncomputableLine, secondaryText: uncomputable },
     {
       key: "pmUserName",
       header: LABELS.pmUserName,

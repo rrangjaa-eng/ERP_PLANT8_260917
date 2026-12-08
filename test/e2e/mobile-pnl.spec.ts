@@ -104,6 +104,28 @@ for (const width of [375, 320]) {
       });
       expect(overflow).toBeLessThanOrEqual(0);
     });
+
+    // 13-09 독립 DOM 감사 D1 — 프로젝트 정보(`project.value`)를 못 보는 계급(G)은 행 링크가 없다. 그래도 폰에서 `계산 불가 N건`은 접힌 줄 맨 앞 한 곳뿐이고
+    // 프로젝트명 칸 아래 줄로 주 행이 부풀지 않는다(전에는 두 번 · 주 행 70px).
+    test(`${width} — G(손익 근거 · 프로젝트 정보 숨김) 계산 불가 행: 「계산 불가」 한 번, 주 행 높이 = 다른 행`, async ({ page }) => {
+      const tag = `PG${randomUUID().slice(0, 8)}`;
+      await freshProject(tag, `폰PM${randomUUID().slice(0, 4)}`);
+      const { fx } = await pnlProject([{ itemName: "계산 줄", unitPrice: 1_000_000, execution: 400_000 }]);
+      await db.update(projects).set({ name: `${tag} 계산되는 프로젝트` }).where(eq(projects.id, fx.projectId));
+      await login(page, await makeEvidenceViewer({ hidden: ["pnl.amount", "project.value"] }));
+      await page.goto(`/pnl?q=${tag}`);
+
+      const groups = page.locator("main table tbody");
+      await expect(groups).toHaveCount(2);
+      expect(await page.locator("main table a").count()).toBe(0);
+      const uncomputable = page.locator("main table tbody", { hasText: "계산 불가" });
+      await expect(uncomputable).toHaveCount(1);
+      expect(((await uncomputable.innerText()).match(/계산 불가/g) ?? []).length).toBe(1);
+
+      const computable = page.locator("main table tbody", { hasNotText: "계산 불가" });
+      const mainRowHeight = (group: Locator) => group.locator("tr").first().evaluate((el) => el.getBoundingClientRect().height);
+      expect(await mainRowHeight(uncomputable)).toBeCloseTo(await mainRowHeight(computable), 0);
+    });
   });
 }
 

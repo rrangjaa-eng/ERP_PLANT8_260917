@@ -30,3 +30,11 @@
     display: none;
   }
 }
+
+/* 13-09 DOM 감사 D1 — `계산 불가 N건` 2행(secondaryLine)은 ≥700에서만. 폰은 접힌 줄 맨 앞(secondaryText)이 맡는다.
+   공용 표 규칙(ui/table 폰 `.cellSecondary` 숨김)은 행 링크가 있는 표에만 걸려, 링크 없는 계급(G · G+C) 행이 두 번 보이고 3줄로 부풀었다 — 2행 감싸개째 숨긴다. */
+@media (max-width: 699.98px) {
+  div:has(> .tabletLine) {
+    display: none;
+  }
+}

@@ -47,14 +47,14 @@ function ok(result: PnlResult): PnlOkResult {
 
 describe("computeProjectPnl — 줄 비용 규칙(PL-02)", () => {
   it("계보 — 앞 차수 줄에 붙은 승인 문서(currentLineId = 현재 줄)가 현재 줄 비용에 들어간다", () => {
-    const result = ok(run([line("L2", { executionAmountKrw: 1_000_000 })], [doc("D1", { currentLineId: "L2", amountKrw: 900_000, hasEvidence: true })]));
+    const result = ok(run([line("L2", { quoteAmountKrw: 1_200_000, executionAmountKrw: 1_000_000 })], [doc("D1", { currentLineId: "L2", amountKrw: 900_000, hasEvidence: true })]));
     expect(result.lines[0]?.costKrw).toBe(900_000);
     expect(result.confirmedCostKrw).toBe(900_000);
     expect(result.uncomputable).toEqual([]);
   });
 
   it("줄 없는 문서 — 현재 차수에 닿지 않는 승인 문서는 합계에서 빠지고 ORPHAN_DOC 건수 · 금액으로 드러난다", () => {
-    const result = ok(run([line("L1", { executionAmountKrw: 1_000_000 })], [doc("D1", { currentLineId: null, amountKrw: 700_000, hasEvidence: true })]));
+    const result = ok(run([line("L1", { quoteAmountKrw: 1_200_000, executionAmountKrw: 1_000_000 })], [doc("D1", { currentLineId: null, amountKrw: 700_000, hasEvidence: true })]));
     expect(result.expectedCostKrw).toBe(1_000_000);
     expect(result.confirmedCostKrw).toBe(0);
     expect(result.uncomputable).toEqual([{ code: "ORPHAN_DOC", count: 1, amountKrw: 700_000 }]);
@@ -62,7 +62,7 @@ describe("computeProjectPnl — 줄 비용 규칙(PL-02)", () => {
   });
 
   it("금액 없는 문서 — 승인 문서 금액 null은 합계에서 빠지고 MISSING_AMOUNT(금액 null)로 드러나며 그 줄은 실행가 추정으로 남는다", () => {
-    const result = ok(run([line("L1", { executionAmountKrw: 1_000_000 })], [doc("D1", { currentLineId: "L1", amountKrw: null, hasEvidence: true })]));
+    const result = ok(run([line("L1", { quoteAmountKrw: 1_200_000, executionAmountKrw: 1_000_000 })], [doc("D1", { currentLineId: "L1", amountKrw: null, hasEvidence: true })]));
     expect(result.uncomputable).toEqual([{ code: "MISSING_AMOUNT", count: 1, amountKrw: null }]);
     expect(result.costByTier).toEqual({ proven: 0, approved: 0, estimated: 1_000_000 });
   });

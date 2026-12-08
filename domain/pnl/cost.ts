@@ -101,70 +101,167 @@ export function profitRatePctOf(profitKrw: number, basisKrw: number): number | n
   return (profitKrw * 100) / basisKrw;
 }
 
+// 굳기 약한 순서 — weakestTier는 트레이스 행이 있는 굳기 중 가장 앞의 것(금액 부호 · 크기가 아니라 행의 존재로 센다, 결정 R6).
+const TIER_WEAKEST_FIRST: readonly PnlTier[] = ["estimated", "approved", "proven"];
+
+// 문서 없는 줄의 굳기(결정 R6) — 조정 줄은 승인됨(대납 세금 줄은 원 지출결의 굳기), 견적 · 견적 외 · 수수료 줄은 실행가 추정.
+function docLessTier(line: PnlLineInput): PnlTier {
+  if (line.kind !== "adjustment") return "estimated";
+  return line.sourceExpense?.hasEvidence ? "proven" : "approved";
+}
+
+// 문서 굳기는 expenseCostBasis 하나가 정한다(다시 만들지 않는다) — 확정 → 증빙 확정, 예상 → 승인됨(카드 사용도 같다, 결정 R5).
+function docTrace(doc: PnlDocInput & { amountKrw: number }, lineExecutionKrw: number): PnlDocTrace {
+  const basis = expenseCostBasis({ hasEvidence: doc.hasEvidence, supplyKrw: doc.amountKrw, lineExecutionKrw });
+  return { docId: doc.id, kind: doc.kind, number: doc.number, amountKrw: basis.amountKrw, tier: basis.kind === "confirmed" ? "proven" : "approved" };
+}
+
+function lineTrace(line: PnlLineInput, lineDocs: readonly (PnlDocInput & { amountKrw: number })[]): PnlLineTrace {
+  // 문서가 1건 이상이면 문서 합이 실행가를 대체한다(부분 집행도 — 결정 R4). 없으면 실행가 행 하나, 취소 줄은 비용 0이라 행이 없다(결정 R7).
+  const docs: PnlDocTrace[] =
+    lineDocs.length > 0
+      ? lineDocs.map((doc) => docTrace(doc, line.executionAmountKrw))
+      : line.cancelled
+        ? []
+        : [{ docId: null, kind: "line", number: null, amountKrw: line.executionAmountKrw, tier: docLessTier(line) }];
+  const byTier = EMPTY_TIERS();
+  for (const tier of TIER_WEAKEST_FIRST) byTier[tier] = sumKrw(docs.flatMap((trace) => (trace.tier === tier && trace.amountKrw !== null ? [trace.amountKrw] : [])));
+  return {
+    lineId: line.id,
+    no: line.no,
+    label: line.label,
+    kind: line.kind,
+    cancelled: line.cancelled,
+    executionAmountKrw: line.executionAmountKrw,
+    costKrw: sumKrw([byTier.proven, byTier.approved, byTier.estimated]),
+    byTier,
+    docs,
+  };
+}
+
+function hasAmount(doc: PnlDocInput): doc is PnlDocInput & { amountKrw: number } {
+  return doc.amountKrw !== null;
+}
+
 /**
  * 프로젝트 손익 한 식. 수익금 = 매출 기준 − 확정 비용(사용자 카드 2026-12-08, v1.0 D-903 대체) — 예상 비용은 따로 보인다.
  * 매출 기준은 /projects와 같은 profitBasisFor(정산 · 완료이고 발행 줄이 있으면 발행 공급가 합, 그 밖은 견적).
+ * 계산할 수 없는 것은 0으로 채우지 않고 uncomputable로 드러낸다: 금액 없는 승인 문서(MISSING_AMOUNT — 그 문서만 빠지고 줄은 다른 문서 ·
+ * 실행가로 센다), 현재 차수에 닿지 않는 문서(ORPHAN_DOC — 합계 제외 · 건수와 금액), 기준 ≤ 0(NO_BASIS — 수익률만), 차수 없음(no_revision).
  */
 export function computeProjectPnl(input: PnlInput): PnlResult {
   const basisKind = profitBasisFor(input.project.status, input.project.issuedCount);
-  const docsByLine = new Map<string, PnlDocInput[]>();
-  for (const doc of input.docs) {
-    if (doc.currentLineId === null || doc.amountKrw === null) continue;
-    docsByLine.set(doc.currentLineId, [...(docsByLine.get(doc.currentLineId) ?? []), doc]);
+  if (!input.project.hasCurrentRevision) {
+    return {
+      kind: "no_revision",
+      formulaVersion: PNL_FORMULA_VERSION,
+      basisKind,
+      basisKrw: null,
+      quoteKrw: null,
+      expectedCostKrw: null,
+      confirmedCostKrw: null,
+      costByTier: null,
+      weakestTier: null,
+      profitKrw: null,
+      profitRatePct: null,
+      uncomputable: [{ code: "NO_CURRENT_REVISION", count: 1, amountKrw: null }],
+      lines: [],
+      orphanDocs: [],
+    };
   }
 
-  const lines: PnlLineTrace[] = input.lines.map((line) => {
-    const byTier = EMPTY_TIERS();
-    const docs: PnlDocTrace[] = [];
-    const lineDocs = docsByLine.get(line.id) ?? [];
-    if (lineDocs.length > 0) {
-      for (const doc of lineDocs) {
-        const amountKrw = doc.amountKrw ?? 0;
-        const basis = expenseCostBasis({ hasEvidence: doc.hasEvidence, supplyKrw: amountKrw, lineExecutionKrw: line.executionAmountKrw });
-        const tier: PnlTier = basis.kind === "confirmed" ? "proven" : "approved";
-        byTier[tier] = sumKrw([byTier[tier], basis.amountKrw]);
-        docs.push({ docId: doc.id, kind: doc.kind, number: doc.number, amountKrw: basis.amountKrw, tier });
-      }
-    } else {
-      byTier.estimated = line.executionAmountKrw;
-      docs.push({ docId: null, kind: "line", number: null, amountKrw: line.executionAmountKrw, tier: "estimated" });
-    }
-    return {
-      lineId: line.id,
-      no: line.no,
-      label: line.label,
-      kind: line.kind,
-      cancelled: line.cancelled,
-      executionAmountKrw: line.executionAmountKrw,
-      costKrw: sumKrw([byTier.proven, byTier.approved, byTier.estimated]),
-      byTier,
-      docs,
-    };
-  });
+  const lineIds = new Set(input.lines.map((line) => line.id));
+  const missing = input.docs.filter((doc) => !hasAmount(doc));
+  const priced = input.docs.filter(hasAmount);
+  const orphans = priced.filter((doc) => doc.currentLineId === null || !lineIds.has(doc.currentLineId));
+  const docsByLine = new Map<string, (PnlDocInput & { amountKrw: number })[]>();
+  for (const doc of priced) {
+    if (doc.currentLineId === null || !lineIds.has(doc.currentLineId)) continue;
+    const list = docsByLine.get(doc.currentLineId);
+    if (list) list.push(doc);
+    else docsByLine.set(doc.currentLineId, [doc]);
+  }
 
-  const costByTier: Record<PnlTier, number> = {
-    proven: sumKrw(lines.map((line) => line.byTier.proven)),
-    approved: sumKrw(lines.map((line) => line.byTier.approved)),
-    estimated: sumKrw(lines.map((line) => line.byTier.estimated)),
-  };
+  const lines = input.lines.map((line) => lineTrace(line, docsByLine.get(line.id) ?? []));
+  const costByTier = EMPTY_TIERS();
+  for (const tier of TIER_WEAKEST_FIRST) costByTier[tier] = sumKrw(lines.map((trace) => trace.byTier[tier]));
+  const presentTiers = new Set(lines.flatMap((trace) => trace.docs.map((row) => row.tier)));
+  const weakestTier = TIER_WEAKEST_FIRST.find((tier) => presentTiers.has(tier)) ?? null;
+
   const quoteKrw = sumKrw(input.lines.map((line) => line.quoteAmountKrw));
   const basisKrw = basisKind === "issued" ? input.project.issuedSumKrw : quoteKrw;
   const confirmedCostKrw = costByTier.proven;
   const profitKrw = diffKrw(basisKrw, confirmedCostKrw);
+
+  const uncomputable: PnlUncomputable[] = [];
+  if (basisKrw <= 0) uncomputable.push({ code: "NO_BASIS", count: 1, amountKrw: null, reason: basisKind === "issued" ? "발행액 없음" : "견적 없음" });
+  if (orphans.length > 0) uncomputable.push({ code: "ORPHAN_DOC", count: orphans.length, amountKrw: sumKrw(orphans.map((doc) => doc.amountKrw)) });
+  if (missing.length > 0) uncomputable.push({ code: "MISSING_AMOUNT", count: missing.length, amountKrw: null });
+
   return {
     kind: "ok",
     formulaVersion: PNL_FORMULA_VERSION,
     basisKind,
     basisKrw,
     quoteKrw,
-    expectedCostKrw: sumKrw(lines.map((line) => line.costKrw)),
+    expectedCostKrw: sumKrw(lines.map((trace) => trace.costKrw)),
     confirmedCostKrw,
     costByTier,
-    weakestTier: null,
+    weakestTier,
     profitKrw,
     profitRatePct: profitRatePctOf(profitKrw, basisKrw),
-    uncomputable: [],
+    uncomputable,
     lines,
-    orphanDocs: [],
+    // 줄 없는 문서의 굳기도 같은 함수로 정한다(근거 화면이 그대로 쓴다) — 견줄 줄이 없어 실행가 폴백은 0이지만 금액이 있는 문서만 여기 온다.
+    orphanDocs: orphans.map((doc) => docTrace(doc, 0)),
   };
+}
+
+/** 행 태그 건수 — 모든 사유 합(기준 없음 포함, 결정 P7). */
+export function uncomputableCount(result: PnlResult): number {
+  return sumKrw(result.uncomputable.map((entry) => entry.count));
+}
+
+const EXCLUDED_CODES: ReadonlySet<PnlUncomputableCode> = new Set(["ORPHAN_DOC", "MISSING_AMOUNT", "NO_CURRENT_REVISION"]);
+
+/** 합계 줄 「제외」 — 합계에서 빠진 것(줄 없는 문서 · 금액 없는 문서 · 견적 차수 없는 프로젝트)만(결정 P7). */
+export function excludedCount(result: PnlResult): number {
+  return sumKrw(result.uncomputable.flatMap((entry) => (EXCLUDED_CODES.has(entry.code) ? [entry.count] : [])));
+}
+
+/** /pnl 목록 합계 칸. 합계 수익률은 호출자가 profitRatePctOf(profitKrw, basisKrw)로 센다(결정 P12 · P18). */
+export type PnlTotals = {
+  count: number;
+  quoteKrw: number;
+  basisKrw: number;
+  expectedCostKrw: number;
+  confirmedCostKrw: number;
+  profitKrw: number;
+  excludedCount: number;
+};
+
+export function emptyPnlTotals(): PnlTotals {
+  return { count: 0, quoteKrw: 0, basisKrw: 0, expectedCostKrw: 0, confirmedCostKrw: 0, profitKrw: 0, excludedCount: 0 };
+}
+
+/**
+ * 목록 합계를 조각마다 쌓는다(결정 P11). ok 결과만 금액 칸에 더하고 no_revision은 칸에서 빠진다 — excludedCount는 모든 결과에서 센다.
+ * 더한 뒤 칸 하나라도 안전 정수가 아니면 RangeError — 조용히 틀린 합을 내지 않는다(/plan-eng-review N9).
+ */
+export function accumulatePnlTotals(acc: PnlTotals, results: Iterable<PnlResult>): PnlTotals {
+  const next = { ...acc };
+  for (const result of results) {
+    next.count += 1;
+    next.excludedCount += excludedCount(result);
+    if (result.kind !== "ok") continue;
+    next.quoteKrw = sumKrw([next.quoteKrw, result.quoteKrw]);
+    next.basisKrw = sumKrw([next.basisKrw, result.basisKrw]);
+    next.expectedCostKrw = sumKrw([next.expectedCostKrw, result.expectedCostKrw]);
+    next.confirmedCostKrw = sumKrw([next.confirmedCostKrw, result.confirmedCostKrw]);
+    next.profitKrw = sumKrw([next.profitKrw, result.profitKrw]);
+  }
+  for (const [key, value] of Object.entries(next)) {
+    if (!Number.isSafeInteger(value)) throw new RangeError(`손익 합계 칸이 안전 정수 범위를 넘었습니다: ${key}`);
+  }
+  return next;
 }

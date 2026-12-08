@@ -3,7 +3,11 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { expenses, files } from "@/db/schema";
 import { SYSTEM_VIEWER, type Viewer } from "@/domain/viewer";
-import { approveDocument } from "@/domain/approvals";
+import { approveDocument, getApprovalView } from "@/domain/approvals";
+import { createAccount } from "@/domain/auth/accounts";
+import { EXPENSE_DOCUMENT_KIND } from "@/domain/expenses/access";
+import { listTeams } from "@/domain/org";
+import { setPersonDivision } from "@/domain/people";
 import { createExpenseFromLines } from "@/domain/expenses";
 import { voidEvidence } from "@/domain/evidence";
 import { EVIDENCE_REQUIRED } from "@/domain/settings/keys";
@@ -39,6 +43,20 @@ async function versionOf(expenseId: string): Promise<number> {
 }
 
 // 증빙 한 장 붙여 제출 → 팀장 · 대표 승인(approved). 줄은 기본 「무대 제작」(부가세 규칙 세금계산서).
+// E2E는 DB 하나를 모든 스펙이 같이 쓴다 — 다른 스펙이 경영관리본부 책임자를 세우면(leave-org makeMgmtHead) 지출결의 ③단(본부 책임자)이 살아나
+// 팀장 다음 담당이 대표가 아니다. 그때만 그 자리에 설 책임자를 하나 더 세워 ③단을 넘긴다(본부 칸에는 자리 판정이 없어 후보가 여럿이어도 된다).
+// 통합 시험(책임자 없음)에서는 대표가 바로 담당이라 이 길을 타지 않는다.
+async function approveMgmtStepIfHeld(fx: ExpenseFixture, expenseId: string, instanceId: string, version: number): Promise<number> {
+  const ceoView = await getApprovalView(fx.ceo, { kind: EXPENSE_DOCUMENT_KIND, documentId: expenseId });
+  if (ceoView?.actions.includes("approve")) return version;
+  const mgmtTeam = (await listTeams(SYSTEM_VIEWER)).find((candidate) => candidate.name === "경영관리팀");
+  if (!mgmtTeam) throw new Error("시드된 경영관리팀 없음");
+  const { userId } = await createAccount(SYSTEM_VIEWER, { email: `fx-mgmt-head-${randomUUID()}@example.test`, name: `경영${randomUUID().slice(0, 4)}`, roleId: "role-division-head" });
+  await setPersonDivision(SYSTEM_VIEWER, userId, mgmtTeam.orgUnitId);
+  const step = await approveDocument({ id: userId, roleId: "role-division-head" }, { instanceId, expectedVersion: version });
+  return step.version;
+}
+
 export async function approvedExpenseWithEvidence(fx: ExpenseFixture, lineId: string = fx.lines.withVendor): Promise<ApprovedExpense> {
   const created = await createExpenseFromLines(fx.pm, { lineIds: [lineId] });
   const expenseId = created.created[0]?.expenseId;
@@ -46,7 +64,8 @@ export async function approvedExpenseWithEvidence(fx: ExpenseFixture, lineId: st
   const submitted = await submitReadyDraft(fx.pm, expenseId);
   if (submitted.kind !== "submitted") throw new Error("제출 안 됨");
   const first = await approveDocument(fx.lead, { instanceId: submitted.instanceId, expectedVersion: submitted.version });
-  const final = await approveDocument(fx.ceo, { instanceId: submitted.instanceId, expectedVersion: first.version });
+  const beforeCeo = await approveMgmtStepIfHeld(fx, expenseId, submitted.instanceId, first.version);
+  const final = await approveDocument(fx.ceo, { instanceId: submitted.instanceId, expectedVersion: beforeCeo });
   if (final.status !== "approved") throw new Error(`결재 통과 안 됨: ${final.status}`);
   return { expenseId, instanceId: submitted.instanceId, number: submitted.number, version: await versionOf(expenseId) };
 }

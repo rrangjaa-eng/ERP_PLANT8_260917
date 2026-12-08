@@ -56,6 +56,7 @@ import { loadInfoEditView } from "@/domain/projects/info";
 import { countMoneyAttachments, moneyBlockedReason } from "@/domain/projects/money-attachment";
 import { DocumentsSection } from "./documents-section";
 import { PnlNumbers } from "@/app/(app)/pnl/_components/pnl-numbers";
+import { pnlLinks } from "@/app/(app)/pnl/_components/pnl-lines";
 import { PnlLoadError } from "@/app/(app)/pnl/_components/pnl-numbers-client";
 import { pnlAccess, type PnlSummaryDto } from "@/domain/pnl/access";
 
@@ -335,7 +336,14 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       period={{ startDate: project.startDate, endDate: project.endDate, rights: periodRights, todayKst }}
       preEstimate={{ value: project.preEstimate ?? null, canEdit: canEditPreEstimate }}
       poNumber={project.poNumber}
-      pnlNumbers={pnl === "error" ? <PnlLoadError /> : pnl ? <PnlNumbers dto={pnl} thresholdPercent={pnlThresholdPercent} pmName={pnlPmName} /> : null}
+      pnlNumbers={
+        pnl === "error" ? (
+          <PnlLoadError />
+        ) : pnl ? (
+          // 13-06(PL-06) — 근거 보기(DTO drillable)일 때만 서버가 근거 화면 주소를 넘긴다. 주소는 라우트 id(13-05 SF-1 — project.value를 못 보면 DTO에 id 키가 없다).
+          <PnlNumbers dto={pnl} thresholdPercent={pnlThresholdPercent} pmName={pnlPmName} {...(pnl.drillable ? { links: pnlLinks(id) } : {})} />
+        ) : null
+      }
       canSave={canSave}
       frame={frame}
       statusSinceText={`${statusLabel} ${statusSince}`}

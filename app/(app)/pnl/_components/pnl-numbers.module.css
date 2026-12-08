@@ -35,6 +35,27 @@
   }
 }
 
+/* 13-06 숫자 링크 · `문서 보기`(근거 보기 C만) — §7-19 행동 링크와 같은 밑줄 규칙(1px → hover 2px · 오프셋). 굵기는 값 묶음 그대로. */
+.numLink {
+  color: var(--text-link);
+  text-decoration: underline;
+  text-decoration-thickness: var(--line-w);
+  text-underline-offset: var(--underline-offset);
+}
+
+.numLink:hover {
+  text-decoration-thickness: var(--underline-w-hover);
+}
+
+@media (max-width: 699.98px) {
+  /* §3 글 속 링크 — 폰 누르는 높이 44(13-05 .docLink · .tierLink 결). */
+  .numLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-min);
+  }
+}
+
 /* 수익률 기준선 미만 — 수익률 글자만(결정 Q11). 음수 수익금은 색을 바꾸지 않는다. */
 .danger {
   color: var(--status-danger);

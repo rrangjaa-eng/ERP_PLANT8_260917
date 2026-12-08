@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { setupExpenseProject } from "@/test/integration/fixtures/expenses";
 import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence } from "@/test/integration/fixtures/payments";
+import { makeEvidenceViewer } from "./pnl-evidence-helpers";
 import { login, makeViewer, pnlBlock, pnlProject, projectWithConfirmedCost, setProjectStatus, tokenAsColor, valueOf } from "./project-pnl-helpers";
 
 // 13-03(PL-01 · PL-02 · PL-05 · PL-06) — 프로젝트 상세 손익 블록 S1(UI-SPEC §S1). 수익금 = 매출 기준 − 확정 비용(결정 U2),
@@ -140,5 +141,34 @@ test.describe("프로젝트 상세 손익 블록 S1 (13-03)", () => {
     await page.goto(`/projects/${fx.projectId}`);
 
     await expect(pnlBlock(page).locator("[data-pnl-line='basis']")).toHaveText("공급가액 · 매출 기준 견적 합계 · 고정 전");
+  });
+});
+
+// 13-06(PL-06 · PL-03 입구) — 근거 보기(C)에게만 S1 숫자가 근거 화면 링크다. B는 링크 요소 자체가 없다(서버가 links를 넘기지 않음).
+test.describe("S1 숫자 링크 (13-06)", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test("C 계급 확정 비용 링크 — 누르면 `/pnl/{id}?tier=proven`이고 선택 링크 `증빙 확정`이 현재 항목", async ({ page }) => {
+    const fx = await setupExpenseProject();
+    await approvedExpenseWithEvidence(fx);
+    await login(page, await makeEvidenceViewer());
+    await page.goto(`/projects/${fx.projectId}`);
+
+    const confirmed = pnlBlock(page).locator("[data-pnl-value='confirmed'] a");
+    await expect(confirmed).toHaveAttribute("href", `/pnl/${fx.projectId}?tier=proven`);
+    await confirmed.click();
+    await expect(page).toHaveURL(new RegExp(`/pnl/${fx.projectId}\\?tier=proven$`));
+    await expect(page.getByRole("navigation", { name: "굳기" }).getByRole("link", { name: /^증빙 확정/ })).toHaveAttribute("aria-current", "page");
+  });
+
+  test("B 계급 링크 없음 — 본문에 `/pnl/` 링크 0, 숫자는 글자", async ({ page }) => {
+    const fx = await setupExpenseProject();
+    await approvedExpenseWithEvidence(fx);
+    await login(page, await makeViewer({ pnl: true }));
+    await page.goto(`/projects/${fx.projectId}`);
+
+    await expect(pnlBlock(page)).toBeVisible();
+    expect(await page.locator('main a[href^="/pnl/"]').count()).toBe(0);
+    expect(await pnlBlock(page).locator("a").count()).toBe(0);
   });
 });

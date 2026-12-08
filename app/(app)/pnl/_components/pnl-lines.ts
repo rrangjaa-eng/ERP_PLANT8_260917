@@ -85,3 +85,11 @@ export function tierLine(dto: PnlLineInput): PnlTier[] {
 export function rateBelowThreshold(profitRatePct: number | null, thresholdPercent: number): boolean {
   return isProfitRateBelowThreshold(profitRatePct === null ? null : profitRatePct / 100, thresholdPercent);
 }
+
+/** 근거 화면(S3) 주소 셋(13-06, 결정 P19) — 전체 · 증빙 확정 거름 · 계산 불가 그룹 앵커(13-05가 고정한 id). */
+export type PnlLinks = { base: string; proven: string; uncomputable: string };
+
+export function pnlLinks(projectId: string): PnlLinks {
+  const base = `/pnl/${projectId}`;
+  return { base, proven: `${base}?tier=proven`, uncomputable: `${base}#pnl-uncomputable` };
+}

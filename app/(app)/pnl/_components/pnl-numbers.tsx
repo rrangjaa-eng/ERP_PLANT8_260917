@@ -1,6 +1,7 @@
+import Link from "next/link";
 import { Num } from "@/ui/num/Num";
 import { StatusTag } from "@/ui/status-tag/StatusTag";
-import { basisLine, changeLine, numberCells, rateBelowThreshold, reasonLines, tierLine, uncomputableCount, type PnlLineInput } from "./pnl-lines";
+import { basisLine, changeLine, numberCells, rateBelowThreshold, reasonLines, tierLine, uncomputableCount, type PnlLineInput, type PnlLinks } from "./pnl-lines";
 import { PnlNumbersFrame } from "./pnl-numbers-client";
 import styles from "./pnl-numbers.module.css";
 
@@ -8,19 +9,30 @@ import styles from "./pnl-numbers.module.css";
 // 줄 1 순서 `견적 · 확정 비용 · 수익금 · 예상 비용`이 식 「매출 기준 − 확정 비용 = 수익금」을 문구 없이 읽히게 한다(결정 U2 · P18).
 // 줄 2 굳기(`승인됨` · `실행가 추정` — 확정 비용 + 두 금액 = 예상 비용) · 줄 3 기준 · 고정 · 줄 4 승인 이후 변경(있을 때만).
 // thresholdPercent = 설정 「수익률 기준선(%)」, pmName = 줄 없는 문서 이유 줄의 `담당 PM`(금액을 못 볼 때만 쓰인다).
-export function PnlNumbers({ dto, thresholdPercent, pmName }: { dto: PnlLineInput; thresholdPercent: number; pmName: string | null }) {
+// links(13-06) = 근거 화면 주소 — 서버가 DTO `drillable`(근거 보기 C)일 때만 넘긴다. 없으면 숫자는 링크 없는 글자(클라이언트에서 숨기지 않는다).
+export function PnlNumbers({ dto, thresholdPercent, pmName, links }: { dto: PnlLineInput; thresholdPercent: number; pmName: string | null; links?: PnlLinks }) {
   const change = changeLine(dto);
   const rateDanger = rateBelowThreshold(dto.profitRatePct, thresholdPercent);
-  const cell = (key: string, label: string, valueKrw: number | null) => (
-    <span key={key} className={styles.item} data-pnl-item>
-      <span className={styles.label} data-pnl-label>
-        {label}
-      </span>{" "}
-      <span className={styles.value} data-pnl-value={key}>
-        <Num value={valueKrw} />
+  const hrefOf = (key: string): string | null => (links && key === "confirmed" ? links.proven : null);
+  const cell = (key: string, label: string, valueKrw: number | null) => {
+    const href = hrefOf(key);
+    return (
+      <span key={key} className={styles.item} data-pnl-item>
+        <span className={styles.label} data-pnl-label>
+          {label}
+        </span>{" "}
+        <span className={styles.value} data-pnl-value={key}>
+          {href ? (
+            <Link href={href} className={styles.numLink}>
+              <Num value={valueKrw} />
+            </Link>
+          ) : (
+            <Num value={valueKrw} />
+          )}
+        </span>
       </span>
-    </span>
-  );
+    );
+  };
   const rest = (
     <>
       <p className={styles.aux} data-pnl-line="tiers">

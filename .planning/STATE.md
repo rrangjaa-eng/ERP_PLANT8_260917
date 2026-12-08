@@ -5,16 +5,16 @@ milestone_name: 개인 ERP로 전환
 current_phase: 13
 current_phase_name: 프로젝트 손익
 status: executing
-stopped_at: Completed 13-05-PLAN.md
-last_updated: "2026-12-08T16:48:05.537Z"
+stopped_at: Completed 13-06-PLAN.md
+last_updated: "2026-12-08T17:42:17.318Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 13 execution started
-state_head: 4f7922f6b39159314cec506491ac766259da337e
+state_head: 637f6b737741ffabb1ac5d032162046c086e46be
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 12
-  completed_plans: 6
+  completed_plans: 7
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 13 (프로젝트 손익) — EXECUTING
-Plan: 5 of 10
+Plan: 6 of 10
 Status: Ready to execute
 Last activity: 2026-12-08 — Phase 13 execution started
 
@@ -157,6 +157,7 @@ Last activity: 2026-12-08 — Phase 13 execution started
 | Phase 13 P03 | 37m | 2 tasks | 18 files |
 | Phase 13 P04 | 50m | 3 tasks | 19 files |
 | Phase 13 P05 | 68m | 3 tasks | 16 files |
+| Phase 13 P06 | 38m | 3 tasks | 18 files |
 
 ## Accumulated Context
 
@@ -413,6 +414,8 @@ Recent decisions affecting current work:
 - [Phase 13]: 13-05: 숨긴 증빙은 `비공개 증빙 있음` 0/1 한 줄(건수 없음), 05 파일은 보이는 것만 센다
 - [Phase 13]: 13-05: 선택 링크 밑줄 = SYSTEM §6-1 DC-11 결(1px · hover 2px · 현재 700 + 2px)
 - [Phase 13]: 13-05: 카드 사용 하위 행에는 확인 낱말 없음(확인 기록 표 없음)
+- [Phase 13]: 13-06: 계산 불가 문서는 굳기 밖 — tierCounts · ?tier= 거름에서 빠지고 전체 보기에만 굳기 칸 —
+- [Phase 13]: 13-06: 손익 링크 · 근거 화면 주소는 라우트 id로(G+C는 ProjectDto id 없음), 링크는 서버 drillable일 때만
 
 ### Pending Todos
 
@@ -533,6 +536,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-08T16:48:05.497Z
-Stopped at: Completed 13-05-PLAN.md
+Last session: 2026-12-08T17:42:17.277Z
+Stopped at: Completed 13-06-PLAN.md
 Resume file: None

@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db/client";
-import { corpCardUsages, expenseEvidenceReviews, expenses, files, projects, quoteLines } from "@/db/schema";
+import { actionLog, corpCardUsages, expenseEvidenceReviews, expenses, files, projects, quoteLines } from "@/db/schema";
 import { loadPnlEvidence, pnlEvidenceGate, type PnlEvidenceDocRowDto, type PnlEvidenceView } from "@/domain/pnl/evidence";
 import { resolvePnl } from "@/domain/pnl/load";
 import { DEFAULT_ROLE_ID, TEAM_LEAD_ROLE_ID } from "@/domain/permissions/roles";
@@ -161,6 +161,28 @@ describe("근거 화면 한 길(13-05 Task 1)", () => {
     expect(await pnlEvidenceGate(await roleC(), projectId)).not.toBeNull();
     expect(await statusOf(projectId)).toBe("settling");
   }, 60_000);
+
+  it("문턱 두 번(layout · page) — 순서대로든 동시든 자동 정산 동작 기록은 한 건", async () => {
+    // 픽스처가 입찰 → 진행 변경 기록을 한 건 남기므로 문턱 전후 차이를 센다.
+    const statusChanges = async (projectId: string) =>
+      (await db.select().from(actionLog).where(and(eq(actionLog.entity, "project"), eq(actionLog.entityId, projectId), eq(actionLog.actionType, "status_change")))).length;
+    const c = await roleC();
+    // 순서대로: layout 문턱 → page 로더(로더 안에서 문턱을 다시 부른다).
+    const sequential = await endedInProgressProject();
+    const sequentialBefore = await statusChanges(sequential);
+    expect(await pnlEvidenceGate(c, sequential)).not.toBeNull();
+    expect(await loadPnlEvidence(c, sequential)).not.toBeNull();
+    expect(await statusOf(sequential)).toBe("settling");
+    expect(await statusChanges(sequential)).toBe(sequentialBefore + 1);
+    // 동시: layout과 page가 같이 렌더되는 경우.
+    const concurrent = await endedInProgressProject();
+    const concurrentBefore = await statusChanges(concurrent);
+    const [gate, view] = await Promise.all([pnlEvidenceGate(c, concurrent), loadPnlEvidence(c, concurrent)]);
+    expect(gate).not.toBeNull();
+    expect(view).not.toBeNull();
+    expect(await statusOf(concurrent)).toBe("settling");
+    expect(await statusChanges(concurrent)).toBe(concurrentBefore + 1);
+  }, 90_000);
 });
 
 // ── Task 2 — 근거 데이터 규칙 ──────────────────────────────────────────────

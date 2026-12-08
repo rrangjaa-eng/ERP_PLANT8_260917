@@ -84,7 +84,7 @@ metrics:
 4. leak-scan import를 Task 1로 당겼다(GROUP_SPEC이 Task 1에 생김). 그래서 Task 2의 G+C · 범위 밖 구매 요청 사례는 RED 때 이미 초록 — 회귀 방지로 둔다
 5. 쪽 나눔 사례는 문서 51건 대신 문서 없는 줄 51행으로 만든다(같은 쪽 경계, 픽스처 단순)
 6. `row-scope-disposition.test.ts`는 손대지 않았다 — 플랜 조건(새 원시 프리미티브 · `projects` 읽기가 생기면)에 해당 없음, 시험 초록
-7. layout과 page가 문턱을 두 번 부른다 — 통합 시험 4가 정산이 한 번만 일어나고 두 번째 `findProject`는 `settling`을 보고 쓰지 않음을 고정(T-13-51)
+7. layout과 page가 문턱을 두 번 부른다 — 통합 시험 「문턱 두 번(layout · page)」이 문턱 → 로더를 순서대로 부를 때와 `Promise.all`로 함께 부를 때 모두 자동 정산 `status_change` 동작 기록이 한 건만 늘고 상태가 `settling`임을 고정(T-13-51). 시험 4(「쓰기 없음」)는 A · B 요청이 쓰지 않고 C 문턱 한 번이 정산을 부르는 것만 본다(13-05 독립 검토 SF-2로 문장 정정 · 시험 추가 — 13-06 실행)
 
 ## 독립 검토 (Opus, risk: permissions) — 미실시
 - 이 실행자는 에이전트를 띄울 수 없다. 오케스트레이터가 따로 띄운다(STATE 막힘 아님)

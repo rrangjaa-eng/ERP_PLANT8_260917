@@ -11,7 +11,7 @@
     {
       "number": "13",
       "name": "프로젝트 손익",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "14",
@@ -44,5 +44,5 @@
     "label": "Advance to the next step",
     "reason": "Phase 13 of 7 · 0% · executing"
   },
-  "updated_at": "2026-12-08T13:50:32.225Z"
+  "updated_at": "2026-12-08T14:29:44.439Z"
 }

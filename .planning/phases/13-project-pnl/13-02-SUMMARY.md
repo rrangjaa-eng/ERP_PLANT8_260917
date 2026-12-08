@@ -155,3 +155,11 @@ status: complete
 
 ## Self-Check: PASSED
 - 파일 넷(스키마 · 0053 · 0054 · 시험) 존재, 커밋 71194dd2 · d41d134d 존재(스키마 브랜치).
+
+## 독립 검토 SHOULD-FIX 반영 (2026-12-08, 스키마 브랜치 `claude/13-pnl-snapshot-schema`, 미푸시)
+- 근거: `/mnt/project-files/13-review/exec-02/independent-review.md` SF-1 · SF-2. 각 수정은 실패 시험을 먼저 보고(RED) 고쳤다.
+- **SF-1 `44688f6f`** — CHECK `project_pnl_snapshots_non_ok_amounts_check` 추가: `result_kind = 'ok'`가 아니면(no_revision) 금액 여덟 칸이 모두 NULL. 13-01 `PnlNoRevisionResult`가 여덟 칸을 null로 정한다. basis_kind는 DTO가 값을 실어 묶지 않고, uncomputable_count · excluded_krw는 NOT NULL 그대로다.
+  - PR 미머지라 ALTER를 더하지 않고 `drizzle-kit drop`으로 0054 · 0053을 지운 뒤 `pnpm db:generate`(0053_phase13_pnl_snapshots) · `--custom`(0054_phase13_pnl_snapshots_immutable, 트리거 SQL 동일)으로 다시 만들었다. FK 이름 · SET LOCAL · 머리 주석 유지.
+  - 로컬 `erp` · `erp_test`: 옛 표 · 함수 · 마이그레이션 행 둘을 DB마다 한 tx로 되돌리고 다시 적용, 트리거 셋 · CHECK 여섯 확인.
+- **SF-2 `bf1c38bc`** — purge가 스냅샷을 `project_id IN 견본 프로젝트 OR settlement_approval_id IN 견본 정산 문서`로 지운다. 어긋난 행 시험이 수정 전 23503으로 실패하고 수정 뒤 통과.
+- 시험: lint:sql 0 issues · typecheck · lint 통과, migration-journal 7/7, 단위 6855 통과(6 skip), 통합 pnl-snapshots-immutable 25 · cutover-tables 6 · cutover-demo-delete 19 · demo-data 30 · cutover-concurrency 4 모두 통과.

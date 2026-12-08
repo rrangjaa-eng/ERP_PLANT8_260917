@@ -149,6 +149,34 @@ describe("scripts/demo-data purge", () => {
     expect((await db.select().from(settlementApprovals).where(eq(settlementApprovals.projectId, project.id))).length).toBe(0);
   }, 180_000);
 
+  it("스냅샷의 project_id가 견본 정산 문서와 어긋나도 purge가 settlement_approval_id로 지워 FK 위반 없이 끝난다(13-02 SF-2)", async () => {
+    const real = await makePerson("실제PM", "role-pm", "기획1팀");
+    const client = await createVendor(SYSTEM_VIEWER, { name: "실제클라이언트" });
+    const realProject = await createProject(real, {
+      clientId: client.vendor.id,
+      teamId: await teamIdByName("기획1팀"),
+      pmUserId: real.id,
+      name: "실제 프로젝트",
+      startDate: "2026-09-01",
+      endDate: "2026-12-31",
+    });
+    await seedDemoData();
+    const [project] = await db.select({ id: projects.id, pmUserId: projects.pmUserId }).from(projects).where(like(projects.name, `${DEMO_NAME_PREFIX}%`)).limit(1);
+    if (!project) throw new Error("견본 프로젝트가 없습니다");
+    await db.insert(settlementApprovals).values({ projectId: project.id, drafterId: project.pmUserId }).onConflictDoNothing();
+    const [settlement] = await db.select({ id: settlementApprovals.id }).from(settlementApprovals).where(eq(settlementApprovals.projectId, project.id));
+    if (!settlement) throw new Error("정산 문서가 없습니다");
+    // 어긋난 행: 정산 문서는 견본 것, project_id는 견본 아닌 프로젝트.
+    await db.insert(projectPnlSnapshots).values({ projectId: realProject.id, settlementApprovalId: settlement.id, round: 1, resultKind: "no_revision", uncomputableCount: 1, excludedKrw: 0, trace: {}, formulaVersion: 1, takenBy: project.pmUserId });
+
+    const purged = await purgeDemoData();
+    expect(purged.purged).toBe(true);
+    expect(purged.counts.projectPnlSnapshots).toBe(1);
+    expect((await db.select().from(projectPnlSnapshots).where(eq(projectPnlSnapshots.settlementApprovalId, settlement.id))).length).toBe(0);
+    expect((await db.select().from(settlementApprovals).where(eq(settlementApprovals.id, settlement.id))).length).toBe(0);
+    expect((await db.select().from(projects).where(eq(projects.id, realProject.id))).length).toBe(1);
+  }, 180_000);
+
   it("견본이 아닌 기존 데이터(사람 · 거래처 · 프로젝트 · 법인카드)는 purge가 건드리지 않는다", async () => {
     const real = await makePerson("실제PM", "role-pm", "기획1팀");
     const client = await createVendor(SYSTEM_VIEWER, { name: "실제클라이언트" });

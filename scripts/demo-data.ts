@@ -538,8 +538,12 @@ export async function purgeDemoData(): Promise<DemoPurgeResult> {
     record("revenueEntries", await tx.delete(revenueEntries).where(inArray(revenueEntries.projectId, projectIds)));
     record("reserveEntries", await tx.delete(reserveEntries).where(inArray(reserveEntries.id, reserveIds)));
     // 13-02: 정산 스냅샷은 불변 트리거 표 — 같은 tx에서만 사는 삭제 허용 설정을 켜고 정산 문서보다 먼저 지운다.
+    // project_id와 정산 문서의 프로젝트를 묶는 제약이 없어 settlement_approval_id로도 지운다 — 어긋난 행이 아래 정산 문서 삭제를 FK로 막지 않게.
     await tx.execute(sql`select set_config(${PURGE_FLAG_TABLES.project_pnl_snapshots}, 'on', true)`);
-    record("projectPnlSnapshots", await tx.delete(projectPnlSnapshots).where(inArray(projectPnlSnapshots.projectId, projectIds)));
+    record(
+      "projectPnlSnapshots",
+      await tx.delete(projectPnlSnapshots).where(or(inArray(projectPnlSnapshots.projectId, projectIds), inArray(projectPnlSnapshots.settlementApprovalId, settlementIds))),
+    );
     record("settlementApprovals", await tx.delete(settlementApprovals).where(inArray(settlementApprovals.projectId, projectIds)));
 
     // 복사 줄 연결을 먼저 끊고(자기 참조 FK) 줄 → 차수 → 프로젝트.

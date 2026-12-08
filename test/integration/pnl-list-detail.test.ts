@@ -29,7 +29,7 @@ import { approvedExpenseWithEvidence } from "./fixtures/payments";
 import { purchaseProject, request } from "./fixtures/purchase-requests";
 import { clearPreSettleBlockers, setupSettlementProject } from "./fixtures/settlements";
 
-// 13-01(PL-01 · PL-02 · PL-05 · PL-06) — 손익 두 입구(상세 loadProjectProfit 대체 loadProjectPnl · /pnl 목록 loadPnlList)가
+// 13-01(PL-01 · PL-02 · PL-05 · PL-06) — 손익 두 입구(상세 loadProjectPnl · /pnl 목록 loadPnlList)가
 // 같은 순수 함수(computeProjectPnl)로 같은 숫자를 주는지 고정한다. 수익금 = 매출 기준 − 확정 비용(사용자 카드 2026-12-08, 결정 U2).
 
 // setupExpenseProject의 견적 줄 셋 — 견적가 = 실행가 + 1,000,000(픽스처 unitPrice).

@@ -89,7 +89,7 @@ Plans:
   6. 손익 숫자마다 굳기(증빙 확정 / 승인됨 / 실행가 추정)가 구분되어 보이고, 숫자를 누르면 구분별 금액과 근거 줄로 내려간다 (PL-06)
   7. 손익을 위해 새로 쓴 코드에 「PLANT8」이나 특정 조직 이름이 직접 쓰이지 않았음을 확인하는 검사(테스트)가 통과하고, 권한은 이름이 아니라 권한 키로 판단한다. 검사할 경로 범위는 Phase 13 계획에서 정한다 (PL-07)
 
-**Plans**: 7/10 plans executed
+**Plans**: 8/10 plans executed
 
 *웨이브마다 플랜 하나 — DB 검증(테스트 DB 하나)이 겹치지 않게 직렬화(/plan-eng-review R2-c). 13-02는 결정 체크포인트가 13-10만 막도록 13-10 바로 앞.*
 
@@ -123,7 +123,7 @@ Plans:
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
-- [ ] 13-09-PLAN.md — 1차 메뉴 「손익」 복원 (risk: permissions)
+- [x] 13-09-PLAN.md — 1차 메뉴 「손익」 복원 (risk: permissions)
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
@@ -238,7 +238,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 12. 기준 정리 | 2/2 | In Progress|  |
-| 13. 프로젝트 손익 | 7/10 | In Progress|  |
+| 13. 프로젝트 손익 | 8/10 | In Progress|  |
 | 14. 써 보기 | 0/TBD | Not started | - |
 | 15. 철저 분석 관문 | 0/TBD | Not started | - |
 | 16. PLANT8 분리 | 0/TBD | Not started | - |

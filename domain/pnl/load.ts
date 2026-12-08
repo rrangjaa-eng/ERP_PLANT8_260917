@@ -55,7 +55,7 @@ export { PNL_READ_CHUNK };
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** orphanDocs = 결과의 줄 없는 문서를 보임 판정에 넘길 모양(기안자 · 번호 포함). */
+/** orphanDocs = 결과의 줄 없는 문서를 보임 판정(pnlDocVisibility)에 넘길 모양 — id · 종류뿐. */
 export type ResolvedPnl = { result: PnlResult; frozen: null; orphanDocs: PnlDocRef[] };
 
 function chunked<T>(items: readonly T[], size: number): T[][] {
@@ -132,7 +132,7 @@ async function resolveChunk(projectIds: readonly string[], tx?: DbOrTx): Promise
     const orphanIds = new Set(result.orphanDocs.flatMap((doc) => (doc.docId ? [doc.docId] : [])));
     const orphanDocs = (docsOf.get(facts.projectId) ?? [])
       .filter((doc) => orphanIds.has(doc.id))
-      .map((doc) => ({ id: doc.id, kind: doc.kind, drafterId: doc.drafterId, number: doc.number }));
+      .map((doc) => ({ id: doc.id, kind: doc.kind }));
     resolved.set(facts.projectId, { result, frozen: null, orphanDocs });
   }
   return resolved;

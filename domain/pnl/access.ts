@@ -7,6 +7,7 @@ import { canSeeExpense } from "@/domain/expenses/access";
 import { cardUsageReadScope } from "@/domain/corp-card-usages";
 import type { PnlResult, PnlTier, PnlTotals, PnlUncomputableCode } from "@/domain/pnl/cost";
 import { isCardUsageInListScope } from "@/repositories/corp-card-usages";
+import { listPnlExpenseRefs, PNL_READ_CHUNK } from "@/repositories/pnl-reads";
 import type { DbOrTx } from "@/repositories/document-counters";
 import type { ProjectListRow } from "@/repositories/projects";
 
@@ -136,21 +137,25 @@ registerDto({
   })),
 });
 
-/** 문서 보임 판정 입력 — 지출결의는 기안자 · 번호가 있어야 canSeeExpense를 부를 수 있다. */
-export type PnlDocRef = { id: string; kind: "expense" | "card"; drafterId: string | null; number: string | null };
+/** 문서 보임 판정 입력 — id와 종류뿐. 지출결의 기안자 · 번호는 판정이 DB에서 읽는다(호출자 값을 믿지 않는다). */
+export type PnlDocRef = { id: string; kind: "expense" | "card" };
 
 /**
- * 볼 수 있는 문서 id 묶음(결정 P15). 지출결의 = expense.amount 노출 ∧ canSeeExpense, 카드 사용 = card_usage.amount 노출 ∧
- * cardUsageReadScope 범위(isCardUsageInListScope — 카드 목록 · 카드 증빙 읽기와 같은 범위). 문서마다 기존 판정을 부르므로 한 프로젝트
- * 입구(상세 · 근거 화면 · 고정 값)에서만 부른다 — /pnl 목록은 부르지 않는다.
+ * 볼 수 있는 문서 id 묶음(결정 P15). 지출결의 = expense.amount 노출 ∧ canSeeExpense(기안자 · 번호는 id로 PNL_READ_CHUNK씩 읽은 DB 값,
+ * 없거나 삭제된 문서는 안 보임), 카드 사용 = card_usage.amount 노출 ∧ cardUsageReadScope 범위(isCardUsageInListScope — 카드 목록 ·
+ * 카드 증빙 읽기와 같은 범위). tx는 이 함수가 하는 문서 읽기(지출결의 재료 · 카드 범위)에 쓴다 — visible · canSeeExpense ·
+ * cardUsageReadScope의 권한 읽기는 풀을 쓴다. 문서마다 기존 판정을 부르므로 한 프로젝트 입구(상세 · 근거 화면 · 고정 값)에서만 부른다 —
+ * /pnl 목록은 부르지 않는다.
  */
 export async function pnlDocVisibility(viewer: Viewer, docs: readonly PnlDocRef[], tx?: DbOrTx): Promise<Set<string>> {
   const seen = new Set<string>();
-  const expenseDocs = docs.filter((doc) => doc.kind === "expense");
+  const expenseIds = [...new Set(docs.flatMap((doc) => (doc.kind === "expense" ? [doc.id] : [])))];
   const cardDocs = docs.filter((doc) => doc.kind === "card");
-  if (expenseDocs.length > 0 && (await visible(viewer, "expense.amount"))) {
-    for (const doc of expenseDocs) {
-      if (doc.drafterId !== null && (await canSeeExpense(viewer, { id: doc.id, drafterId: doc.drafterId, number: doc.number }))) seen.add(doc.id);
+  if (expenseIds.length > 0 && (await visible(viewer, "expense.amount"))) {
+    for (let start = 0; start < expenseIds.length; start += PNL_READ_CHUNK) {
+      for (const ref of await listPnlExpenseRefs(viewer, expenseIds.slice(start, start + PNL_READ_CHUNK), tx)) {
+        if (await canSeeExpense(viewer, ref)) seen.add(ref.id);
+      }
     }
   }
   if (cardDocs.length > 0 && (await visible(viewer, "card_usage.amount"))) {

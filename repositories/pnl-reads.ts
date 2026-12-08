@@ -86,8 +86,6 @@ export type PnlDocRow = {
   currentLineId: string | null;
   /** 공급가(부가세 제외). 승인된 지출결의는 0 초과가 제약이지만 순수 함수가 null을 MISSING_AMOUNT로 받는다(방어). */
   amountKrw: number | null;
-  /** 보임 판정 재료 — 지출결의 기안자(canSeeExpense), 카드 사용은 null. */
-  drafterId: string | null;
   /** 구매 요청에서 생긴 카드 사용의 원 요청(결정 P14 — 그 요청의 증빙도 이 카드 사용의 증빙). */
   purchaseRequestId: string | null;
 };
@@ -144,7 +142,6 @@ export async function readPnlBatch(viewer: Viewer, projectIds: readonly string[]
       number: expenses.number,
       quoteLineId: quoteLines.id,
       amountKrw: expenses.supplyAmountKrw,
-      drafterId: expenses.drafterId,
     })
     .from(expenses)
     .innerJoin(quoteLines, eq(quoteLines.id, expenses.quoteLineId))
@@ -217,7 +214,6 @@ export async function readPnlBatch(viewer: Viewer, projectIds: readonly string[]
         quoteLineId: doc.quoteLineId,
         currentLineId: currentOf(doc.quoteLineId),
         amountKrw: doc.amountKrw,
-        drafterId: doc.drafterId,
         purchaseRequestId: null,
       });
     }
@@ -230,10 +226,24 @@ export async function readPnlBatch(viewer: Viewer, projectIds: readonly string[]
         quoteLineId: doc.quoteLineId,
         currentLineId: currentOf(doc.quoteLineId),
         amountKrw: doc.amountKrw,
-        drafterId: null,
         purchaseRequestId: doc.purchaseRequestId,
       });
     }
   }
   return { projects: facts, lines, docs };
+}
+
+/** 손익 문서 보임 판정(domain/pnl/access.ts pnlDocVisibility)의 재료 — 지출결의 id 묶음의 기안자 · 번호. 삭제된 문서는 없다(보이지 않음). */
+export async function listPnlExpenseRefs(
+  viewer: Viewer,
+  expenseIds: readonly string[],
+  tx: DbOrTx = db,
+): Promise<{ id: string; drafterId: string; number: string | null }[]> {
+  void viewer;
+  const ids = assertChunk(expenseIds);
+  if (ids.length === 0) return [];
+  return tx
+    .select({ id: expenses.id, drafterId: expenses.drafterId, number: expenses.number })
+    .from(expenses)
+    .where(and(inArray(expenses.id, ids), isNull(expenses.deletedAt)));
 }

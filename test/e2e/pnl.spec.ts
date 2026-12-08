@@ -13,7 +13,7 @@ import { makePerson, teamIdByName } from "@/test/integration/approvals-fixtures"
 import { testVendorAccount } from "@/test/integration/fixtures/expenses";
 import { approvedExpenseWithEvidence } from "@/test/integration/fixtures/payments";
 import { issueRevenue, linkCardUsage } from "@/test/integration/fixtures/settlements";
-import { login, makeViewer, pnlBlock, pnlProject, projectWithConfirmedCost, setProjectStatus, tokenAsColor, valueOf, type Account } from "./project-pnl-helpers";
+import { PNL_SEED_PERIOD, login, makeViewer, pnlBlock, pnlProject, projectWithConfirmedCost, setProjectStatus, tokenAsColor, valueOf, type Account } from "./project-pnl-helpers";
 import { makeEvidenceViewer, orphanCurrentDocs } from "./pnl-evidence-helpers";
 import { loginAsSysadmin } from "./row-actions-helpers";
 import { checkPrinciples } from "./principles-check";
@@ -45,7 +45,7 @@ async function tagName(projectId: string, tag: string, label: string): Promise<s
   return name;
 }
 
-/** 견적 줄 없는 갓 만든 프로젝트(빈 차수 1 — 결정 P17 · CEO-4). 기획1팀 · 2026 기간. */
+/** 견적 줄 없는 갓 만든 프로젝트(빈 차수 1 — 결정 P17 · CEO-4). 기획1팀 · 시드 기간(올해와 겹침 — PNL_SEED_PERIOD). */
 async function freshProject(tag: string, label: string, pm?: Awaited<ReturnType<typeof makePerson>>): Promise<Seeded> {
   const owner = pm ?? (await makePerson("새PM", DEFAULT_ROLE_ID, "기획1팀"));
   const client = await insertVendor(SYSTEM_VIEWER, { name: `새클라이언트-${randomUUID()}`, normalizedName: `새클라이언트-${randomUUID()}`, ...testVendorAccount() });
@@ -55,8 +55,7 @@ async function freshProject(tag: string, label: string, pm?: Awaited<ReturnType<
     teamId: await teamIdByName("기획1팀"),
     pmUserId: owner.id,
     name,
-    startDate: "2026-09-01",
-    endDate: "2026-12-31",
+    ...PNL_SEED_PERIOD,
   });
   return { id: project.id, name };
 }
@@ -137,6 +136,8 @@ test.describe("손익 목록 S2 (13-07)", () => {
   });
 
   test("시드 시스템 관리자는 `/pnl`에서 제목 「손익」과 표를 본다, `/pnl/reserves`는 여전히 리저브 대장", async ({ page }) => {
+    // 기본 보기(올해)에 행이 있어야 표가 선다 — 다른 사례의 시드에 기대지 않고 올해 기간 프로젝트를 하나 만든다(13-08 SF-2).
+    await taggedProject(`PL${randomUUID().slice(0, 8)}`, "관리자");
     await loginAsSysadmin(page);
     expect((await page.goto("/pnl"))?.status()).toBe(200);
     await expect(page.locator('[data-ui="screen-title"]')).toHaveText("손익");
@@ -261,12 +262,13 @@ test.describe("손익 목록 S2 전부 (13-08)", () => {
     const { fx, lineIds } = await pnlProject([{ itemName: "자동 정산 줄", unitPrice: 1_000_000, execution: 900_000 }]);
     const name = `${tag} 자동정산-${randomUUID().slice(0, 6)}`;
     // 13-01 통합 사례와 같은 조건: 종료일 지남 + 줄마다 카드 사용 + 매출 발행(800,000 — 견적과 달라야 기준이 갈린 것이 보인다).
-    await db.update(projects).set({ name, endDate: "2026-11-30" }).where(eq(projects.id, fx.projectId));
+    // 기간은 늘 지난 고정 기간이라 기본 보기(올해)에 안 들 수 있다 — 목록은 `year=all`로 연다(13-08 SF-2).
+    await db.update(projects).set({ name, startDate: "2026-09-01", endDate: "2026-11-30" }).where(eq(projects.id, fx.projectId));
     for (const lineId of lineIds) await linkCardUsage(fx.pm, lineId);
     await issueRevenue(fx.projectId, 800_000);
 
     await signIn(page, await B());
-    await page.goto(`/pnl?q=${tag}`);
+    await page.goto(`/pnl?q=${tag}&year=all`);
     const row = rowWith(page, name);
     await expect(await cellOf(page, row, "기준")).toHaveText("발행");
     const listedProfit = amount(await (await cellOf(page, row, "수익금")).innerText());

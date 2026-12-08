@@ -27,6 +27,10 @@ export type Account = { userId: string; email: string; password: string };
 
 const TODAY = kstToday(new Date());
 
+/** 시드 프로젝트 기간 — 올해 1월 1일 ~ 내년 12월 31일(실행일 기준). `/pnl` 기본 보기(올해와 겹치는 기간)에 늘 들고, 종료일이 지나지 않아 자동 정산되지 않는다(13-08 SF-2 — 2026 고정이면 2027-01-01부터 목록이 빈다). */
+const SEED_YEAR = Number(TODAY.slice(0, 4));
+export const PNL_SEED_PERIOD = { startDate: `${SEED_YEAR}-01-01`, endDate: `${SEED_YEAR + 1}-12-31` } as const;
+
 // 손익 보기 계급 — 프로젝트 보기(회사 범위) + 선택: pnl 보기. 금액 항목(견적 · 발행)은 보이고 pnl.amount(근거)는 숨김 = 계급 B.
 export async function makeViewer(options: { pnl: boolean }): Promise<Account> {
   const role = await insertTempRole(SYSTEM_VIEWER, { id: `role-${randomUUID()}`, name: `E2E손익-${randomUUID().slice(0, 8)}`, workScope: "company" });
@@ -87,8 +91,7 @@ export async function pnlProject(lines: SeedLine[]): Promise<{ fx: ExpenseFixtur
     teamId: await teamIdByName("기획1팀"),
     pmUserId: pm.id,
     name: `E2E손익-${randomUUID().slice(0, 8)}`,
-    startDate: "2026-09-01",
-    endDate: "2026-12-31",
+    ...PNL_SEED_PERIOD,
   });
   const revision = await getCurrentQuoteRevision(SYSTEM_VIEWER, project.id);
   if (!revision || !project.number) throw new Error("프로젝트 · 1차 차수가 없습니다");

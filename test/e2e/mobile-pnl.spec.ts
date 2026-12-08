@@ -9,7 +9,7 @@ import { createProject } from "@/domain/projects";
 import { insertVendor } from "@/repositories/vendors";
 import { makePerson, teamIdByName } from "@/test/integration/approvals-fixtures";
 import { testVendorAccount } from "@/test/integration/fixtures/expenses";
-import { login, pnlProject, tapReach } from "./project-pnl-helpers";
+import { PNL_SEED_PERIOD, login, pnlProject, tapReach } from "./project-pnl-helpers";
 import { makeEvidenceViewer } from "./pnl-evidence-helpers";
 
 // 13-08(UI-SPEC S2 폭별 375 · 320) — 폰 `/pnl`: 프로젝트명(5em 이상) · 수익금 · 굳기 3열 + 접힌 줄(`{계산 불가 N건} · 담당 PM · 수익률 · 상태` — 열 순서),
@@ -23,7 +23,7 @@ async function freshProject(tag: string, pmName: string): Promise<string> {
   const pm = await makePerson(pmName, DEFAULT_ROLE_ID, "기획1팀");
   const client = await insertVendor(SYSTEM_VIEWER, { name: `폰클라이언트-${randomUUID()}`, normalizedName: `폰클라이언트-${randomUUID()}`, ...testVendorAccount() });
   const name = `${tag} 폰새프로젝트-${randomUUID().slice(0, 6)}`;
-  await createProject(pm, { clientId: client.id, teamId: await teamIdByName("기획1팀"), pmUserId: pm.id, name, startDate: "2026-09-01", endDate: "2026-12-31" });
+  await createProject(pm, { clientId: client.id, teamId: await teamIdByName("기획1팀"), pmUserId: pm.id, name, ...PNL_SEED_PERIOD });
   return name;
 }
 

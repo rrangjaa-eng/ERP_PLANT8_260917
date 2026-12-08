@@ -28,6 +28,18 @@
   text-decoration-thickness: var(--underline-w-hover);
 }
 
+/* 문서 번호 링크 — 선택 링크와 같은 3차 링크 글자(§7-19). 색이 없으면 브라우저 기본 파랑이 둘째 강조색이 된다(13-06 Codex 후보 9 실측). */
+.docLink {
+  color: var(--text-link);
+  text-decoration: underline;
+  text-decoration-thickness: var(--line-w);
+  text-underline-offset: var(--underline-offset);
+}
+
+.docLink:hover {
+  text-decoration-thickness: var(--underline-w-hover);
+}
+
 /* 증빙 하위 행 · 숨김 표시 — 문서 행 바로 아래 들여쓴 보조 글자. */
 .sub {
   display: inline-block;

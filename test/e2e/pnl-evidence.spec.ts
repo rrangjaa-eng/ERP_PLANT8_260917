@@ -162,6 +162,23 @@ test.describe("손익 근거 화면 S3 (13-05)", () => {
     await expect(tierNav(page).getByRole("link")).toHaveText(["전체", "증빙 확정 0", "승인됨 0", "실행가 추정 3"]);
   });
 
+  // 13-06 Codex 후보 9 실측 — 문서 번호 링크가 브라우저 기본 파랑이면 강조색이 둘이 된다(SYSTEM §0 · §7-19).
+  test("문서 번호 링크는 선택 링크와 같은 글자색 · 밑줄", async ({ page }) => {
+    const fx = await setupExpenseProject();
+    const approved = await approvedExpenseWithEvidence(fx);
+    await login(page, await makeEvidenceViewer());
+    await page.goto(`/pnl/${fx.projectId}`);
+
+    const style = (selector: ReturnType<Page["locator"]>) =>
+      selector.evaluate((el) => {
+        const css = getComputedStyle(el);
+        return { color: css.color, line: css.textDecorationLine };
+      });
+    const tier = await style(tierNav(page).getByRole("link").nth(1)); // 현재 항목(전체)은 강한 글자라 그 옆 링크와 댄다
+    const doc = await style(page.getByRole("link", { name: approved.number, exact: true }));
+    expect(doc).toEqual(tier);
+  });
+
   test("키보드 — 선택 링크 넷 다음 Tab이 문서 번호 링크", async ({ page }) => {
     const fx = await setupExpenseProject();
     const approved = await approvedExpenseWithEvidence(fx);

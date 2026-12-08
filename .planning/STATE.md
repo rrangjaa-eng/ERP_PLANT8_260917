@@ -5,16 +5,16 @@ milestone_name: 개인 ERP로 전환
 current_phase: 13
 current_phase_name: 프로젝트 손익
 status: executing
-stopped_at: Completed 13-03-PLAN.md
-last_updated: "2026-12-08T14:36:52.389Z"
+stopped_at: Completed 13-04-PLAN.md (independent DOM audit pending)
+last_updated: "2026-12-08T15:28:36.604Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 13 execution started
-state_head: 87c5b6e91b56d6690e1e6237db955a1b1322a737
+state_head: afd90c5c85df38958c090482b0b11b8ecb403378
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 12
-  completed_plans: 4
+  completed_plans: 5
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 ## Current Position
 
 Phase: 13 (프로젝트 손익) — EXECUTING
-Plan: 3 of 10
+Plan: 4 of 10
 Status: Ready to execute
 Last activity: 2026-12-08 — Phase 13 execution started
 
@@ -155,6 +155,7 @@ Last activity: 2026-12-08 — Phase 13 execution started
 | Phase 12 P02 | ~2h(멈춤 포함) | 4 tasks | 3 files |
 | Phase 13 P01 | 24min | 3 tasks | 12 files |
 | Phase 13 P03 | 37m | 2 tasks | 18 files |
+| Phase 13 P04 | 50m | 3 tasks | 19 files |
 
 ## Accumulated Context
 
@@ -405,6 +406,8 @@ Recent decisions affecting current work:
 - [Phase 13]: 13-01: PnlTotalsDto는 access.ts에서 registerDto, PnlUncomputableDto는 누수 스캔 대응 표(PnlSummaryDto 원소)
 - [Phase 13]: 13-03: 수익금 = 매출 기준 − 확정 비용(U2), 상세 정보 면 손익 섹션 제거 — S1 블록만(Q5)
 - [Phase 13]: 13-03: PnlNumbers({dto, thresholdPercent, pmName}) — DTO에 기준선 · PM 이름이 없어 page가 넘긴다(13-05 · 13-06 참고)
+- [Phase 13]: 13-04: 인쇄 확정 실행가 칸 = DTO confirmedCostKrw(P1), 인쇄 손익 절 문턱은 loadProjectPnl 하나
+- [Phase 13]: 13-04: /projects 수익 두 열 머리글만 (실행가) — 값·SQL·정렬·합계 줄 라벨 불변(U3·U3a)
 
 ### Pending Todos
 
@@ -421,6 +424,7 @@ Recent decisions affecting current work:
 - [All]: 과잉 설계 재발 방지 — 페이즈마다 "인트라넷보다 못한가"로 검증하고, 실제 사용자 로그인·입력이 있어야 완료로 본다
 - [Phase 2]: `docs/design/`(SYSTEM.md 725줄·tokens.css·DECISIONS.md·BRIEF.md·EXPLORE.md)은 **이미 있다**(2026-09-18 확인). Phase 2는 이 시스템을 앱 셸·임시 화면에 적용하는 일이며, 새 화면은 SYSTEM.md 기준을 따르고 시스템을 벗어나면 DECISIONS.md에 이유를 남긴 뒤 SYSTEM.md를 고친다
 - 13-01 독립 검토 완료(BLOCKING 0 · SHOULD-FIX 3 반영 — 13-01-SUMMARY 「Review fixes」) — 보고서 /mnt/project-files/13-review/exec-01/independent-review.md. 후속 확인: N1(13-08 /pnl에 추가 칸 거르개 그리지 않기) · N4(13-10 스냅샷 tx 안에서 pnlDocVisibility 부르지 않기)
+- 13-04 Task 3 독립 DOM 감사(별도 에이전트, CI=true) 미실시 — 실행 환경에 서브에이전트 도구 없음, 오케스트레이터가 띄워야 함
 
 ### Quick Tasks Completed
 
@@ -525,6 +529,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-08T14:29:45.382Z
-Stopped at: Completed 13-03-PLAN.md
+Last session: 2026-12-08T15:28:36.547Z
+Stopped at: Completed 13-04-PLAN.md (independent DOM audit pending)
 Resume file: None

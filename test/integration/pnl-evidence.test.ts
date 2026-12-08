@@ -517,6 +517,26 @@ describe("근거 데이터 규칙(13-05 Task 2)", () => {
     expect(provenSum).toBe(all.summary.confirmedCostKrw);
   }, 90_000);
 
+  it("「볼 수 없는 문서 있음」(13-06 SF-1) — 고른 굳기에 못 보는 줄 문서가 있으면 hiddenInTier true(불린 하나 — 건수 · 금액 키 없음), 전체 · 다 보는 C는 false", async () => {
+    const fx = await setupExpenseProject();
+    await approvedExpenseWithEvidence(fx, fx.lines.withVendor);
+    await approvedExpenseWithoutEvidence(fx, fx.lines.split);
+    await linkCardUsage(fx.pm, fx.lines.noVendor);
+    const partial = await roleC({ hidden: ["expense.amount"] });
+
+    const proven = await mustView(partial, fx.projectId, { tier: "proven" });
+    expect(proven.groups).toEqual([]);
+    expect(proven.hiddenInTier).toBe(true);
+    const approved = await mustView(partial, fx.projectId, { tier: "approved" });
+    expect(allRows(approved).map((row) => row.kind)).toEqual(["card"]);
+    expect(approved.hiddenInTier).toBe(true);
+    expect((await mustView(partial, fx.projectId, { tier: "estimated" })).hiddenInTier).toBe(false);
+    expect((await mustView(partial, fx.projectId)).hiddenInTier).toBe(false);
+
+    const full = await roleC();
+    for (const tier of ["proven", "approved", "estimated"]) expect((await mustView(full, fx.projectId, { tier })).hiddenInTier).toBe(false);
+  }, 90_000);
+
   it("쪽 나눔 — 51행이면 50행 쪽 둘, 범위 밖 page는 마지막 쪽", async () => {
     const fx = await setupExpenseProject();
     await addLines(

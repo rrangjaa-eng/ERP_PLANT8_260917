@@ -3,7 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { db } from "@/db/client";
 import { expenseEvidenceReviews, projects } from "@/db/schema";
 import { setupExpenseProject } from "@/test/integration/fixtures/expenses";
-import { approvedExpenseWithEvidence } from "@/test/integration/fixtures/payments";
+import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence } from "@/test/integration/fixtures/payments";
 import { linkCardUsage } from "@/test/integration/fixtures/settlements";
 import { login, makeViewer } from "./project-pnl-helpers";
 import { linkEvidenceRecord, makeEvidenceViewer, makeExpensePrivate, orphanCurrentDocs, PRIVATE_EVIDENCE_TYPE } from "./pnl-evidence-helpers";
@@ -102,6 +102,53 @@ test.describe("손익 근거 화면 S3 (13-05)", () => {
     await expect(privateRow).toHaveCount(1);
     expect(await privateRow.innerText()).not.toMatch(/\d/);
     await expect(rowWith(page, "증빙 파일 1건")).toHaveCount(1);
+  });
+
+  // 13-06 독립 검토 SF-1(사용자 카드 추천안) — 고른 굳기에 못 보는 문서가 있으면 행 합이 S1 숫자와 다를 수 있다는 한 줄. 건수 · 금액 없음.
+  test("「볼 수 없는 문서 있음」 — 고른 굳기에 숨긴 문서가 있으면 한 줄(건수 · 금액 없음), 숨긴 문서뿐이면 빈 화면도 같은 말", async ({ page }) => {
+    const fx = await setupExpenseProject();
+    const proven = await approvedExpenseWithEvidence(fx, fx.lines.withVendor);
+    const approved = await approvedExpenseWithoutEvidence(fx, fx.lines.split);
+    await linkCardUsage(fx.pm, fx.lines.noVendor);
+    await login(page, await makeEvidenceViewer({ hidden: ["expense.amount"] }));
+    const note = page.getByText("볼 수 없는 문서 있음", { exact: true });
+    const leak = /볼 수 없는 문서[^<"\\]{0,12}\d/;
+
+    // 증빙 확정 = 숨긴 지출결의 하나뿐 → 빈 화면 문구가 「근거 없음」이 아니라 같은 한 줄.
+    await page.goto(`/pnl/${fx.projectId}?tier=proven`);
+    await expect(note).toHaveCount(1);
+    await expect(page.getByText("이 굳기의 근거가 없습니다", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "전체 보기", exact: true })).toBeVisible();
+
+    // 승인됨 = 숨긴 지출결의 + 보이는 카드 사용 → 카드 행 + 한 줄.
+    await page.goto(`/pnl/${fx.projectId}?tier=approved`);
+    await expect(note).toHaveCount(1);
+    await expect(page.locator("tbody td", { hasText: /^\d{5}-K\d{4}$/ })).toHaveCount(1);
+    expect(await page.locator("main").innerText()).not.toMatch(leak);
+
+    for (const tier of ["proven", "approved"]) {
+      for (const headers of [{}, { RSC: "1" }] as Record<string, string>[]) {
+        const body = await (await page.request.get(`/pnl/${fx.projectId}?tier=${tier}`, { headers })).text();
+        expect(body).toContain("볼 수 없는 문서 있음");
+        expect(body).not.toMatch(leak);
+        for (const secret of [proven.expenseId, proven.number, approved.expenseId, approved.number]) expect(body).not.toContain(secret);
+      }
+    }
+
+    // 전체 보기는 줄마다 `열람할 수 없는 문서 N건`(13-05)이 맡는다 — 한 줄은 거른 굳기에서만.
+    await page.goto(`/pnl/${fx.projectId}`);
+    await expect(note).toHaveCount(0);
+  });
+
+  test("「볼 수 없는 문서 있음」 — 문서를 다 보는 C에게는 없다", async ({ page }) => {
+    const fx = await setupExpenseProject();
+    await approvedExpenseWithEvidence(fx, fx.lines.withVendor);
+    await login(page, await makeEvidenceViewer());
+    for (const tier of ["proven", "approved"]) {
+      await page.goto(`/pnl/${fx.projectId}?tier=${tier}`);
+      await expect(page.getByRole("navigation", { name: "굳기" })).toBeVisible();
+      await expect(page.getByText("볼 수 없는 문서 있음", { exact: true })).toHaveCount(0);
+    }
   });
 
   test("「숨김 건수」 — 숨긴 05 파일만 있는 문서는 `비공개 증빙 있음` 한 줄이고 `증빙 파일` 글자가 없다", async ({ page }) => {

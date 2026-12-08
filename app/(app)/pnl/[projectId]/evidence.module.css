@@ -53,6 +53,13 @@
   font-size: var(--text-aux);
 }
 
+/* 13-06 SF-1 — 고른 굳기에 못 보는 문서가 있다는 잠김 한 줄(표 위, 표 안 `열람할 수 없는 문서 N건`과 같은 보조 글자). */
+.hiddenNote {
+  margin: 0 0 var(--s-3);
+  color: var(--text-muted);
+  font-size: var(--text-aux);
+}
+
 .muted {
   color: var(--text-muted);
   font-weight: var(--fw-medium);

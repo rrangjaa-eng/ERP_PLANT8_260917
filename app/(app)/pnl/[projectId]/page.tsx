@@ -23,6 +23,8 @@ import styles from "./evidence.module.css";
 // 읽기 전용: 3차 `프로젝트 열기`만, 서버 액션 없음. 숫자 줄은 S1 묶음 그대로(근거 보기면 숫자 링크 — 13-06). 선택 링크 줄(`?tier=`) → 표 → 쪽 줄.
 export const dynamic = "force-dynamic";
 
+const HIDDEN_IN_TIER = "볼 수 없는 문서 있음";
+
 export default async function PnlEvidencePage({ params, searchParams }: { params: Promise<{ projectId: string }>; searchParams: Promise<{ tier?: string; page?: string }> }) {
   const { viewer } = await requireSession();
   const { projectId } = await params;
@@ -83,10 +85,14 @@ export default async function PnlEvidencePage({ params, searchParams }: { params
             ))}
           </ul>
         </nav>
+        {/* 13-06 SF-1 — 고른 굳기에 못 보는 문서가 있으면 행 합 ≠ S1 숫자일 수 있다: 잠김 한 줄(건수 · 금액 없음). 숨긴 문서뿐이면 빈 화면 문구가 그 한 줄. */}
         {empty && view.tier !== null ? (
-          <ListEmpty message="이 굳기의 근거가 없습니다" action={{ label: "전체 보기", href: base }} />
+          <ListEmpty message={view.hiddenInTier ? HIDDEN_IN_TIER : "이 굳기의 근거가 없습니다"} action={{ label: "전체 보기", href: base }} />
         ) : (
-          <EvidenceTable groups={view.groups} orphanGroup={view.orphanGroup} />
+          <>
+            {view.hiddenInTier ? <p className={styles.hiddenNote}>{HIDDEN_IN_TIER}</p> : null}
+            <EvidenceTable groups={view.groups} orphanGroup={view.orphanGroup} />
+          </>
         )}
         <Pagination
           label="굳기별 근거"

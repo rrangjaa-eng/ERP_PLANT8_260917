@@ -81,6 +81,11 @@ export type PnlEvidenceView = {
   pageCount: number;
   /** 거른 뒤 보이는 문서 행 수(쪽 나눔 대상). */
   rowCount: number;
+  /**
+   * 고른 굳기(`tier`)에 이 사람이 못 보는 줄 문서가 있다 — 행 합이 S1 숫자와 다를 수 있다는 표시(13-06 SF-1, 사용자 카드 추천안).
+   * 불린 하나만 싣는다 — 숨긴 문서의 굳기별 건수 · 금액은 그 문서의 증빙 · 결재 상태를 드러내므로 싣지 않는다. 전체 보기(tier null)는 false.
+   */
+  hiddenInTier: boolean;
 };
 
 type DocRowSource = PnlEvidenceDocRowDto & { docId: string | null; number: string | null; href: string | null; vendorName: string | null };
@@ -284,6 +289,7 @@ export async function loadPnlEvidence(viewer: Viewer, projectId: string, opts: {
   // 계산 불가(줄 없는) 문서는 굳기에 들지 않는다 — 건수 · `?tier=` 거름 모두 계산되는 줄 문서만(증빙 확정 행 합 = S1 확정 비용, UI-SPEC 숫자 링크).
   for (const trace of result.lines.flatMap((line) => line.docs).filter(visibleDoc)) tierCounts[trace.tier] += 1;
   const matches = (trace: PnlDocTrace) => tier === null || trace.tier === tier;
+  const hiddenInTier = tier !== null && result.lines.some((line) => line.docs.some((trace) => trace.tier === tier && !visibleDoc(trace)));
 
   const lineBuilds: LineBuild[] = result.lines.map((line) => ({
     line,
@@ -343,5 +349,6 @@ export async function loadPnlEvidence(viewer: Viewer, projectId: string, opts: {
     page,
     pageCount,
     rowCount: slots.length,
+    hiddenInTier,
   };
 }

@@ -1,5 +1,8 @@
+plan-eng-review 2026-12-08T07:29Z session=session_01FZwYFFEnAsLKQnquo4bpoZ result=issues_open report=/mnt/project-files/13-review/eng/eng-review.md
+plan-eng-review 2026-12-08T08:27Z session=session_01FZwYFFEnAsLKQnquo4bpoZ round=2 sha=5174876 result=issues_open(4, 계획 문구 수정·Codex 최종 전체 검토에서 확인) report=/mnt/project-files/13-review/eng/eng-review.md
 plan-design-review 2026-12-08T07:24Z session=session_01FZwYFGVSW5PWRbGztJjMuP result=NOT-CLEARED-r1 head=c8431ea report=/mnt/project-files/13-review/design/plan-design-review.md
 plan-design-review 2026-12-08T08:19Z session=session_01FZwYFGVSW5PWRbGztJjMuP result=CLEARED-r2 head=5174876 report=/mnt/project-files/13-review/design/r2/plan-design-review-r2.md
 plan-ceo-review 2026-12-08T07:50Z session=session_01FZwYFGTBaBN6VudeZU5Lbh result=NOT-CLEARED-r1 head=c8431ea report=/mnt/project-files/13-review/ceo/ceo-review.md
 plan-ceo-review 2026-12-08T08:45Z session=session_01FZwYFGTBaBN6VudeZU5Lbh result=NOT-CLEARED-r2 head=5174876 report=/mnt/project-files/13-review/ceo/ceo-review.md
 plan-ceo-review 2026-12-08T09:05Z session=session_01FZwYFGTBaBN6VudeZU5Lbh result=CLEARED-r4 head=f3e080e report=/mnt/project-files/13-review/ceo/ceo-review.md
+plan-eng-review 2026-12-08T10:23Z session=session_01FZwYFFEnAsLKQnquo4bpoZ result=CLEARED-final main=e3d1b61 (R2-a~d 반영 확인: 13-10:48·149·195 구매 요청 FOR SHARE·멈춤 조건, requestEvidenceRecordIds, wave 1~10 순차; Codex 최종 전체 검토 막는 문제 없음) report=/mnt/project-files/13-review/eng/eng-review.md

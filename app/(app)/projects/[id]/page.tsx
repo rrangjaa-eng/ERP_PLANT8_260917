@@ -3,7 +3,8 @@ import { getSession } from "@/lib/viewer";
 import { log } from "@/lib/log";
 import { can } from "@/domain/permissions/can";
 import { visible } from "@/domain/permissions/visible";
-import { findProject, listProjectFieldDefinitions, loadProjectProfit } from "@/domain/projects";
+import { findProject, listProjectFieldDefinitions } from "@/domain/projects";
+import { loadProjectPnl } from "@/domain/pnl/load";
 import { listProjectFormReferences, scopeCreateFormReferences } from "@/domain/projects/references";
 import { getCurrentQuoteRevision, listQuoteLineFieldDefinitions, listQuoteLines } from "@/domain/quotes/lines";
 import { customFieldListColumns } from "@/domain/custom-fields/access-rules";
@@ -54,6 +55,7 @@ import { deleteRights } from "@/domain/projects/archive";
 import { loadInfoEditView } from "@/domain/projects/info";
 import { countMoneyAttachments, moneyBlockedReason } from "@/domain/projects/money-attachment";
 import { DocumentsSection } from "./documents-section";
+import { PnlNumbers } from "@/app/(app)/pnl/_components/pnl-numbers";
 
 // SYSTEM.md §6-2 상세 화면 — 이 리포의 첫 목록/상세 분리 화면. 네 숫자 줄
 // (PNL-01)은 아직 없다(Phase 9). 매출 섹션은 04-02가 더한다. WR-07: 인증 검사를
@@ -168,8 +170,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const currentSummary = revisionSummaries.find((row) => row.revisionId === revision.id);
   // 07-22(W3 · W7 · SC-20) — 서류 섹션 목록 · 쓰기 권리, 발행 줄 계산서 링크 재료(둘 다 서버가 권리대로 거른다).
   const [documents, invoiceFiles] = await Promise.all([listProjectDocuments(session.viewer, project.id), listInvoiceFiles(session.viewer, project.id)]);
-  // 07-18(SC-19 · U16) — `손익` 섹션은 손익 메뉴를 볼 수 있는 계급이 금액도 볼 수 있을 때만(서버가 거른다).
-  const profit = canSeeAmount && (await can(session.viewer, "pnl", "view")) ? await loadProjectProfit(session.viewer, project.id) : null;
+  // 13-03(S1 · PL-02) — 손익 블록은 13-01의 한 식(loadProjectPnl)에서 받는다. 손익 보기 · 행 범위 · 보관 문턱은 로더가 판정하고
+  // null이면 블록이 없다(계급 A — 클라이언트에서 숨기지 않는다, T-13-13). 자동 정산은 위 findProject가 이미 돌렸다.
+  const pnl = await loadProjectPnl(session.viewer, project.id);
   // /qa ISSUE-002 · /design-review — 「프로젝트 복사」는 목록 등록 진입점과 같은 규칙(업무 범위로 좁힌 팀 · 담당 PM).
   const scopedCreateReferences =
     canWrite && project.archivedAt === null ? await scopeCreateFormReferences(session.viewer, references, { todayKst }) : null;
@@ -319,7 +322,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       period={{ startDate: project.startDate, endDate: project.endDate, rights: periodRights, todayKst }}
       preEstimate={{ value: project.preEstimate ?? null, canEdit: canEditPreEstimate }}
       poNumber={project.poNumber}
-      profit={profit}
+      pnlNumbers={pnl ? <PnlNumbers dto={pnl} /> : null}
       canSave={canSave}
       frame={frame}
       statusSinceText={`${statusLabel} ${statusSince}`}

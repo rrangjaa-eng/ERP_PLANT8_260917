@@ -1,0 +1,36 @@
+/* 13-03 S1 손익 블록(UI-SPEC §S1 · SYSTEM §6-2 네 숫자 줄) — 큰 숫자 타일이 아니라 한 줄 텍스트. tokens.css 역할 이름만. */
+.block {
+  display: grid;
+  row-gap: var(--s-2);
+}
+
+/* 줄 1 — 묶음(라벨 + 값)은 꺾이지 않고, 묶음 사이에서만 줄이 바뀐다. */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--s-6);
+  row-gap: var(--s-2);
+  margin: 0;
+  font-size: var(--text-body);
+}
+
+.item {
+  white-space: nowrap;
+}
+
+.label {
+  color: var(--text-muted);
+}
+
+.value {
+  color: var(--text-strong);
+  font-weight: var(--fw-bold);
+}
+
+@media (max-width: 699.98px) {
+  .line {
+    column-gap: var(--s-4);
+    font-size: var(--text-aux);
+  }
+}

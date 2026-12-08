@@ -93,17 +93,23 @@ metrics:
 **4. 시험 파일 정리** — `test/integration/pnl-list-detail.test.ts` 머리 주석의 옛 로더 이름 한 낱말을 지움(acceptance grep이 test/ 전체를 본다).
 **5. projects-loading 단위** — 뼈대 열에 수익 열이 없어 고칠 낱말이 없었다. 대신 두 라벨 값과 표가 공유 낱말을 쓰는지 단언을 더했다(RED 확인).
 
-## 독립 DOM 감사 (Task 3 step 2) — 미실시 · 오케스트레이터 필요
-이 실행 환경에는 서브에이전트를 띄우는 도구가 없어 「실행자가 아닌 별도 에이전트」 감사를 하지 못했다(CLAUDE.md §6 — 실행자가 대신하면 즉석 대체). 폭 4 × 계정 2(A · B) × 화면 2 표는 비어 있다:
+## 독립 DOM 감사 (Task 3 step 2) — PASS · 범위 결함 0
+별도 에이전트(실행자 아님)가 `CI=true` 프로덕션 빌드(head `e1ed5cf7`)에서 DOM 실측으로 판정했다(스크린샷 육안 판정 없음). 보고서: `/mnt/project-files/13-review/exec-04/dom-audit.md`. 계정 A = 인쇄는 `pnl` 보기 없음, `/projects`는 `revenue.issued_amount` 숨김(목록 수익 열 문턱), B = `pnl` 보기 · 전 항목 보임.
 
 | 화면 | 375 | 320 | 768 | 1280 |
 |---|---|---|---|---|
-| 정산서 인쇄 · A | 미실시 | 미실시 | 미실시 | 미실시 |
-| 정산서 인쇄 · B | 미실시 | 미실시 | 미실시 | 미실시 |
-| /projects · A | 미실시 | 미실시 | 미실시 | 미실시 |
-| /projects · B | 미실시 | 미실시 | 미실시 | 미실시 |
+| 정산서 인쇄 · A | PASS — 손익 절 · 네 라벨 원문 0 | PASS | PASS | PASS |
+| 정산서 인쇄 · B | PASS — 손익 칸 4/4 nowrap · tabular · sw=cw, 글자 = S1 | PASS | PASS | PASS |
+| /projects · A | PASS — 넘침 0, 수익 열 · 합계 쌍 · RSC 키 0 | PASS | PASS | PASS |
+| /projects · B | PASS — 넘침 0, 금액 칸 1/1 맞음 | PASS | PASS | PASS — 머리글 1줄(1024 · 1100도), 표 1064 ≤ main 1104 |
 
-참고(감사 아님 — Codex 캡처 스크립트의 자동 실측, 계정 = pnl 보기 계급 하나): `/projects` 4폭 scrollWidth = clientWidth. 인쇄는 768 이하에서 794px(A4 `.sheet { width: 210mm }`, 2026-11-10부터, 이 플랜 변경 없음). 감사 항목: UI-SPEC DOM 1 · 2 · 9 · 10, 인쇄 칸 = S1 글자, A 계급 인쇄 손익 절 없음, `/projects` 머리글 한 줄 · 1280 표 폭 main 대비.
+- 인쇄 문서 넘침(375 +419 · 320 +474 · 768 +26)은 A4 `.sheet { width: 210mm }` 기존 예외(SYSTEM §6-6 · DECISIONS ⓜ), 13-04가 CSS를 바꾸지 않았다. 안쪽 넘침 상자 0.
+- 점검 11항목: PASS 9 · 부분 PASS 1(#10 시드 값이 모두 양수 · 기준선 이상이라 위험색 0만 확인 — 기준선 미만은 기존 E2E `projects-list.spec.ts`가 덮음) · 범위 PASS 1(#11 폰 탭 대상 44 미달은 13-04가 바꾸지 않은 기존 요소).
+- 상세 S1(SF-2) 4폭 × 2시드: 넘침 0, 묶음 7/7 nowrap · 칸 안, A는 `data-pnl-*` 0.
+- Codex 후보 9건: 1차 분류(#1-3 인쇄 기존 예외 · #4-9 이 플랜 밖 상세 섹션) 실측 확인. #8-9는 실제 시스템 이탈(아래 후속 E1).
+
+## 독립 검토 (Opus, risk: money)
+보고서: `/mnt/project-files/13-review/exec-04/independent-review.md` — **BLOCKING 0 · SHOULD-FIX 1 · NOTE 7**. SHOULD-FIX 1(SF-1 독립 DOM 감사 미실시)은 위 감사로 해소. NOTE: 돈 숫자 일치 · 권한 누수 없음 · 옛 경로 참조 0 확인(N-1~N-5), 인쇄 page가 로더 예외를 가두지 않음(N-6, 회귀 아님 · 후속 판단거리), 인쇄 한 장의 「실행가 합」 · 「확정 실행가」 공존과 E2E 2 워커 픽스처 실패 관찰(N-7).
 
 ## Codex 디자인 검토
 - 보고서: `.planning/phases/13-project-pnl/13-04-DESIGN-REVIEW.md`(원본 `test-results/13-04-design-review.md`), 캡처 · 실측: `test-results/codex-design-review/20261208-151723-8968/`. Codex 실행 완료, 후보 9건.
@@ -124,8 +130,13 @@ metrics:
 ## Known Stubs
 없음.
 
+## 후속 (범위 밖 · 기존 동작, 별건 백로그 후보 — DOM 감사)
+- E1: 폰(375 · 320)에서 매출 합계 행 부제 「(공급가액 · N줄)」이 보임 — `app/(app)/projects/[id]/revenue-section.tsx:728,772`가 부제를 `data-footer-subtitle` span 없이 써서 폰 숨김 규칙 `app/(app)/projects/[id]/project-detail.module.css:458`이 닿지 않음(견적 표의 같은 부제는 숨김).
+- E2: 768 인쇄 미리보기 26px 가로 넘침 — `app/print/_frame/print-frame.module.css:40` `.sheet { width: 210mm }`, 「인쇄」 입구가 700 이상에서 보임.
+- 독립 검토 N-6: 인쇄 page `Promise.all`이 `loadProjectPnl` 예외를 가두지 않음(상세 page는 가둠).
+
 ## Next
-- 오케스트레이터: 독립 DOM 감사(별도 에이전트, `CI=true`) → 결함 있으면 수정 · 재실행. Opus 독립 검토 1명(risk: money).
+- 독립 DOM 감사 PASS · 독립 검토 BLOCKING 0 — 13-04 완료.
 - PR 게이트(페이즈 PR 한 번): `/review` + `/cso` + `/design-review` → `/qa`.
 
 ## Self-Check: PASSED

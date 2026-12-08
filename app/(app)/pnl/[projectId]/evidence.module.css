@@ -9,26 +9,23 @@
   list-style: none;
 }
 
+/* 선택 링크 줄(SYSTEM §6-1 DC-11 — leave .viewLink와 같은 결): 3차 링크 글자, 현재 항목은 강한 글자 700 + 두꺼운 밑줄(aria-current). */
 .tierLink {
   font-size: var(--text-aux);
-  font-weight: var(--fw-medium);
   color: var(--text-link);
-  text-decoration: none;
-}
-
-.tierLink:hover {
   text-decoration: underline;
   text-decoration-thickness: var(--line-w);
   text-underline-offset: var(--underline-offset);
 }
 
-/* 현재 항목 — aria-current + 밑줄(UI-SPEC S3 선택 링크 줄). */
+.tierLink:hover {
+  text-decoration-thickness: var(--underline-w-hover);
+}
+
 .tierLink[aria-current="page"] {
   color: var(--text-strong);
   font-weight: var(--fw-bold);
-  text-decoration: underline;
   text-decoration-thickness: var(--underline-w-hover);
-  text-underline-offset: var(--underline-offset);
 }
 
 /* 증빙 하위 행 · 숨김 표시 — 문서 행 바로 아래 들여쓴 보조 글자. */

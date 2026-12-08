@@ -1,6 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
+import { login } from "./project-pnl-helpers";
+import { makeEvidenceViewer } from "./pnl-evidence-helpers";
 
 // 02-VERIFICATION 사람 판정 2 해소: SYSTEM.md §6-0의 폰 경계(<700px)는 미디어 쿼리
 // 존재만 확인됐고 700–1023 뷰포트를 실제로 렌더한 테스트가 없었다. Playwright
@@ -123,5 +125,45 @@ test.describe("태블릿 700–1279 뷰포트는 48px 바 + 가림 레일 셸이
 
     await page.setViewportSize({ width: 900, height: 900 });
     await expect(page.getByRole("menu")).toHaveCount(0);
+  });
+  // 13-09 독립 검토 S3 — 「손익」(결정 U4)은 손익 보기 계급의 가림 레일(≡)에만, 결재 바로 다음 자리 · 다음 Tab 순서다. 사원(손익 보기 없음)에게는 없다.
+  const menuLabels = async (page: Page) =>
+    (await page.getByRole("navigation", { name: "주 메뉴" }).locator("a").allTextContents()).map((text) => text.trim().replace(/\s*\d+$/, ""));
+
+  test("768: 손익 보기 계급은 ≡ 가림 레일에 「손익」이 결재 다음 자리이고 Tab도 결재 → 손익 순서다", async ({ page }) => {
+    await login(page, await makeEvidenceViewer({ hidden: ["pnl.amount"] }));
+    await page.setViewportSize({ width: 768, height: 900 });
+    await page.goto("/projects");
+
+    await page.getByRole("button", { name: "메뉴" }).click();
+    const mainMenu = page.getByRole("navigation", { name: "주 메뉴" });
+    await expect(mainMenu).toBeVisible();
+    const labels = await menuLabels(page);
+    expect(labels).toContain("결재");
+    expect(labels[labels.indexOf("결재") + 1]).toBe("손익");
+    await expect(mainMenu.getByRole("link", { name: "손익", exact: true })).toHaveAttribute("href", "/pnl");
+
+    // 연 자리에서 Tab을 눌러 가며 주 메뉴 안 포커스 순서를 모은다 — 손익에 닿을 때까지(앞의 메뉴는 레일 순서 그대로).
+    const focused: string[] = [];
+    for (let step = 0; step < 30 && !focused.includes("손익"); step += 1) {
+      const label = await page.evaluate(() => {
+        const active = document.activeElement;
+        return active?.closest('nav[aria-label="주 메뉴"]') && active.tagName === "A" ? (active.textContent ?? "").trim().replace(/\s*\d+$/, "") : "";
+      });
+      if (label && focused.at(-1) !== label) focused.push(label);
+      if (label !== "손익") await page.keyboard.press("Tab");
+    }
+    expect(focused).toEqual(labels.slice(0, labels.indexOf("손익") + 1));
+  });
+
+  test("768: 사원(손익 보기 없음)은 ≡ 가림 레일에 「손익」이 없다", async ({ page }) => {
+    await loginAsEmployee(page);
+    await page.setViewportSize({ width: 768, height: 900 });
+    await page.goto("/");
+
+    await page.getByRole("button", { name: "메뉴" }).click();
+    await expect(page.getByRole("navigation", { name: "주 메뉴" })).toBeVisible();
+    expect(await menuLabels(page)).not.toContain("손익");
+    await expect(page.getByRole("navigation", { name: "주 메뉴" }).locator('a[href="/pnl"]')).toHaveCount(0);
   });
 });

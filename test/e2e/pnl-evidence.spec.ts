@@ -39,7 +39,9 @@ test.describe("손익 근거 화면 S3 (13-05)", () => {
     await login(page, await makeEvidenceViewer({ hidden: ["project.value"] }));
     expect((await page.goto(`/pnl/${fx.projectId}`))?.status()).toBe(200);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("—");
-    await expect(page.getByRole("link", { name: "프로젝트 열기" })).toHaveAttribute("href", `/projects/${fx.projectId}`);
+    // 프로젝트 상세는 project.value를 못 보면 404다(projects/[id] 문턱) — 막다른 `프로젝트 열기`를 그리지 않는다(13-06 독립 검토 NOTE 5).
+    await expect(page.getByRole("link", { name: "프로젝트 열기" })).toHaveCount(0);
+    expect(await page.locator(`main a[href="/projects/${fx.projectId}"]`).count()).toBe(0);
     const hrefs = await tierNav(page).getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
     expect(hrefs).toHaveLength(4);
     for (const href of hrefs) expect(href.startsWith(`/pnl/${fx.projectId}`)).toBe(true);

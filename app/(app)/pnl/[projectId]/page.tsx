@@ -5,7 +5,7 @@ import { LIST_PAGE_SIZE } from "@/lib/paging";
 import { loadPnlEvidence, PNL_TIERS } from "@/domain/pnl/evidence";
 import type { PnlTier } from "@/domain/pnl/cost";
 import { PROJECT_STATUS_WORD } from "@/domain/projects/status-word";
-import type { ProjectStatus } from "@/domain/projects/status-transitions";
+import { PROJECT_STATUSES, type ProjectStatus } from "@/domain/projects/status-transitions";
 import { PnlNumbers } from "@/app/(app)/pnl/_components/pnl-numbers";
 import { pnlLinks } from "@/app/(app)/pnl/_components/pnl-lines";
 // Button.tsx는 클라이언트 모듈이라 서버 컴포넌트가 buttonLinkClassName을 부를 수 없다 — 같은 3차 클래스를 직접 쓴다.
@@ -33,6 +33,8 @@ export default async function PnlEvidencePage({ params, searchParams }: { params
   // 주소는 라우트 id로 만든다 — project.value를 못 보는 C 계급(G+C)에게는 ProjectDto에 id · name · status · number 키가 없다.
   const base = `/pnl/${projectId}`;
   const statusWord = PROJECT_STATUS_WORD[project.status as ProjectStatus];
+  // 프로젝트 상세(projects/[id])와 같은 문턱 — 투영된 상태가 없으면(project.value를 못 보는 G+C) 상세가 404라 막다른 `프로젝트 열기`를 그리지 않는다.
+  const canOpenProject = PROJECT_STATUSES.some((value) => value === project.status);
   const period = project.startDate && project.endDate ? `${project.startDate} ~ ${project.endDate}` : null;
   const meta = [project.number, view.pmName ? `담당 PM ${view.pmName}` : null, period].filter(Boolean).join(" · ");
   const tierHref = (value: PnlTier | null) => (value ? `${base}?tier=${value}` : base);
@@ -48,13 +50,17 @@ export default async function PnlEvidencePage({ params, searchParams }: { params
       title={project.name ?? "—"}
       status={statusWord ? <StatusTag status={statusWord} /> : undefined}
       meta={meta}
-      actions={{
-        secondary: (
-          <Link href={`/projects/${projectId}`} className={`${buttonStyles.btn} ${buttonStyles.tertiary}`}>
-            프로젝트 열기
-          </Link>
-        ),
-      }}
+      {...(canOpenProject
+        ? {
+            actions: {
+              secondary: (
+                <Link href={`/projects/${projectId}`} className={`${buttonStyles.btn} ${buttonStyles.tertiary}`}>
+                  프로젝트 열기
+                </Link>
+              ),
+            },
+          }
+        : {})}
       // 13-06 — 머리 S1도 상세와 같은 조건(DTO drillable)으로 링크(근거 화면은 C만 열리니 사실상 늘 참).
       numbers={
         <PnlNumbers

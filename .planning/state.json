@@ -6,7 +6,7 @@
     {
       "number": "12",
       "name": "기준 정리",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "13",
@@ -41,8 +41,8 @@
   ],
   "next": {
     "command": "/gsd:progress --next",
-    "label": "Advance to the next step (plan phase 12)",
-    "reason": "Phase 12 of 7 — needs a plan"
+    "label": "Advance to the next step (verify)",
+    "reason": "Phase 12 of 7 · 0% · ready to verify"
   },
-  "updated_at": "2026-12-06T04:06:38.488Z"
+  "updated_at": "2026-12-07T14:42:24.309Z"
 }

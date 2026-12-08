@@ -2,17 +2,27 @@
 
 ## Infrastructure
 
-### Google Workspace SMTP 릴레이 설정 확인
+### 알림 메일 발송 계정 정하기
 
-**What:** 회사 Google 계정으로 알림 메일을 보내기 위한 Workspace SMTP 릴레이(또는 앱 비밀번호 + smtp.gmail.com)의 발송 한도·인증 방식·발신자 주소 정책을 관리자 콘솔에서 확인한다.
+**What:** 알림 메일을 보낼 계정과 SMTP 값 네 개(host·user·password·from)를 정한다 — 발송 계정은 미정. 네 값이 모두 채워지기 전에는 앱이 메일을 보내지 않는다(D-711, `docs/OPERATIONS.md` 「이메일(SMTP) 확인 경로」).
 
-**Why:** D5는 "회사 Google SMTP"로 확정했지만 STACK.md:131은 Gmail SMTP의 한도·스팸 정책 변동을 경고한다. 설정이 막히면 알림 페이즈가 멈춘다.
+**Why:** ~~옛 항목(제목 「Google Workspace SMTP 릴레이 설정 확인」): D5는 "회사 Google SMTP"로 확정했지만 …회사 Google 계정 전제~~ → 대체됨(2026-12-05 — PLANT8 미도입). Gmail SMTP의 한도·스팸 정책은 변동할 수 있다(STACK.md:131) — 어느 계정이든 해당하므로 한도·인증 방식·발신자 주소 정책을 정할 때 확인한다. 설정이 막히면 알림 페이즈가 멈춘다.
 
-**Context:** 환경 변수 4개(host·user·password·from)는 Phase 1에서 정의하고 발송은 알림 페이즈(Phase 6 분할 후 알림 페이즈)에서 활성화한다. 회사 GCP를 다음 주 확보하므로 같은 때 Workspace 관리자에게 확인한다. 확인 결과는 `docs/OPERATIONS.md`의 알림 절에 적는다.
+**Context:** 환경 변수 4개는 Phase 1에서 정의됨, 값은 아직 센티널(`docs/OPERATIONS.md` §9). 확인 결과는 `docs/OPERATIONS.md`의 알림 절에 적는다.
 
 **Effort:** S
 **Priority:** P2
-**Depends on:** 회사 Google Workspace 관리자 권한
+**Depends on:** 사용자 결정(발송 계정)
+
+### 운영 서버 내리기 실행(사용자 지시 대기)
+
+**What:** BASE-03 결정에 따라 운영 서버를 내린다. 방식(운영 Cloud SQL 정지 / 운영 자원 삭제)과 시점은 사용자 지시 때 정하고 별도 계획으로 한다.
+
+**Why:** 운영 몫 비용(`12-COST.md` §4-1, 공개 요금표 추정 — 실측 아님).
+
+**Context:** 운영 DB 실데이터 확인과 수동 백업이 먼저, 삭제 보호 해제 필요(`scripts/deploy.sh:214`), 운영 전용·공유 자원 목록은 `12-COST.md` §5, 스테이징 자동 배포는 영향 없음.
+
+**Priority:** P2 · **Depends on:** 사용자 실행 지시(그 전에 B 결정 확인)
 
 ### exceljs 유지보수 상태 6개월 재점검
 
@@ -42,7 +52,7 @@
 
 ## Phase 04.4 CEO 리뷰 이연(2026-09-26, Phase 8 전)
 
-리뷰 원문: `docs/designs/plant8-erp-phase04.4-ceo-review-260926.md`. 여섯 항목 모두 Phase 8(전환) 전에 처리한다.
+리뷰 원문: `docs/designs/plant8-erp-phase04.4-ceo-review-260926.md`. 여섯 항목 모두 Phase 8(전환) 전에 처리한다. → 대체됨(2026-12-05 — PLANT8 미도입으로 전환 없음). 아래 항목이 남을지는 운영 서버 결정(BASE-03)에 따른다.
 
 ### 프로덕션 리허설 전 실입력 표를 확인 목록에 더하기 (CEO-3)
 
@@ -86,11 +96,17 @@
 
 ### PITR 켜기 사용자 결정 (CEO-8)
 
-**What:** 전환 전에 Cloud SQL PITR(바이너리 로그)을 켤지 사용자 결정 카드로 묻는다.
+**What:** 운영 서버를 내리기로 정했다(BASE-03 사용자 결정 카드 2026-12-08, `12-COST.md`) — 내리면 해당 없음. 실행 지시 전까지 열어 둔다.
 
 **Why:** 지금 복원 단위는 하루 1회 자동 백업이라 RPO가 24시간이다. 돈 데이터로 전환한 뒤에는 하루치 지출결의를 잃을 수 있다. 작은 DB에서는 월 몇 달러 수준이다(D-06 상한 안에서 따져 본다).
 
 **Effort:** S / S · **Priority:** P1 · **Depends on:** 없음
+
+### 첫 완결 월 청구 숫자를 12-COST.md에 덧붙이기 (BASE-03 후속)
+
+**What:** 첫 완결 월(2026-12, 2027-01 초 마감) 청구 합계와 Cloud SQL 금액을 사용자 콘솔에서 받아 `12-COST.md` §3 표와 §4 `완결 월 실측:` 줄을 채운다. BASE-03 결정은 공개 요금표 추정(실측 아님, 사용자 지시 2026-12-07)으로 내렸으므로, 운영 몫 추정 금액을 실측과 견준다.
+
+**Priority:** P2 · **Depends on:** 12월분 청구 마감(2027-01 초)
 
 ## 04.4 후속 이연(2026-09-30 quick 260930-f3l · PR #108)
 

@@ -524,25 +524,25 @@ pnpm vitest run test/unit/docs-limits.test.ts test/unit/deploy/cutover-workflow.
 | A7 | `docs/` 새 파일이 시험·린터 범위에 들어갈 수 있다 | §G | 권고(phase 폴더)에는 영향 없음 |
 | A8 | 개인 GCP 프로젝트에서도 SA 키 생성 조직 정책이 적용된다 | §D.1 OPERATIONS 167-169 | 문구 정정 방향이 달라짐 |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **발송(메일) 계정은 지금 무엇인가?**
+1. **발송(메일) 계정은 지금 무엇인가?** — RESOLVED: 발송 계정 미정 — 중립 문구, TODOS.md 「알림 메일 발송 계정 정하기」(12-01 Task 3 B)
    - What we know: SMTP 4개 값은 `__unset__`일 수 있고 문서는 「회사 Google 계정」을 전제한다(PROJECT.md:175, OPERATIONS.md:240-243, TODOS.md:5-15).
    - What's unclear: 개인 계정으로 보낼지, 아직 안 보낼지.
    - Recommendation: BASE-02 정정 전 사용자에게 한 줄 질문. 답이 없으면 「미정(알림함만)」으로 쓴다(`OPERATIONS.md:243` D-711 「네 값이 모두 채워지기 전엔 이메일을 보내지 않음」이 사실).
 
-2. **정정 문구에 프로젝트 ID를 적어도 되는가?**
+2. **정정 문구에 프로젝트 ID를 적어도 되는가?** — RESOLVED: 적지 않는다 — 변수 이름 `GCP_PROJECT_ID`만(D-03, 12-01 실행 규칙)
    - What we know: D-03이 문서에 실제 프로젝트 ID를 적지 않도록 못 박았다. 과제는 `<GCP_PROJECT_ID>`을 예로 줬다.
    - Recommendation: 적지 않는다(변수 이름만). 사용자가 예외를 원하면 알려 달라고 한 줄 확인.
 
-3. **표 위치: `.planning/phases/12-base-cleanup/12-BASELINE.md` vs `docs/BASELINE.md`.**
+3. **표 위치: `.planning/phases/12-base-cleanup/12-BASELINE.md` vs `docs/BASELINE.md`.** — RESOLVED: 페이즈 폴더 `12-BASELINE.md`(12-01 Task 1)
    - Recommendation: 페이즈 폴더. Phase 14 `docs/trial/`이 오래 인용할지에 따라 사용자 확인.
 
-4. **저장소가 공개인가 비공개인가.** `docs/designs/erp-v2.0-roadmap-ceo-review-261205.md:100`은 「저장소가 공개다」, `.planning/STATE.md:181`은 「개인 계정 … 비공개로 유지」. 비용 표를 저장소에 남길 때 금액 노출 범위에 영향 — 사용자 확인.
+4. **저장소가 공개인가 비공개인가.** `docs/designs/erp-v2.0-roadmap-ceo-review-261205.md:100`은 「저장소가 공개다」, `.planning/STATE.md:181`은 「개인 계정 … 비공개로 유지」. 비용 표를 저장소에 남길 때 금액 노출 범위에 영향 — 사용자 확인. — RESOLVED: 공개(2026-12-06 오케스트레이터 `gh api` 확인) — 식별자 금지·금액만, 표기 불일치는 BASELINE §7
 
-5. **운영 서버에 실데이터가 있는가.** `docs/CUTOVER.md:27`는 9/18 뼈대. 지금은 확인 못 함. 내리기 결정 전에 `/api/health` sha와 사용 여부 확인.
+5. **운영 서버에 실데이터가 있는가.** `docs/CUTOVER.md:27`는 9/18 뼈대. 지금은 확인 못 함. 내리기 결정 전에 `/api/health` sha와 사용 여부 확인. — RESOLVED: 확인 못 함 — BASELINE §6·`12-COST.md` §7, 내리기 실행 전 확인 항목(12-02)
 
-6. **개인 GCP에도 조직 정책(`iam.disableServiceAccountKeyCreation`)이 있는가.** 확인 못 함 — `verify.yml check=policies` 출력으로 확인.
+6. **개인 GCP에도 조직 정책(`iam.disableServiceAccountKeyCreation`)이 있는가.** 확인 못 함 — `verify.yml check=policies` 출력으로 확인. — RESOLVED: 확인 못 함 — BASELINE §6, OPERATIONS 167-170 고치지 않음
 
 ## Sources
 

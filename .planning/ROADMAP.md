@@ -60,16 +60,16 @@ Phase 15는 관문이다. 써 보기 기록 전부를 분석해 뒤 단계를 �
   3. `.planning/PROJECT.md`·`.planning/STATE.md`·`TODOS.md`·`docs/CUTOVER.md`·`docs/OPERATIONS.md`에 회사 GCP 호스팅·인트라넷 전환·전환일·회사 Google 메일 발송을 지금 사실처럼 말하는 문구가 없다. 지난 검토 기록(`docs/designs/`·`docs/research/`·`docs/inputs/`·v1.0 보관본)은 그대로다 (BASE-02)
   4. 운영·스테이징 서버 두 벌의 실제 월 비용이 사용자에게 보여졌고, 운영 서버를 둘지 내릴지 사용자 결정이 기록돼 있다. 결정 전에는 두 서버가 그대로다 (BASE-03)
 
-**Plans**: 2 plans
+**Plans**: 2/2 plans executed
 
 Plans:
 **Wave 1**
 
-- [ ] 12-01-PLAN.md — BASE-01 기준 표(`12-BASELINE.md`: v1.0 폴더 29개 실측·흐름 7구간·이름 묶임) + BASE-02 다섯 문서 회사 전제 문구 정정 (wave 1, 문서만)
+- [x] 12-01-PLAN.md — BASE-01 기준 표(`12-BASELINE.md`: v1.0 폴더 29개 실측·흐름 7구간·이름 묶임) + BASE-02 다섯 문서 회사 전제 문구 정정 (wave 1, 문서만)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 12-02-PLAN.md — BASE-03 서버 두 벌 청구 실측 + 운영 서버 사용자 결정 기록(`12-COST.md`), 자원은 그대로 (wave 2, 사용자 체크포인트)
+- [x] 12-02-PLAN.md — BASE-03 서버 두 벌 청구 실측 + 운영 서버 사용자 결정 기록(`12-COST.md`), 자원은 그대로 (wave 2, 사용자 체크포인트)
 
 **확인한 사실**: 옛 진행 표는 옛 페이즈 5를 0/15, 7을 0/28로 적었지만 `.planning/milestones/v1.0-phases/`의 05·07 폴더에는 SUMMARY가 15개·28개, VERIFICATION이 하나씩 있다(파일 개수만 셌다. 코드 동작은 확인 못 함). `CLAUDE.md` 9·10행은 2026-12-05 사용자 승인으로 이미 고쳐졌다(BASE-02 본문, 9·10행에 「개인 GCP」 확인).
 **위험**: 코드는 바뀌지 않는다(Post-build 게이트 없음). 서버를 내리는 일은 되돌리기 어렵다 — 사용자 결정과 지시가 있을 때만 한다. 세션에 비용 조회 권한이 있는지는 확인 못 함.
@@ -194,7 +194,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 12. 기준 정리 | 0/TBD | Not started | - |
+| 12. 기준 정리 | 2/2 | In Progress|  |
 | 13. 프로젝트 손익 | 0/TBD | Not started | - |
 | 14. 써 보기 | 0/TBD | Not started | - |
 | 15. 철저 분석 관문 | 0/TBD | Not started | - |

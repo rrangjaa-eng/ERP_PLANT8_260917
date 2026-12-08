@@ -93,3 +93,13 @@ export function pnlLinks(projectId: string): PnlLinks {
   const base = `/pnl/${projectId}`;
   return { base, proven: `${base}?tier=proven`, uncomputable: `${base}#pnl-uncomputable` };
 }
+
+/**
+ * 계산 불가 이유 줄 「현재 견적에 없는 줄의 문서」 끝 `문서 보기` — links가 있고(근거 보기 C) 줄 없는 문서를 모두 볼 때
+ * (`orphanAmountKrw` 키가 있을 때)만. 그 밖에는 null(이유 줄은 담당 PM — reasonLines 그대로).
+ */
+export function orphanDocsLink(dto: PnlLineInput, links?: PnlLinks): { label: "문서 보기"; href: string } | null {
+  if (!links || !("orphanAmountKrw" in dto)) return null;
+  if (!dto.uncomputable.some((entry) => entry.code === "ORPHAN_DOC")) return null;
+  return { label: "문서 보기", href: links.uncomputable };
+}

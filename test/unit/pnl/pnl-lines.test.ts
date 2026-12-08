@@ -4,6 +4,8 @@ import {
   basisLine,
   changeLine,
   numberCells,
+  orphanDocsLink,
+  pnlLinks,
   rateBelowThreshold,
   reasonLines,
   tierLine,
@@ -188,5 +190,37 @@ describe("rateBelowThreshold — 백분율 DTO와 기준선(결정 P12 · Q11)",
     [10, 15, true],
   ] as const)("(%s, %s) → %s", (pct, threshold, expected) => {
     expect(rateBelowThreshold(pct, threshold)).toBe(expected);
+  });
+});
+
+// 13-06(PL-06 · PL-03 입구) — 근거 화면 주소 셋과 계산 불가 이유 줄 `문서 보기` 대상. reasonLines 반환 모양은 바꾸지 않는다.
+describe("pnlLinks — 근거 화면 주소 셋(결정 P19)", () => {
+  it("전체 · 증빙 확정 거름 · 계산 불가 그룹 앵커", () => {
+    expect(pnlLinks("p1")).toEqual({ base: "/pnl/p1", proven: "/pnl/p1?tier=proven", uncomputable: "/pnl/p1#pnl-uncomputable" });
+  });
+});
+
+describe("orphanDocsLink — 계산 불가 `문서 보기`(근거 보기 ∧ 줄 없는 문서 모두 보임)", () => {
+  const orphan = { code: "ORPHAN_DOC" as const, count: 1 };
+  const links = pnlLinks("p1");
+
+  it("금액 키 있음 · links 있음 → 계산 불가 그룹 앵커", () => {
+    expect(orphanDocsLink(dto({ uncomputable: [orphan], orphanAmountKrw: 9_000_000 }), links)).toEqual({ label: "문서 보기", href: "/pnl/p1#pnl-uncomputable" });
+  });
+
+  it("금액 키 있음 · links 없음 → null", () => {
+    expect(orphanDocsLink(dto({ uncomputable: [orphan], orphanAmountKrw: 9_000_000 }))).toBeNull();
+  });
+
+  it("금액 키 없음(B, 또는 숨긴 문서가 섞인 C) · links 있음 → null", () => {
+    expect(orphanDocsLink(dto({ uncomputable: [orphan] }), links)).toBeNull();
+  });
+
+  it("ORPHAN_DOC 사유 없음 → null", () => {
+    expect(orphanDocsLink(dto({ uncomputable: [{ code: "MISSING_AMOUNT", count: 1 }], orphanAmountKrw: 9_000_000 }), links)).toBeNull();
+  });
+
+  it("reasonLines 반환 모양은 그대로(문자열 배열)", () => {
+    expect(reasonLines(dto({ uncomputable: [orphan], orphanAmountKrw: 9_000_000 }), "박서연")).toEqual(["계산 불가 · 현재 견적에 없는 줄의 문서 1건 · 9,000,000 합계 제외"]);
   });
 });

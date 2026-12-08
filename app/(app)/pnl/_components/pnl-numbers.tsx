@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Num } from "@/ui/num/Num";
 import { StatusTag } from "@/ui/status-tag/StatusTag";
-import { basisLine, changeLine, numberCells, rateBelowThreshold, reasonLines, tierLine, uncomputableCount, type PnlLineInput, type PnlLinks } from "./pnl-lines";
+import { basisLine, changeLine, numberCells, orphanDocsLink, rateBelowThreshold, reasonLines, tierLine, uncomputableCount, type PnlLineInput, type PnlLinks } from "./pnl-lines";
 import { PnlNumbersFrame } from "./pnl-numbers-client";
 import styles from "./pnl-numbers.module.css";
 
@@ -13,7 +13,26 @@ import styles from "./pnl-numbers.module.css";
 export function PnlNumbers({ dto, thresholdPercent, pmName, links }: { dto: PnlLineInput; thresholdPercent: number; pmName: string | null; links?: PnlLinks }) {
   const change = changeLine(dto);
   const rateDanger = rateBelowThreshold(dto.profitRatePct, thresholdPercent);
-  const hrefOf = (key: string): string | null => (links && key === "confirmed" ? links.proven : null);
+  // 결정 P19 — 수익금 = 매출 기준 − 확정 비용이라 `확정 비용` · `수익금`은 증빙 확정 거름, `견적` · `예상 비용`은 전체.
+  const hrefOf = (key: string): string | null => {
+    if (!links) return null;
+    return key === "confirmed" || key === "profit" ? links.proven : links.base;
+  };
+  // 이유 줄은 reasonLines 글자 그대로, 줄 없는 문서 줄 끝에만 ` · 문서 보기`(근거 화면 계산 불가 그룹 앵커).
+  const orphanLink = orphanDocsLink(dto, links);
+  const reasons = reasonLines(dto, pmName).map((text, index) =>
+    orphanLink && dto.uncomputable[index]?.code === "ORPHAN_DOC" ? (
+      <>
+        {text}
+        {" · "}
+        <Link href={orphanLink.href} className={styles.numLink}>
+          {orphanLink.label}
+        </Link>
+      </>
+    ) : (
+      text
+    ),
+  );
   const cell = (key: string, label: string, valueKrw: number | null) => {
     const href = hrefOf(key);
     return (
@@ -63,7 +82,7 @@ export function PnlNumbers({ dto, thresholdPercent, pmName, links }: { dto: PnlL
   );
   return (
     <div role="group" aria-label="손익" className={styles.block}>
-      <PnlNumbersFrame rest={rest} count={uncomputableCount(dto)} reasons={reasonLines(dto, pmName)}>
+      <PnlNumbersFrame rest={rest} count={uncomputableCount(dto)} reasons={reasons}>
         {numberCells(dto).map((numberCell) =>
           numberCell.key === "profit" ? (
             <span key={numberCell.key}>

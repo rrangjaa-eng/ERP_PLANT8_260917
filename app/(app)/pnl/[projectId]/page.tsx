@@ -7,6 +7,7 @@ import type { PnlTier } from "@/domain/pnl/cost";
 import { PROJECT_STATUS_WORD } from "@/domain/projects/status-word";
 import type { ProjectStatus } from "@/domain/projects/status-transitions";
 import { PnlNumbers } from "@/app/(app)/pnl/_components/pnl-numbers";
+import { pnlLinks } from "@/app/(app)/pnl/_components/pnl-lines";
 // Button.tsx는 클라이언트 모듈이라 서버 컴포넌트가 buttonLinkClassName을 부를 수 없다 — 같은 3차 클래스를 직접 쓴다.
 import buttonStyles from "@/ui/button/Button.module.css";
 import { DetailScreen } from "@/ui/detail-screen/DetailScreen";
@@ -19,7 +20,7 @@ import { EvidenceTable } from "./evidence-table";
 import styles from "./evidence.module.css";
 
 // 13-05(PL-03 · PL-06 · UI-SPEC S3) — 근거 화면. 서버 컴포넌트는 로더 하나만 부른다(null이면 404 — layout이 스트리밍 앞에서 같은 문턱을 판정).
-// 읽기 전용: 3차 `프로젝트 열기`만, 서버 액션 없음. 숫자 줄은 S1 묶음 그대로(링크는 13-06). 선택 링크 줄(`?tier=`) → 표 → 쪽 줄.
+// 읽기 전용: 3차 `프로젝트 열기`만, 서버 액션 없음. 숫자 줄은 S1 묶음 그대로(근거 보기면 숫자 링크 — 13-06). 선택 링크 줄(`?tier=`) → 표 → 쪽 줄.
 export const dynamic = "force-dynamic";
 
 export default async function PnlEvidencePage({ params, searchParams }: { params: Promise<{ projectId: string }>; searchParams: Promise<{ tier?: string; page?: string }> }) {
@@ -54,7 +55,15 @@ export default async function PnlEvidencePage({ params, searchParams }: { params
           </Link>
         ),
       }}
-      numbers={<PnlNumbers dto={view.summary} thresholdPercent={view.thresholdPercent} pmName={view.pmName} />}
+      // 13-06 — 머리 S1도 상세와 같은 조건(DTO drillable)으로 링크(근거 화면은 C만 열리니 사실상 늘 참).
+      numbers={
+        <PnlNumbers
+          dto={view.summary}
+          thresholdPercent={view.thresholdPercent}
+          pmName={view.pmName}
+          {...(view.summary.drillable ? { links: pnlLinks(projectId) } : {})}
+        />
+      }
     >
       <DetailScreen.Section title="굳기별 근거">
         <nav aria-label="굳기">

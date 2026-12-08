@@ -10,7 +10,7 @@ import styles from "./pnl-numbers.module.css";
 // 블록 자리 오류(`손익 불러오지 못함` + `다시 시도` = 같은 주소 새로 고침, SYSTEM §7-7 ERROR 명사형).
 
 /** 줄 1(숫자 묶음 = 서버가 그린 children) 끝에 `계산 불가 N건` 버튼, 그 아래 나머지 줄(rest)과 이유 줄. 0건이면 버튼 · 이유 줄 없음. */
-export function PnlNumbersFrame({ children, rest, count, reasons }: { children: ReactNode; rest: ReactNode; count: number; reasons: string[] }) {
+export function PnlNumbersFrame({ children, rest, count, reasons }: { children: ReactNode; rest: ReactNode; count: number; reasons: ReactNode[] }) {
   const [open, setOpen] = useState(false);
   const reasonsId = useId();
   return (
@@ -26,8 +26,9 @@ export function PnlNumbersFrame({ children, rest, count, reasons }: { children: 
       {rest}
       {count > 0 ? (
         <div id={reasonsId} className={styles.aux} data-pnl-line="reasons" hidden={!open}>
-          {reasons.map((reason) => (
-            <p key={reason} className={styles.reason}>
+          {reasons.map((reason, index) => (
+            // 이유 줄은 사유별 한 줄 — 서버가 정한 순서 그대로라 자리 키로 충분하다(13-06: 글자 대신 링크가 섞인 줄이 있다).
+            <p key={index} className={styles.reason}>
               {reason}
             </p>
           ))}

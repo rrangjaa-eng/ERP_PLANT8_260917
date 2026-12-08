@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { setupExpenseProject } from "@/test/integration/fixtures/expenses";
 import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence } from "@/test/integration/fixtures/payments";
-import { makeEvidenceViewer } from "./pnl-evidence-helpers";
+import { linkCardUsage } from "@/test/integration/fixtures/settlements";
+import { makeEvidenceViewer, orphanCurrentDocs } from "./pnl-evidence-helpers";
 import { login, makeViewer, pnlBlock, pnlProject, projectWithConfirmedCost, setProjectStatus, tokenAsColor, valueOf } from "./project-pnl-helpers";
 
 // 13-03(PL-01 · PL-02 · PL-05 · PL-06) — 프로젝트 상세 손익 블록 S1(UI-SPEC §S1). 수익금 = 매출 기준 − 확정 비용(결정 U2),
@@ -159,6 +160,69 @@ test.describe("S1 숫자 링크 (13-06)", () => {
     await confirmed.click();
     await expect(page).toHaveURL(new RegExp(`/pnl/${fx.projectId}\\?tier=proven$`));
     await expect(page.getByRole("navigation", { name: "굳기" }).getByRole("link", { name: /^증빙 확정/ })).toHaveAttribute("aria-current", "page");
+  });
+
+  test("C 계급 네 숫자 링크 — 견적 · 예상 비용 → `/pnl/{id}`, 확정 비용 · 수익금 → `?tier=proven`(결정 P19), 수익금을 누르면 증빙 확정 거름", async ({ page }) => {
+    const fx = await setupExpenseProject();
+    await approvedExpenseWithEvidence(fx);
+    await login(page, await makeEvidenceViewer());
+    await page.goto(`/projects/${fx.projectId}`);
+
+    const block = pnlBlock(page);
+    const linkOf = (key: string) => block.locator(`[data-pnl-value='${key}'] a`);
+    await expect(linkOf("quote")).toHaveAttribute("href", `/pnl/${fx.projectId}`);
+    await expect(linkOf("expected")).toHaveAttribute("href", `/pnl/${fx.projectId}`);
+    await expect(linkOf("confirmed")).toHaveAttribute("href", `/pnl/${fx.projectId}?tier=proven`);
+    await expect(linkOf("profit")).toHaveAttribute("href", /\?tier=proven$/);
+    // 수익률 글자는 링크가 아니다(UI-SPEC 「네 값」).
+    expect(await block.locator("[data-pnl-value='rate'] a").count()).toBe(0);
+    expect(await block.locator("[data-pnl-line='numbers'] a").count()).toBe(4);
+
+    await linkOf("profit").click();
+    await expect(page).toHaveURL(new RegExp(`/pnl/${fx.projectId}\\?tier=proven$`));
+    await expect(page.getByRole("navigation", { name: "굳기" }).getByRole("link", { name: /^증빙 확정/ })).toHaveAttribute("aria-current", "page");
+  });
+
+  test("문서 보기 — C 계급 · 줄 없는 문서를 모두 보면 이유 줄 끝 `문서 보기`가 근거 화면 계산 불가 그룹으로 간다", async ({ page }) => {
+    const fx = await setupExpenseProject();
+    await approvedExpenseWithEvidence(fx);
+    await orphanCurrentDocs(fx);
+    await login(page, await makeEvidenceViewer());
+    await page.goto(`/projects/${fx.projectId}`);
+
+    const block = pnlBlock(page);
+    await block.getByRole("button", { name: /^계산 불가 \d+건$/ }).click();
+    const docs = block.getByRole("link", { name: "문서 보기", exact: true });
+    await expect(docs).toHaveAttribute("href", `/pnl/${fx.projectId}#pnl-uncomputable`);
+    await docs.click();
+    await expect(page).toHaveURL(new RegExp(`/pnl/${fx.projectId}#pnl-uncomputable$`));
+    await expect(page.locator("#pnl-uncomputable")).toBeVisible();
+  });
+
+  test("문서 보기 없음 — 못 보는 카드 사용 문서가 섞이면 `문서 보기` 0, `담당 PM` 글자", async ({ page }) => {
+    const fx = await setupExpenseProject();
+    await approvedExpenseWithEvidence(fx);
+    await linkCardUsage(fx.pm, fx.lines.noVendor);
+    await orphanCurrentDocs(fx);
+    await login(page, await makeEvidenceViewer({ hidden: ["card_usage.amount"] }));
+    await page.goto(`/projects/${fx.projectId}`);
+
+    const block = pnlBlock(page);
+    await block.getByRole("button", { name: /^계산 불가 \d+건$/ }).click();
+    await expect(block.locator("[data-pnl-line='reasons']")).toContainText("담당 PM");
+    expect(await block.getByRole("link", { name: "문서 보기" }).count()).toBe(0);
+  });
+
+  test("근거 화면 머리 링크 — `/pnl/{id}` 머리 S1의 확정 비용 · 수익금도 `?tier=proven`", async ({ page }) => {
+    const fx = await setupExpenseProject();
+    await approvedExpenseWithEvidence(fx);
+    await login(page, await makeEvidenceViewer());
+    await page.goto(`/pnl/${fx.projectId}`);
+
+    const block = pnlBlock(page);
+    await expect(block.locator("[data-pnl-value='confirmed'] a")).toHaveAttribute("href", `/pnl/${fx.projectId}?tier=proven`);
+    await expect(block.locator("[data-pnl-value='profit'] a")).toHaveAttribute("href", `/pnl/${fx.projectId}?tier=proven`);
+    await expect(block.locator("[data-pnl-value='quote'] a")).toHaveAttribute("href", `/pnl/${fx.projectId}`);
   });
 
   test("B 계급 링크 없음 — 본문에 `/pnl/` 링크 0, 숫자는 글자", async ({ page }) => {

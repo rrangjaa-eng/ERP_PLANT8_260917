@@ -60,8 +60,8 @@ import { pnlLinks } from "@/app/(app)/pnl/_components/pnl-lines";
 import { PnlLoadError } from "@/app/(app)/pnl/_components/pnl-numbers-client";
 import { pnlAccess, type PnlSummaryDto } from "@/domain/pnl/access";
 
-// SYSTEM.md §6-2 상세 화면 — 이 리포의 첫 목록/상세 분리 화면. 네 숫자 줄
-// (PNL-01)은 아직 없다(Phase 9). 매출 섹션은 04-02가 더한다. WR-07: 인증 검사를
+// SYSTEM.md §6-2 상세 화면 — 이 리포의 첫 목록/상세 분리 화면. 손익 블록(S1)은
+// 13-03이 loadProjectPnl로 받는다(아래). 매출 섹션은 04-02가 더한다. WR-07: 인증 검사를
 // 이 페이지가 직접 한다. `DetailScreen` 틀(제목 · 메타 · 행동)은 QuoteLedger가 그린다 —
 // 머리 행동(「일괄 저장」 · 「상태 바꾸기」)이 저장 전 편집 상태에 달려 있어서다.
 export const dynamic = "force-dynamic";
@@ -181,7 +181,8 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
     pnl = await loadProjectPnl(session.viewer, project.id);
   } catch (error: unknown) {
     log.error("project.pnl_failed", { projectId: project.id, message: error instanceof Error ? error.message : String(error) });
-    pnl = (await pnlAccess(session.viewer)).view ? "error" : null;
+    // 원 실패가 권한 읽기였으면 여기서 다시 던질 수 있다 — 그때는 블록 없이(null) 상세 나머지를 세운다(/review R4).
+    pnl = (await pnlAccess(session.viewer).catch(() => ({ view: false }))).view ? "error" : null;
   }
   const pnlThresholdPercent = pnl && pnl !== "error" ? await getSettingValue(PROJECT_PROFIT_RATE_THRESHOLD) : 0;
   // /qa ISSUE-002 · /design-review — 「프로젝트 복사」는 목록 등록 진입점과 같은 규칙(업무 범위로 좁힌 팀 · 담당 PM).

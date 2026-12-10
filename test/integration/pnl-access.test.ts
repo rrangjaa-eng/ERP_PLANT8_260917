@@ -267,4 +267,32 @@ describe("손익 보기 판정(13-01 Task 3)", () => {
       expect(serialized).not.toContain(project.name);
     }
   }, 60_000);
+
+  // cso F-1 — project.value를 못 보는 계급이 이름 · 상태 · 팀 거르개로 익명 행을 특정하지 못하게 서버가 그 거르개를 버린다(기간 · 쪽은 그대로).
+  it("프로젝트 정보 숨김 — G · G+C는 q · status · teamId를 무시해 거르개 없는 결과와 같고, B는 그대로 건다", async () => {
+    const hiddenName = `숨은${randomUUID().slice(0, 8)}`;
+    await namedProject(hiddenName);
+    const filtered = { year: "all", q: hiddenName, status: "completed", teamId: await teamIdByName("기획1팀") };
+
+    const b = await loadPnlList(await roleB(), { year: "all", q: hiddenName });
+    expect(b?.totalCount).toBe(1);
+    expect(b?.projectFilters).toBe(true);
+
+    for (const viewer of [await personWith({ hidden: [...B_HIDDEN, "project.value"] }), await personWith({ hidden: ["project.value"] })]) {
+      const unfiltered = await mustList(viewer);
+      const view = await loadPnlList(viewer, filtered);
+      expect(view?.projectFilters).toBe(false);
+      expect(view?.totalCount).toBe(unfiltered.totalCount);
+      expect(view?.totals).toEqual(unfiltered.totals);
+      expect(view?.params).toEqual(unfiltered.params);
+      expect(view?.hasFilter).toBe(unfiltered.hasFilter);
+    }
+  }, 60_000);
 });
+
+async function namedProject(name: string): Promise<string> {
+  const pm = await makePerson("박서연", DEFAULT_ROLE_ID, "기획1팀");
+  const client = await insertVendor(SYSTEM_VIEWER, { name: `손익클라이언트-${randomUUID()}`, normalizedName: `손익클라이언트-${randomUUID()}`, ...testVendorAccount() });
+  const project = await createProject(pm, { clientId: client.id, teamId: await teamIdByName("기획1팀"), pmUserId: pm.id, name, startDate: "2026-01-05", endDate: "2026-03-31" });
+  return project.id;
+}

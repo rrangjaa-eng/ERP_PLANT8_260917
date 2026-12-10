@@ -1,6 +1,7 @@
 import type { Viewer } from "@/domain/viewer";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { ownersWithEvidence } from "@/domain/evidence/has-evidence";
+import { visible } from "@/domain/permissions/visible";
 import { projectRowScope } from "@/domain/projects/visibility";
 import { settleForProjectList } from "@/domain/projects";
 import {
@@ -256,6 +257,8 @@ export type PnlListView = {
   emptyKind: ListEmptyKind | null;
   hasFilter: boolean;
   periodErrors: ListPeriodErrors;
+  /** 상태 · 팀 · 검색 거르개를 쓸 수 있는가(project.value) — 못 보면 서버가 그 셋을 버리고 화면은 칸을 숨긴다(cso F-1). */
+  projectFilters: boolean;
 };
 
 export type PnlListDeps = {
@@ -280,11 +283,14 @@ export async function loadPnlList(viewer: Viewer, rawParams: PnlListParams, deps
   if (!access.view) return null;
   await (deps?.settle ?? settleForProjectList)(viewer);
 
+  // cso F-1 — project.value를 못 보는 계급(G · G+C)은 이름 · 상태 · 팀 거르개로 익명 행을 특정할 수 있다 — 그 셋을 버린다(기간 · 쪽은 그대로).
+  const projectFilters = await visible(viewer, "project.value");
+  const usableParams: PnlListParams = projectFilters ? rawParams : { year: rawParams.year, from: rawParams.from, to: rawParams.to, page: rawParams.page };
   const thisYear = kstYear(new Date());
-  const teamIds = isTeamIdShape(firstListParam(rawParams.teamId))
+  const teamIds = isTeamIdShape(firstListParam(usableParams.teamId))
     ? (await listTeams(viewer, { scope: { rows: "all", includeArchived: false } })).map((team) => team.id)
     : [];
-  const params = normalizeListParams(rawParams, { teamIds, thisYear });
+  const params = normalizeListParams(usableParams, { teamIds, thisYear });
   const { period, errors: periodErrors } = parseListPeriod(params.from, params.to);
   const range = resolveListRange({ year: params.year, ...(period ? { period } : {}) });
   const filter: ProjectListFilter = {
@@ -334,5 +340,6 @@ export async function loadPnlList(viewer: Viewer, rawParams: PnlListParams, deps
     emptyKind: listEmptyKind({ total: paging.total, userFiltered: hasFilter, visibleCount }),
     hasFilter,
     periodErrors,
+    projectFilters,
   };
 }

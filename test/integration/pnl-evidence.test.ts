@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db/client";
-import { actionLog, corpCardUsages, expenseEvidenceReviews, expenses, files, projects, quoteLines } from "@/db/schema";
+import { actionLog, corpCardUsages, evidenceRecordLinks, evidenceRecords, expenseEvidenceReviews, expenses, files, projects, quoteLines } from "@/db/schema";
 import { loadPnlEvidence, pnlEvidenceGate, type PnlEvidenceDocRowDto, type PnlEvidenceView } from "@/domain/pnl/evidence";
 import { resolvePnl } from "@/domain/pnl/load";
 import { DEFAULT_ROLE_ID, TEAM_LEAD_ROLE_ID } from "@/domain/permissions/roles";
@@ -586,5 +586,87 @@ describe("고정 근거 화면 — 줄 · 문서 금액 · 굳기 · 줄 실행�
 
     await db.update(quoteLines).set({ executionAmountKrw: 12_000_000 }).where(eq(quoteLines.id, world.fx.lines.split));
     expect(groupOf(await mustView(viewer, world.projectId), world.fx.lines.split)).toMatchObject({ costKrw: 6_000_000, remainingExecutionKrw: 4_000_000 });
+  }, 180_000);
+});
+
+// ── 13-10 Task 3 — 고정 근거 화면의 증빙 하위 행은 승인 당시 증빙 id(지금 내용 · 지금 권한, 결정 U5) ──────────────
+
+describe("고정 근거 화면 — 당시 증빙(결정 U5 · R2-1)", () => {
+  it("고정 당시 증빙 — 승인 뒤 A를 떼고 B를 붙여도 그 문서 행 항목은 A 하나, 숫자 · 굳기 그대로 / 라이브는 지금 붙임 · missingEvidence 키 없음", async () => {
+    const world = await expenseWorld();
+    const viewer = await roleC();
+    const live = rowOf(await mustView(viewer, world.projectId), world.expenseId);
+    expect(live.evidence?.map((item) => item.recordId)).toEqual([world.recordId]);
+    expect("missingEvidence" in live).toBe(false);
+    await approve(world);
+
+    await db.update(evidenceRecordLinks).set({ detachedAt: new Date(), detachedBy: world.manager.id, detachReason: "다른 건 증빙" }).where(eq(evidenceRecordLinks.id, world.linkId));
+    const recordB = await insertRecordFixture(world.manager, { supplyKrw: 1_000_000, vatKrw: 100_000, nameOnDocument: "나중 증빙" });
+    await insertLinkFixture({ recordId: recordB, ownerId: world.expenseId, attachedBy: world.manager.id });
+
+    const row = rowOf(await mustView(viewer, world.projectId), world.expenseId);
+    expect(row.evidence?.map((item) => item.recordId)).toEqual([world.recordId]);
+    expect(row.evidence?.map((item) => item.supplyKrw)).toEqual([1_000_000]);
+    expect(row).toMatchObject({ tier: live.tier, amountKrw: live.amountKrw, hiddenEvidence: 0 });
+    expect("missingEvidence" in row).toBe(false);
+  }, 180_000);
+
+  it("당시 증빙 지금 내용 — 승인 뒤 A 기록의 공급가를 바꾸면 하위 항목은 지금 값, 문서 행 금액은 트레이스 그대로", async () => {
+    const world = await expenseWorld();
+    const viewer = await roleC();
+    await approve(world);
+    const before = rowOf(await mustView(viewer, world.projectId), world.expenseId);
+    await db.update(evidenceRecords).set({ supplyKrw: 900_000, vatKrw: 90_000, totalKrw: 990_000 }).where(eq(evidenceRecords.id, world.recordId));
+
+    const row = rowOf(await mustView(viewer, world.projectId), world.expenseId);
+    expect(row.evidence?.map((item) => [item.recordId, item.supplyKrw])).toEqual([[world.recordId, 900_000]]);
+    expect(row.amountKrw).toBe(before.amountKrw);
+  }, 180_000);
+
+  it("지금 없는 증빙 — 승인 뒤 A 기록 행을 지우면 missingEvidence 1 · 항목에 A 없음 · hiddenEvidence는 그대로", async () => {
+    const world = await expenseWorld();
+    const viewer = await roleC();
+    await approve(world);
+    const before = rowOf(await mustView(viewer, world.projectId), world.expenseId);
+    await db.delete(evidenceRecordLinks).where(eq(evidenceRecordLinks.evidenceRecordId, world.recordId));
+    await db.delete(evidenceRecords).where(eq(evidenceRecords.id, world.recordId));
+
+    const row = rowOf(await mustView(viewer, world.projectId), world.expenseId);
+    expect(row.missingEvidence).toBe(1);
+    expect(row.evidence).toEqual([]);
+    expect(row.hiddenEvidence).toBe(before.hiddenEvidence);
+  }, 180_000);
+
+  it("당시 증빙 비공개 — 지금 보는 사람 거름에 걸리는 A는 항목 0 · hiddenEvidence 1 · missingEvidence 키 없음", async () => {
+    const world = await expenseWorld();
+    await approve(world);
+    await db.update(evidenceRecords).set({ evidenceType: PRIVATE_TYPE }).where(eq(evidenceRecords.id, world.recordId));
+    const teamViewer = await personWith({ viewScope: "team", teamName: "기획1팀" });
+
+    const row = rowOf(await mustView(teamViewer, world.projectId), world.expenseId);
+    expect(row.evidence).toEqual([]);
+    expect(row.hiddenEvidence).toBe(1);
+    expect("missingEvidence" in row).toBe(false);
+  }, 180_000);
+
+  it("당시 구매 요청 증빙 — 승인 뒤 요청에서 떼도 카드 행에 그 증빙 항목 · missingEvidence 없음, 요청이 범위 밖이면 항목 0 · 숨김 0 · missingEvidence 없음", async () => {
+    const world = await expenseWorld();
+    const requestId = await cardFromPurchaseRequest(world.cardId);
+    const record = await insertRecordFixture(world.manager, { supplyKrw: 90_000, vatKrw: 9_000, nameOnDocument: "쿠팡" });
+    const requestLink = await insertLinkFixture({ recordId: record, ownerKind: "purchase_request", ownerId: requestId, attachedBy: world.manager.id });
+    await approve(world);
+    await db.update(evidenceRecordLinks).set({ detachedAt: new Date(), detachedBy: world.manager.id, detachReason: "다른 건 증빙" }).where(eq(evidenceRecordLinks.id, requestLink));
+
+    const inScope = rowOf(await mustView(await roleC(), world.projectId), world.cardId);
+    expect(inScope.tier).toBe("proven");
+    expect(inScope.evidence?.map((item) => item.recordId)).toEqual([record]);
+    expect("missingEvidence" in inScope).toBe(false);
+
+    // 카드를 등록한 PM이 팀 범위 C 계급으로 본다 — 자기 카드는 보이고 남의 구매 요청은 범위 밖.
+    const outside: Viewer = { id: world.pm.id, roleId: await roleWith({ viewScope: "team" }) };
+    const row = rowOf(await mustView(outside, world.projectId), world.cardId);
+    expect(row.evidence).toEqual([]);
+    expect(row.hiddenEvidence).toBe(0);
+    expect("missingEvidence" in row).toBe(false);
   }, 180_000);
 });

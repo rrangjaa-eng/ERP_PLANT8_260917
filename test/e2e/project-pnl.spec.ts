@@ -1,9 +1,15 @@
-import { test, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { test, expect, type Locator } from "@playwright/test";
+import { db } from "@/db/client";
+import { projects, quoteLines } from "@/db/schema";
+import { reopenCompletedProject } from "@/domain/settlements/reopen";
 import { setupExpenseProject } from "@/test/integration/fixtures/expenses";
 import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence } from "@/test/integration/fixtures/payments";
 import { linkCardUsage } from "@/test/integration/fixtures/settlements";
+import { approve, expenseWorld, instanceOf, invalidateExpenseEvidence } from "@/test/integration/fixtures/pnl-snapshot";
 import { makeEvidenceViewer, orphanCurrentDocs } from "./pnl-evidence-helpers";
-import { login, makeViewer, pnlBlock, pnlProject, projectWithConfirmedCost, setProjectStatus, tokenAsColor, valueOf } from "./project-pnl-helpers";
+import { krw, login, makeViewer, pnlBlock, pnlProject, projectWithConfirmedCost, setProjectStatus, tokenAsColor, valueOf } from "./project-pnl-helpers";
 
 // 13-03(PL-01 · PL-02 · PL-05 · PL-06) — 프로젝트 상세 손익 블록 S1(UI-SPEC §S1). 수익금 = 매출 기준 − 확정 비용(결정 U2),
 // 줄 1 순서 `견적 · 확정 비용 · 수익금 · 예상 비용`(결정 P18). 계급 A(손익 보기 없음)는 블록이 DOM에 없다(T-13-13).
@@ -234,5 +240,100 @@ test.describe("S1 숫자 링크 (13-06)", () => {
     await expect(pnlBlock(page)).toBeVisible();
     expect(await page.locator('main a[href^="/pnl/"]').count()).toBe(0);
     expect(await pnlBlock(page).locator("a").count()).toBe(0);
+  });
+});
+
+// 13-10(PL-04) — 정산 최종 승인 때 굳힌 값을 화면이 읽는다. 승인 뒤 변화는 숫자를 바꾸지 않고 `승인 이후 변경 있음`으로만(결정 R10 · P8),
+// 지금 확정 비용 금액은 근거 보기(C)에게만, 목록에는 변경 표시가 없다(결정 Q8). 픽스처: 13-10 통합(증빙 붙은 지출결의 · 분할 · 카드).
+test.describe("손익 고정 (13-10)", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+  test.setTimeout(240_000);
+
+  // 픽스처가 발행 1,000,000을 넣어 매출 기준은 발행 합계다.
+  const LIVE_BASIS = "공급가액 · 매출 기준 발행 합계 1,000,000";
+  const FROZEN_BASIS = /^공급가액 · 매출 기준 발행 합계 1,000,000 · 정산 승인 \d{4}-\d{2}-\d{2} 고정$/;
+  const NUMBER_KEYS = ["quote", "confirmed", "profit", "expected"] as const;
+  const numbersOf = async (block: Locator) => Promise.all(NUMBER_KEYS.map((key) => valueOf(block, key)));
+
+  test("「고정 줄」 · 「승인 이후 변경 있음 B 금액 없음」 · 「C 지금 확정 비용」 — 승인 뒤 증빙 무효에도 네 숫자는 승인 때 값, 근거 화면도 같은 변경 줄", async ({ page }) => {
+    const world = await expenseWorld();
+    await approve(world);
+    const viewerB = await makeViewer({ pnl: true });
+    const viewerC = await makeEvidenceViewer();
+
+    await login(page, viewerC);
+    await page.goto(`/projects/${world.projectId}`);
+    const frozenBlock = pnlBlock(page);
+    await expect(frozenBlock.locator("[data-pnl-line='basis']")).toHaveText(FROZEN_BASIS);
+    await expect(frozenBlock.locator("[data-pnl-line='change']")).toHaveCount(0);
+    const atApproval = await numbersOf(frozenBlock);
+
+    await invalidateExpenseEvidence(world);
+
+    await page.reload();
+    const block = pnlBlock(page);
+    await expect(block.locator("[data-pnl-line='basis']")).toHaveText(FROZEN_BASIS);
+    expect(await numbersOf(block)).toEqual(atApproval);
+    const changeC = block.locator("[data-pnl-line='change']");
+    await expect(changeC).toHaveText(/^승인 이후 변경 있음 · 지금 확정 비용 [\d,]+$/);
+    const changeText = await changeC.innerText();
+    expect(krw(changeText.split("지금 확정 비용 ")[1] ?? "")).toBeLessThan(atApproval[1] ?? 0);
+
+    await page.goto(`/pnl/${world.projectId}`);
+    await expect(pnlBlock(page).locator("[data-pnl-line='change']")).toHaveText(changeText);
+
+    await page.context().clearCookies();
+    await login(page, viewerB);
+    await page.goto(`/projects/${world.projectId}`);
+    const blockB = pnlBlock(page);
+    await expect(blockB.locator("[data-pnl-line='basis']")).toHaveText(FROZEN_BASIS);
+    await expect(blockB.locator("[data-pnl-line='change']")).toHaveText("승인 이후 변경 있음");
+    await expect(blockB).not.toContainText("지금 확정 비용");
+  });
+
+  test("「고정 남은 실행가」 — 근거 화면 분할 줄 그룹 머리글은 트레이스 실행가 − 문서 합, 승인 뒤 견적 줄 실행가를 바꿔도 그대로", async ({ page }) => {
+    // 분할 줄 실행가 10,000,000 · 승인 지출결의 6,000,000(플랜 사례 1,000,000 · 600,000의 10배 꼴 — 13-10 통합 픽스처).
+    const world = await expenseWorld();
+    await approve(world);
+    await login(page, await makeEvidenceViewer());
+
+    await page.goto(`/pnl/${world.projectId}`);
+    await expect(page.getByText("남은 실행가 4,000,000", { exact: false })).toHaveCount(1);
+
+    await db.update(quoteLines).set({ executionAmountKrw: 12_000_000 }).where(eq(quoteLines.id, world.fx.lines.split));
+    await page.reload();
+    await expect(page.getByText("남은 실행가 4,000,000", { exact: false })).toHaveCount(1);
+    await expect(page.getByText("남은 실행가 6,000,000", { exact: false })).toHaveCount(0);
+  });
+
+  test("「되돌리기 뒤 고정 없음」 — 완료를 되돌리면 기준 줄에 고정 문구가 없다", async ({ page }) => {
+    const world = await expenseWorld();
+    await approve(world);
+    await login(page, await makeEvidenceViewer());
+    await page.goto(`/projects/${world.projectId}`);
+    await expect(pnlBlock(page).locator("[data-pnl-line='basis']")).toHaveText(FROZEN_BASIS);
+
+    await reopenCompletedProject(world.ceo, { projectId: world.projectId, reason: "정산 금액 다시 확인", expectedInstanceVersion: (await instanceOf(world.documentId)).version });
+
+    await page.reload();
+    const block = pnlBlock(page);
+    await expect(block.locator("[data-pnl-line='basis']")).toHaveText(LIVE_BASIS);
+    await expect(block.locator("[data-pnl-line='change']")).toHaveCount(0);
+  });
+
+  test("「목록 변경 표시 없음」 — 승인 뒤 증빙 무효인 고정 프로젝트도 `/pnl` 행에는 `승인 이후 변경 있음`이 없다", async ({ page }) => {
+    const world = await expenseWorld();
+    await approve(world);
+    await invalidateExpenseEvidence(world);
+    const tag = `PF${randomUUID().slice(0, 8)}`;
+    const name = `${tag} 고정목록-${randomUUID().slice(0, 6)}`;
+    await db.update(projects).set({ name }).where(eq(projects.id, world.projectId));
+
+    await login(page, await makeEvidenceViewer());
+    expect((await page.goto(`/pnl?q=${tag}&year=all`))?.status()).toBe(200);
+    const row = page.locator("main table tbody tr:not([class*='collapsedRow'])", { hasText: name });
+    await expect(row).toHaveCount(1);
+    await expect(row).not.toContainText("승인 이후 변경 있음");
+    await expect(page.locator("main")).not.toContainText("승인 이후 변경 있음");
   });
 });

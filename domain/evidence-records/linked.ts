@@ -10,7 +10,7 @@ import { canSeePurchaseRequest, purchaseRequestReadScope } from "@/domain/purcha
 import type { Viewer } from "@/domain/viewer";
 import { UserFacingError } from "@/lib/actions/user-facing-error";
 import { kstDateOf } from "@/lib/kst-date";
-import { listLinkedEvidenceRows, listLiveLinksWithRecords, type LinkedEvidenceRow, type LiveLinkWithRecord } from "@/repositories/evidence-record-links";
+import { listLinkedEvidenceRows, listLinksWithRecordsByOwnerRecords, listLiveLinksWithRecords, type LinkedEvidenceRow, type LiveLinkWithRecord } from "@/repositories/evidence-record-links";
 import { filterPurchaseRequestIdsInScope } from "@/repositories/purchase-requests";
 
 // 06.1-06(E21): 문서 「증빙」 섹션의 붙은 증빙 기록 읽기 행. 문서 읽기 판정(지출결의 05 canSee · 구매 요청 06 listAccess 범위)을 통과하지 못하면
@@ -200,4 +200,29 @@ export async function listLinkedEvidenceByOwners(
     input.kind === "purchase_request" ? await filterPurchaseRequestIdsInScope(viewer, { ids: input.ids, scope: await purchaseRequestReadScope(viewer) }) : [...input.ids];
   const rows = await listLiveLinksWithRecords(viewer, { ownerKind: input.kind, ownerIds: ids });
   return projectLinkedSupplyRows(viewer, ids, [...rows].sort((a, b) => a.attachedAt.getTime() - b.attachedAt.getTime()));
+}
+
+export type FrozenSupplyEvidence = LinkedSupplyEvidence & { missing: 0 | 1 };
+
+// 13-10(결정 U5 · R2-1): 고정 근거 화면 — 주인마다 승인 당시 붙어 있던 기록 id(그 주인 몫만)로 읽은 행을 13-05와 같은 투영에 넘긴다(지금 내용 ·
+// 지금 권한). 구매 요청은 같은 읽기 범위로 먼저 거르고 걸러진 주인은 결과 키 · 숨김 · 없음 표시 어디에도 넣지 않는다. 요청한 id 가운데 기록 행이
+// 돌아오지 않은 것이 있으면 missing 1(지금 없는 증빙).
+export async function listFrozenEvidenceByOwners(
+  viewer: Viewer,
+  input: { kind: "expense" | "corp_card_usage" | "purchase_request"; recordIdsByOwner: Readonly<Record<string, readonly string[]>> },
+): Promise<Record<string, FrozenSupplyEvidence>> {
+  const owners = Object.keys(input.recordIdsByOwner);
+  if (owners.length === 0) return {};
+  const ids =
+    input.kind === "purchase_request" ? await filterPurchaseRequestIdsInScope(viewer, { ids: owners, scope: await purchaseRequestReadScope(viewer) }) : owners;
+  const pairs = ids.flatMap((ownerId) => (input.recordIdsByOwner[ownerId] ?? []).map((recordId) => ({ ownerId, recordId })));
+  const rows = await listLinksWithRecordsByOwnerRecords(viewer, { ownerKind: input.kind, pairs });
+  const projected = await projectLinkedSupplyRows(viewer, ids, [...rows].sort((a, b) => a.attachedAt.getTime() - b.attachedAt.getTime()));
+  const result: Record<string, FrozenSupplyEvidence> = {};
+  for (const ownerId of ids) {
+    const found = new Set(rows.flatMap((row) => (row.ownerId === ownerId ? [row.recordId] : [])));
+    const missing = (input.recordIdsByOwner[ownerId] ?? []).some((recordId) => !found.has(recordId)) ? 1 : 0;
+    result[ownerId] = { ...(projected[ownerId] ?? { items: [], hidden: 0 }), missing };
+  }
+  return result;
 }

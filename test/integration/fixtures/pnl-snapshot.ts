@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import { expect } from "vitest";
 import { db } from "@/db/client";
 import { approvalInstances, corpCardUsages, expenses, files, projectPnlSnapshots, projects, purchaseRequests, quoteLines, quoteRevisions } from "@/db/schema";
 import { PURGE_FLAG_TABLES } from "@/domain/cutover/tables";
@@ -28,12 +27,12 @@ import { makePerson, teamIdByName } from "../approvals-fixtures";
 import { createIntakeManager, insertLinkFixture, insertRecordFixture } from "./evidence";
 import { FIXTURE_AFTER_END, setupExpenseProject, submitReadyDraft, testVendorAccount, type ExpenseFixture } from "./expenses";
 import { placeInFundDivision } from "./fund-scope";
-import { approvedExpenseWithEvidence } from "./payments";
+import { approvedExpenseWithEvidence, approveMgmtStepIfHeld } from "./payments";
 import { type PurchaseFx } from "./purchase-requests";
 import { issueRevenue, linkCardUsage, makeSettlementPeople, setupSettlementProject, type SettlementFixture, type SettlementPeople } from "./settlements";
 
 // 13-10(PL-04) 손익 스냅샷 통합 픽스처 — 정산 상태까지 가는 프로젝트(지출결의 · 카드 · 구매 요청)와 스냅샷 행 · 트레이스 읽기.
-// 상태 · 문서는 도메인 함수로 만든다(증빙 붙임 · 기록은 06.1 픽스처 그대로).
+// 상태 · 문서는 도메인 함수로 만든다(증빙 붙임 · 기록은 06.1 픽스처 그대로). E2E도 import하므로 vitest를 들이지 않는다.
 
 export type SettlingWorld = { pm: Viewer; ceo: Viewer; projectId: string; documentId: string; instanceId: string; version: number };
 
@@ -46,13 +45,16 @@ export async function approvedInstallment(fx: ExpenseFixture, lineId: string, am
   const sent = await submitReadyDraft(fx.pm, expenseId);
   if (sent.kind !== "submitted") throw new Error("제출 안 됨");
   const first = await approveDocument(fx.lead, { instanceId: sent.instanceId, expectedVersion: sent.version });
-  await approveDocument(fx.ceo, { instanceId: sent.instanceId, expectedVersion: first.version });
+  // E2E 공유 DB에서 경영관리본부 책임자가 서 있으면 ③단이 살아난다 — payments 픽스처와 같은 길로 넘긴다.
+  const beforeCeo = await approveMgmtStepIfHeld(fx, expenseId, sent.instanceId, first.version);
+  await approveDocument(fx.ceo, { instanceId: sent.instanceId, expectedVersion: beforeCeo });
   return expenseId;
 }
 
 // 자동 정산(종료일 다음 날) → 담당 PM이 정산 결재를 올린다(문서 id = 프로젝트 id).
 export async function settleAndSubmit(pm: Viewer, ceo: Viewer, projectId: string): Promise<SettlingWorld> {
-  expect(await applyAutoSettlement({ projectIds: [projectId] }, { now: () => FIXTURE_AFTER_END })).toEqual([projectId]);
+  const settled = await applyAutoSettlement({ projectIds: [projectId] }, { now: () => FIXTURE_AFTER_END });
+  if (settled.length !== 1 || settled[0] !== projectId) throw new Error("자동 정산 안 됨");
   const sent = await submitSettlement(pm, { projectId });
   if (sent.kind !== "submitted") throw new Error("정산 올리기 안 됨");
   return { pm, ceo, projectId, documentId: sent.documentId, instanceId: sent.instanceId, version: sent.version };

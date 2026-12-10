@@ -46,7 +46,7 @@ async function versionOf(expenseId: string): Promise<number> {
 // E2E는 DB 하나를 모든 스펙이 같이 쓴다 — 다른 스펙이 경영관리본부 책임자를 세우면(leave-org makeMgmtHead) 지출결의 ③단(본부 책임자)이 살아나
 // 팀장 다음 담당이 대표가 아니다. 그때만 그 자리에 설 책임자를 하나 더 세워 ③단을 넘긴다(본부 칸에는 자리 판정이 없어 후보가 여럿이어도 된다).
 // 통합 시험(책임자 없음)에서는 대표가 바로 담당이라 이 길을 타지 않는다.
-async function approveMgmtStepIfHeld(fx: ExpenseFixture, expenseId: string, instanceId: string, version: number): Promise<number> {
+export async function approveMgmtStepIfHeld(fx: ExpenseFixture, expenseId: string, instanceId: string, version: number): Promise<number> {
   const ceoView = await getApprovalView(fx.ceo, { kind: EXPENSE_DOCUMENT_KIND, documentId: expenseId });
   if (ceoView?.actions.includes("approve")) return version;
   const mgmtTeam = (await listTeams(SYSTEM_VIEWER)).find((candidate) => candidate.name === "경영관리팀");

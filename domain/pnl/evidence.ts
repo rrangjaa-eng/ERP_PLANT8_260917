@@ -9,10 +9,11 @@ import { PROJECT_PROFIT_RATE_THRESHOLD } from "@/domain/settings/keys";
 import { diffKrw, sumKrw } from "@/domain/money";
 import type { PnlDocTrace, PnlLineTrace, PnlResult, PnlTier } from "@/domain/pnl/cost";
 import { pnlAccess, pnlDocVisibility, toPnlSummaryDto, type PnlDocRef, type PnlSummaryDto } from "@/domain/pnl/access";
-import { changedSinceFrozenOf, frozenMarkOf, resolvePnl, type ResolvedPnl } from "@/domain/pnl/load";
+import { changedSinceFrozenOf, frozenMarkOf, PNL_READ_CHUNK, resolvePnl, type ResolvedPnl } from "@/domain/pnl/load";
+import type { PnlSnapshotDoc } from "@/domain/pnl/trace";
 import { clampPage, LIST_PAGE_SIZE, pageCountFrom } from "@/lib/paging";
 import { fileVisibilityFor } from "@/domain/evidence/private-files";
-import { listLinkedEvidenceByOwners, type EvidenceLinkedSupplyItemDto, type LinkedSupplyEvidence } from "@/domain/evidence-records/linked";
+import { listFrozenEvidenceByOwners, listLinkedEvidenceByOwners, type EvidenceLinkedSupplyItemDto, type LinkedSupplyEvidence } from "@/domain/evidence-records/linked";
 import { resolveEvidenceStatus, type EvidenceStatus } from "@/domain/evidence-reviews";
 import { listReviewStatusByExpenses } from "@/repositories/expense-evidence-reviews";
 import { listAliveByOwners } from "@/repositories/files";
@@ -149,7 +150,23 @@ function docRefsOf(traces: readonly PnlDocTrace[]): PnlDocRef[] {
 
 type RowBuild = { trace: PnlDocTrace; detail: PnlDocDetail | undefined };
 
-type DocEvidence = { items: Partial<EvidenceLinkedSupplyItemDto>[]; hidden: 0 | 1; fileCount: number; status?: EvidenceStatus };
+type DocEvidence = { items: Partial<EvidenceLinkedSupplyItemDto>[]; hidden: 0 | 1; fileCount: number; status?: EvidenceStatus; missing?: 1 };
+
+type FrozenDocs = ReadonlyMap<string, PnlSnapshotDoc>;
+type OwnerKind = "expense" | "corp_card_usage" | "purchase_request";
+type SupplyEvidence = LinkedSupplyEvidence & { missing?: 0 | 1 };
+
+// 고정(13-10 결정 U5 · R2-1): 주인 종류마다 그 주인 몫 당시 기록 id로 한 번(주인이 PNL_READ_CHUNK보다 많으면 잘라 차례로, /plan-ceo-review R3-3).
+// 라이브: 13-05 지금 붙임 읽기 그대로.
+async function supplyEvidence(viewer: Viewer, kind: OwnerKind, ids: readonly string[], recordIdsOf: ((id: string) => readonly string[]) | null): Promise<Record<string, SupplyEvidence>> {
+  if (!recordIdsOf) return listLinkedEvidenceByOwners(viewer, { kind, ids });
+  const out: Record<string, SupplyEvidence> = {};
+  for (let start = 0; start < ids.length; start += PNL_READ_CHUNK) {
+    const chunk = ids.slice(start, start + PNL_READ_CHUNK);
+    Object.assign(out, await listFrozenEvidenceByOwners(viewer, { kind, recordIdsByOwner: Object.fromEntries(chunk.map((id) => [id, recordIdsOf(id)])) }));
+  }
+  return out;
+}
 
 const NO_EVIDENCE: DocEvidence = { items: [], hidden: 0, fileCount: 0 };
 const NO_LINKS: LinkedSupplyEvidence = { items: [], hidden: 0 };
@@ -160,16 +177,22 @@ const uniqueIds = (ids: readonly (string | null | undefined)[]): string[] => [..
  * 그리는 문서 행의 증빙 — 종류마다 한 번씩 읽는다(문서마다 따로 읽지 않는다). 숨김은 있음 표시 0 · 1(연결 ∨ 05 파일 — 더하지 않는다, Codex r2 새 2 · r3 #1),
  * 05 파일은 보이는 것만 센다(지출결의는 문서 증빙 종류 값마다 fileVisibilityFor 한 번 — 결재 시트 선례). 확인 낱말의 「증빙 있음」은 거름 전 존재.
  */
-async function docEvidence(viewer: Viewer, builds: readonly RowBuild[]): Promise<Map<string, DocEvidence>> {
+async function docEvidence(viewer: Viewer, builds: readonly RowBuild[], frozen: FrozenDocs | null): Promise<Map<string, DocEvidence>> {
   const expenseBuilds = builds.filter((build) => build.trace.kind === "expense" && build.trace.docId);
   const cardBuilds = builds.filter((build) => build.trace.kind === "card" && build.trace.docId);
   const expenseIds = uniqueIds(expenseBuilds.map((build) => build.trace.docId));
   const cardIds = uniqueIds(cardBuilds.map((build) => build.trace.docId));
-  const requestIds = uniqueIds(cardBuilds.map((build) => build.detail?.purchaseRequestId));
+  // 고정이면 원 구매 요청은 트레이스 항목의 purchaseRequestId, 그 몫 id는 requestEvidenceRecordIds(카드 자기 몫과 섞지 않는다 — R2-1).
+  const requestOf = (build: RowBuild): string | null | undefined => (frozen ? frozen.get(build.trace.docId ?? "")?.purchaseRequestId : build.detail?.purchaseRequestId);
+  const requestIds = uniqueIds(cardBuilds.map(requestOf));
+  const requestRecords = new Map(
+    frozen ? [...frozen.values()].flatMap((doc) => (doc.purchaseRequestId ? [[doc.purchaseRequestId, doc.requestEvidenceRecordIds ?? []] as const] : [])) : [],
+  );
+  const ownRecords = frozen ? (id: string) => frozen.get(id)?.evidenceRecordIds ?? [] : null;
   const [expenseLinks, cardLinks, requestLinks, expenseFiles, cardFiles, reviews] = await Promise.all([
-    listLinkedEvidenceByOwners(viewer, { kind: "expense", ids: expenseIds }),
-    listLinkedEvidenceByOwners(viewer, { kind: "corp_card_usage", ids: cardIds }),
-    listLinkedEvidenceByOwners(viewer, { kind: "purchase_request", ids: requestIds }),
+    supplyEvidence(viewer, "expense", expenseIds, ownRecords),
+    supplyEvidence(viewer, "corp_card_usage", cardIds, ownRecords),
+    supplyEvidence(viewer, "purchase_request", requestIds, frozen ? (id) => requestRecords.get(id) ?? [] : null),
     listAliveByOwners(viewer, { ownerKind: "expense", ownerIds: expenseIds }),
     listAliveByOwners(viewer, { ownerKind: "corp_card_usage", ownerIds: cardIds }),
     listReviewStatusByExpenses(viewer, expenseIds),
@@ -182,7 +205,7 @@ async function docEvidence(viewer: Viewer, builds: readonly RowBuild[]): Promise
   const result = new Map<string, DocEvidence>();
   for (const { trace, detail } of expenseBuilds) {
     const id = trace.docId ?? "";
-    const links = expenseLinks[id] ?? NO_LINKS;
+    const links: SupplyEvidence = expenseLinks[id] ?? NO_LINKS;
     const ownFiles = expenseFiles.filter((file) => file.ownerId === id);
     const visibility = visibilities.get(detail?.evidenceType ?? null);
     const visibleFiles = visibility ? ownFiles.filter((file) => visibility.visible(file)) : ownFiles;
@@ -193,17 +216,20 @@ async function docEvidence(viewer: Viewer, builds: readonly RowBuild[]): Promise
       hidden: links.hidden === 1 || visibleFiles.length < ownFiles.length ? 1 : 0,
       fileCount: visibleFiles.length,
       ...(hasEvidence ? { status: resolveEvidenceStatus({ hasEvidence, prepaid: detail?.prepaid ?? false, review: review ? { status: review } : null }) } : {}),
+      ...(links.missing === 1 ? { missing: 1 as const } : {}),
     });
   }
-  for (const { trace, detail } of cardBuilds) {
-    const id = trace.docId ?? "";
-    const own = cardLinks[id] ?? NO_LINKS;
-    // 범위 밖 구매 요청은 결과에 키가 없다 — 그 증빙은 항목에도 숨김 표시에도 들어가지 않는다.
-    const requested = detail?.purchaseRequestId ? (requestLinks[detail.purchaseRequestId] ?? NO_LINKS) : NO_LINKS;
+  for (const build of cardBuilds) {
+    const id = build.trace.docId ?? "";
+    const own: SupplyEvidence = cardLinks[id] ?? NO_LINKS;
+    // 범위 밖 구매 요청은 결과에 키가 없다 — 그 증빙은 항목에도 숨김 · 없음 표시에도 들어가지 않는다.
+    const requestId = requestOf(build);
+    const requested: SupplyEvidence = requestId ? (requestLinks[requestId] ?? NO_LINKS) : NO_LINKS;
     result.set(id, {
       items: [...own.items, ...requested.items],
       hidden: own.hidden === 1 || requested.hidden === 1 ? 1 : 0,
       fileCount: cardFiles.filter((file) => file.ownerId === id).length,
+      ...(own.missing === 1 || requested.missing === 1 ? { missing: 1 as const } : {}),
     });
   }
   return result;
@@ -222,6 +248,7 @@ function rowSource({ trace, detail }: RowBuild, evidence: DocEvidence): DocRowSo
     href: trace.kind === "expense" && trace.docId ? `/expenses/${trace.docId}` : null,
     vendorName: detail?.vendorName ?? null,
     ...(evidence.status ? { evidenceStatus: evidence.status } : {}),
+    ...(evidence.missing ? { missingEvidence: evidence.missing } : {}),
   };
 }
 
@@ -331,7 +358,10 @@ export async function loadPnlEvidence(viewer: Viewer, projectId: string, opts: {
   const orphanHidden = result.orphanDocs.length - orphanVisible.length;
   const orphanRows = tier === null ? orphanVisible.map(buildOf) : [];
   // 증빙은 이 쪽에 그리는 문서 행만 읽는다(쪽 행 + 계산 불가 그룹).
-  const evidence = await docEvidence(viewer, [...pageSlots.flatMap((slot) => (slot.row ? [slot.row] : [])), ...orphanRows]);
+  const frozenDocs = resolved.frozen?.trace
+    ? new Map([...resolved.frozen.trace.lines.flatMap((line) => line.docs), ...resolved.frozen.trace.orphanDocs].flatMap((doc) => (doc.docId ? [[doc.docId, doc] as const] : [])))
+    : null;
+  const evidence = await docEvidence(viewer, [...pageSlots.flatMap((slot) => (slot.row ? [slot.row] : [])), ...orphanRows], frozenDocs);
 
   const groupSources: GroupSource[] = [];
   for (const [lineIndex, build] of lineBuilds.entries()) {

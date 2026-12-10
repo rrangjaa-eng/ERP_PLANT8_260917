@@ -18,6 +18,7 @@ import {
   quoteLines,
   settingsSimple,
   settlementApprovals,
+  projectPnlSnapshots,
   uploadIntents,
 } from "@/db/schema";
 import { SYSTEM_VIEWER, type Viewer } from "@/domain/viewer";
@@ -297,7 +298,10 @@ async function fillNonSourceTables(ctx: WriterCtx, written: { projectId: string;
     createdBy: by,
     expiresAt: new Date(Date.now() + 3_600_000),
   });
-  await db.insert(settlementApprovals).values({ projectId, drafterId: by });
+  const [settlement] = await db.insert(settlementApprovals).values({ projectId, drafterId: by }).returning({ id: settlementApprovals.id });
+  if (!settlement) throw new Error("정산 문서를 만들지 못했습니다");
+  // 13-02: 불변 트리거가 있는 스냅샷 표 — apply가 같은 tx에서 삭제 허용 설정을 켜야 비워진다.
+  await db.insert(projectPnlSnapshots).values({ projectId, settlementApprovalId: settlement.id, round: 1, resultKind: "no_revision", uncomputableCount: 1, excludedKrw: 0, trace: {}, formulaVersion: 1, takenBy: by });
   await db.insert(projectMembers).values({ projectId, userId: by, addedBy: by });
   await db.insert(projectDocuments).values({ projectId, kind: "other", createdBy: by });
   await db.insert(projectBudgetEntries).values({ projectId, reason: "manual", deltaKrw: 1, memo: "시험", createdBy: by });

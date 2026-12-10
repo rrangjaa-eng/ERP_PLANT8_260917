@@ -304,9 +304,14 @@ function shownResultOf(resolved: ResolvedPnl): PnlResult {
 
 /**
  * 근거 화면 로더. 문턱(pnlEvidenceGate) → resolvePnl 트레이스 → 문서 보임(pnlDocVisibility) → 문서 상세 → 키 투영 DTO.
- * `tier`가 목록 밖이면 전체, `page`는 1..마지막으로 묶는다. 계산 불가 그룹은 쪽 나눔 밖(모든 쪽에 같이 싣는다)이고 굳기에 들지 않아 `전체`에만 있다.
+ * `tier`가 목록 밖이면 전체, `page`는 1..마지막으로 묶는다. deps.chunkSize = 문서 상세 나눠 읽기 크기 — 시험만 바꾼다(기본 PNL_READ_CHUNK). 계산 불가 그룹은 쪽 나눔 밖(모든 쪽에 같이 싣는다)이고 굳기에 들지 않아 `전체`에만 있다.
  */
-export async function loadPnlEvidence(viewer: Viewer, projectId: string, opts: { tier?: string; page?: string | number } = {}): Promise<PnlEvidenceView | null> {
+export async function loadPnlEvidence(
+  viewer: Viewer,
+  projectId: string,
+  opts: { tier?: string; page?: string | number } = {},
+  deps?: { chunkSize?: number },
+): Promise<PnlEvidenceView | null> {
   const project = await pnlEvidenceGate(viewer, projectId);
   if (!project) return null;
   // `고정 전`은 투영 전 상태로 판정한다 — project.value를 못 보면 ProjectDto에 status 키가 없다(S1 loadProjectPnl과 같은 행 읽기).
@@ -321,14 +326,16 @@ export async function loadPnlEvidence(viewer: Viewer, projectId: string, opts: {
   const seen = await pnlDocVisibility(viewer, docRefsOf(allTraces));
   const visibleDoc = (trace: PnlDocTrace) => trace.kind === "line" || (trace.docId !== null && seen.has(trace.docId));
   const visibleRefs = docRefsOf(allTraces.filter(visibleDoc));
-  const details = new Map(
-    (
-      await listPnlDocDetails(viewer, {
-        expenseIds: visibleRefs.flatMap((ref) => (ref.kind === "expense" ? [ref.id] : [])),
-        cardIds: visibleRefs.flatMap((ref) => (ref.kind === "card" ? [ref.id] : [])),
-      })
-    ).map((detail) => [detail.id, detail]),
-  );
+  // 문서 상세는 종류마다 청크 크기씩 나눠 읽는다 — 보이는 문서가 PNL_READ_CHUNK보다 많아도 리포지토리 상한(RangeError)에 걸리지 않게(/review R1).
+  const chunkSize = deps?.chunkSize ?? PNL_READ_CHUNK;
+  const details = new Map<string, PnlDocDetail>();
+  for (const kind of ["expense", "card"] as const) {
+    const ids = [...new Set(visibleRefs.flatMap((ref) => (ref.kind === kind ? [ref.id] : [])))];
+    for (const chunk of chunked(ids, chunkSize)) {
+      const input = kind === "expense" ? { expenseIds: chunk, cardIds: [] } : { expenseIds: [], cardIds: chunk };
+      for (const detail of await listPnlDocDetails(viewer, input)) details.set(detail.id, detail);
+    }
+  }
   const buildOf = (trace: PnlDocTrace): RowBuild => ({ trace, detail: trace.docId ? details.get(trace.docId) : undefined });
 
   const tier = tierOf(opts.tier === undefined ? undefined : String(opts.tier));

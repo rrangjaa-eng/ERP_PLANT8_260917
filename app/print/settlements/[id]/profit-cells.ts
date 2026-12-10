@@ -1,5 +1,6 @@
 import type { PnlSummaryDto } from "@/domain/pnl/access";
 import { formatKrw, formatPercent } from "@/lib/format-number";
+import { basisLine, changeLine } from "@/app/(app)/pnl/_components/pnl-lines";
 
 // 07.4-03 D-7402 · 디자인 검토 B3: 정산서 손익 네 칸 값 글자 한 곳. 값은 loadProjectPnl이 준 DTO 그대로(다시 세지 않는다 — 13-04 E4).
 // `확정 실행가` 칸 = 확정 비용(결정 P1), 라벨 넷 · 순서는 인쇄 계약 그대로.
@@ -26,4 +27,13 @@ export function profitCells(dto: PnlSummaryDto): ProfitCell[] {
     return [...known, profit, { label: "수익률", text: `계산 불가 · ${reason}`, note: true }];
   }
   return [...known, profit, { label: "수익률", text: formatPercent(dto.profitRatePct), note: false }];
+}
+
+/**
+ * 칸 아래 표지 줄(/review R5) — 상세 S1 줄 3 · 줄 4와 같은 글자(pnl-lines.ts basisLine · changeLine, 새 문구 없음).
+ * 칸이 정산 승인 때 고정 값이면 ` · 정산 승인 {날짜} 고정`, 완료인데 스냅샷이 없으면 ` · 고정 전`, 고정 뒤 바뀌었으면 `승인 이후 변경 있음` 한 줄.
+ */
+export function profitMarkLines(dto: PnlSummaryDto): string[] {
+  const change = changeLine(dto);
+  return [basisLine(dto), ...(change ? [change.rest ? `${change.word} · ${change.rest}` : change.word] : [])];
 }

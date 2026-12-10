@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { profitCells } from "@/app/print/settlements/[id]/profit-cells";
+import { profitCells, profitMarkLines } from "@/app/print/settlements/[id]/profit-cells";
 import type { PnlSummaryDto } from "@/domain/pnl/access";
 
 // 13-04(E4 · 결정 P1 · U2) — 정산서 손익 네 칸은 상세 S1과 같은 로더(loadProjectPnl)의 DTO를 글자로만 바꾼다(다시 세지 않는다).
@@ -102,5 +102,27 @@ describe("profitCells(PnlSummaryDto)", () => {
   it("확정 비용 0 · 기준 1,000,000이면 수익률 100.0%", () => {
     const cells = profitCells(dto({ confirmedCostKrw: 0, profitKrw: 1_000_000, profitRatePct: 100 }));
     expect(cells.map((cell) => cell.text)).toEqual(["1,000,000", "0", "1,000,000", "100.0%"]);
+  });
+});
+
+// /review R5(Phase 13 페이즈 게이트 · red-team) — 손익 칸은 승인 때 고정 값일 수 있는데(13-10) 위 금액 블록(실행가 합)은 지금 값이다.
+// 칸 아래에 상세 S1과 같은 표지 줄(pnl-lines.ts basisLine · changeLine 글자 그대로)을 싣는다 — 새 문구 없음.
+describe("profitMarkLines(PnlSummaryDto) — S1 기준 · 고정 줄 + 변경 줄", () => {
+  it("진행 중(고정 아님 · 고정 전 아님)이면 기준 줄 하나", () => {
+    expect(profitMarkLines(dto())).toEqual(["공급가액 · 매출 기준 견적 합계"]);
+  });
+
+  it("고정이면 ` · 정산 승인 {날짜} 고정`, 승인 뒤 바뀜이 없으면 변경 줄 없음", () => {
+    expect(profitMarkLines(dto({ frozen: { approvedOn: "2026-12-10" } }))).toEqual(["공급가액 · 매출 기준 견적 합계 · 정산 승인 2026-12-10 고정"]);
+  });
+
+  it("완료인데 스냅샷이 없으면 ` · 고정 전`", () => {
+    expect(profitMarkLines(dto({ basisKind: "issued", notFrozen: true }))).toEqual(["공급가액 · 매출 기준 발행 합계 1,000,000 · 고정 전"]);
+  });
+
+  it("고정 뒤 바뀌었으면 변경 줄 — 금액 키가 있으면 ` · 지금 확정 비용 {금액}`, 없으면 낱말만", () => {
+    const frozen = { frozen: { approvedOn: "2026-12-10" } };
+    expect(profitMarkLines(dto({ ...frozen, changedSinceFrozen: { confirmedCostKrw: 800_000 } }))[1]).toBe("승인 이후 변경 있음 · 지금 확정 비용 800,000");
+    expect(profitMarkLines(dto({ ...frozen, changedSinceFrozen: {} }))[1]).toBe("승인 이후 변경 있음");
   });
 });

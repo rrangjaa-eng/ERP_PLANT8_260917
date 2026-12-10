@@ -16,7 +16,7 @@ import { CEO_ROLE_ID, DEFAULT_ROLE_ID, TEAM_LEAD_ROLE_ID } from "@/domain/permis
 import { currentApprovalRound } from "@/domain/print/current-round";
 import { findProject } from "@/domain/projects";
 import { loadProjectPnl, resolvePnl } from "@/domain/pnl/load";
-import { profitCells } from "@/app/print/settlements/[id]/profit-cells";
+import { profitCells, profitMarkLines } from "@/app/print/settlements/[id]/profit-cells";
 import {
   completePurchaseRequest,
   listProjectPurchaseRequests,
@@ -38,7 +38,7 @@ import { upsertSimpleValue } from "@/repositories/settings";
 import { makePerson, orgUnitIdByName, teamIdByName } from "./approvals-fixtures";
 import { addApprovedRevision, setupApprovedProject, setupExpenseProject, submitReadyDraft, type ExpenseFixture } from "./fixtures/expenses";
 import { placeInFundDivision } from "./fixtures/fund-scope";
-import { approve, expenseWorld as snapshotExpenseWorld, invalidateExpenseEvidence, snapshotsOf } from "./fixtures/pnl-snapshot";
+import { approve, expenseWorld as snapshotExpenseWorld, invalidateExpenseEvidence, purgeSnapshots, settlementWorld, snapshotsOf } from "./fixtures/pnl-snapshot";
 import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence, makePaymentManager } from "./fixtures/payments";
 import { purchaseProject, request, type PurchaseFx } from "./fixtures/purchase-requests";
 import { extendToInProgress, SETTLEMENT_LINES, setupSettlementProject } from "./fixtures/settlements";
@@ -126,6 +126,36 @@ describe("정산서 손익 칸 — 상세 S1과 같은 로더 · 확정 비용 �
     expect(krwOf(after["확정 실행가"])).toBe(row?.confirmedCostKrw);
     expect(krwOf(after["수익금"])).toBe(row?.profitKrw);
   }, 180_000);
+
+  // /review R5 — 칸이 고정 값이면 S1과 같은 표지 줄(정산 승인 날짜 고정 · 승인 이후 변경), 스냅샷 없는 완료는 `고정 전`.
+  it("표지 줄 — 승인 전엔 고정 표지 없음, 승인 뒤 증빙 무효면 `정산 승인 {날짜} 고정` + `승인 이후 변경 있음`(상세 S1 DTO와 같은 표지)", async () => {
+    const world = await snapshotExpenseWorld();
+    await grantPnl(CEO_ROLE_ID);
+    const marksOf = async () => {
+      const pnl = await loadProjectPnl(world.ceo, world.projectId);
+      if (!pnl) throw new Error("손익 없음");
+      return { pnl, lines: profitMarkLines(pnl) };
+    };
+    const before = await marksOf();
+    expect(before.lines.join("\n")).not.toMatch(/고정|승인 이후 변경/);
+    await approve(world);
+    await invalidateExpenseEvidence(world);
+
+    const after = await marksOf();
+    expect(after.pnl.frozen).not.toBeNull();
+    expect(after.lines[0]).toContain(` · 정산 승인 ${after.pnl.frozen?.approvedOn} 고정`);
+    expect(after.lines[1]).toMatch(/^승인 이후 변경 있음/);
+  }, 180_000);
+
+  it("표지 줄 — 스냅샷 없는 완료 프로젝트는 ` · 고정 전`(지금 값을 고정처럼 찍지 않는다)", async () => {
+    const world = await settlementWorld();
+    await grantPnl(CEO_ROLE_ID);
+    await approve(world);
+    await purgeSnapshots(world.projectId);
+    const pnl = await loadProjectPnl(world.ceo, world.projectId);
+    if (!pnl) throw new Error("손익 없음");
+    expect(profitMarkLines(pnl)).toEqual([expect.stringMatching(/ · 고정 전$/)]);
+  }, 120_000);
 
   it("진행 중 프로젝트는 발행 줄이 있어도 매출 기준 = 견적 합이다", async () => {
     const fx = await setupSettlementProject();

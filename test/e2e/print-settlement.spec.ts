@@ -146,6 +146,9 @@ test.describe("입구 · 종이 · 손익 · 기록", () => {
     expect(normalize(await metricValue(popup, "확정 실행가").innerText())).toBe(formatKrw(profit.confirmedCostKrw));
     expect(normalize(await metricValue(popup, "수익금").innerText())).toBe(formatKrw(profit.profitKrw));
     expect(profit.basisKrw - profit.confirmedCostKrw).toBe(profit.profitKrw);
+    // /review R5 — 칸 아래 표지 줄(S1 기준 · 고정 줄 글자). 결재 중(완료 전)이라 고정 · 고정 전 · 변경 표지는 없다.
+    await expect(sheet.locator("[data-pnl-mark]")).toHaveCount(1);
+    await expect(sheet.locator("[data-pnl-mark]")).toHaveText(/^공급가액 · 매출 기준 (견적 합계|발행 합계 [\d,]+)$/);
 
     await expect.poll(() => printCalls(popup)).toBe(1);
     await expect.poll(async () => (await printRows(fx.projectId)).length, { timeout: 10_000 }).toBe(1);

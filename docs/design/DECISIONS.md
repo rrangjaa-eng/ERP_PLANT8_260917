@@ -2813,3 +2813,17 @@ rev 9 보강 네 문장: (DR-7) 행 선택의 뜻은 체크박스 `checked` 하�
 **번복**: 2026-11-04 「손익 메뉴를 만들지 않는다」의 ① 1차 메뉴 부분. 그 항목의 ② 폰 탭 3 「프로젝트」 · 리저브 메뉴는 그대로다.
 **바뀐 규칙**: SYSTEM.md §6-0 레일 도식(결재 다음 「손익」 줄) · 레일 주 메뉴 목록 · 탭 3 설명줄, §6-1 목록 화면 목록 줄. §6-4 머리는 바꾸지 않는다.
 **범위**: `ui/shell/role-menu.ts`(`canViewPnl` · `PNL_MENU`) · `app/(app)/layout.tsx` · 셸 단위 · E2E. 새 색 · 서체 · radius · 토큰 0.
+
+## 2026-12-10 — 폰 셀 아래 줄 숨김을 `secondaryText` 주는 열 전부로 (Phase 13 /review R7)
+**결정**: 공용 `ui/table` `Table`의 폰(<700) P1 셀 아래 줄(`.cellSecondary`)은 행 시트 · 행 링크 표만이 아니라, **그 행의 P1 열이 `secondaryText`를 주면 어느 표든** 숨는다(아래 줄 감싸개 `data-secondary-folded`). `secondaryText`가 빈 행 · 주지 않는 열의 아래 줄은 지금처럼 남는다.
+**이유**: `secondaryText`는 접힌 줄 맨 앞에 늘 실리는데 숨김은 행 링크 · 행 시트 표에만 걸려, 링크가 없는 계급(G · G+C)의 `/pnl` 행이 `계산 불가 N건`을 두 번 보이고 3줄로 부풀었다. 13-09는 이를 `/pnl` 화면 CSS(`div:has(> .tabletLine)`)로만 덮었다 — 「화면 하나만 예외」 금지 위반(/review design).
+**결정자**: 계획자 재량(페이즈 게이트 /review 지적 반영).
+**범위**: `ui/table/Table.tsx` · `Table.module.css` 한 규칙. `/pnl` 덮어쓰기 CSS · `tabletLine` 제거. 다른 표 영향 0 — `secondaryText`를 주는 나머지 표 10곳(`/projects` · 프로젝트 상세 견적 표 · 카드 사용 절 · 발행 요청 · 구매 요청 · 카드 사용 · 지출결의 · 증빙 · 지급 완료 · 리저브)은 모두 행 시트 또는 행 링크 표라 이미 숨었고, `/pnl/{id}` 근거 표는 `secondaryLine`이 없다. 새 색 · 서체 · radius · 토큰 0.
+**바뀐 규칙**: SYSTEM.md §7-3 폰 표 「접힌 줄」 줄.
+
+## 2026-12-10 — 정산서 손익 칸 아래 고정 표지 줄 (Phase 13 /review R5)
+**결정**: 프로젝트 정산서 인쇄의 손익 네 칸 아래에 상세 S1과 같은 표지 줄을 싣는다 — 기준 · 고정 줄(`공급가액 · 매출 기준 …` + ` · 정산 승인 {YYYY-MM-DD} 고정` 또는 ` · 고정 전`)과, 고정 뒤 바뀌었으면 `승인 이후 변경 있음`(+ 근거 권한자는 ` · 지금 확정 비용 {금액}`). 글자는 `pnl-lines.ts` `basisLine` · `changeLine` 그대로(새 문구 0), 모양은 인쇄 틀 `metricNote`(12px) 그대로.
+**이유**: 13-10 뒤 칸은 승인 때 고정 값인데 위 금액 블록(실행가 합)은 지금 값이라, 표지 없이 두 값이 한 종이에 섞이고 스냅샷 없는 완료 프로젝트는 지금 값을 고정처럼 찍었다(/review red-team).
+**결정자**: 계획자 재량(페이즈 게이트 /review 지적 반영).
+**범위**: `app/print/settlements/[id]/profit-cells.ts`(`profitMarkLines`) · `page.tsx`. 새 색 · 서체 · radius · 토큰 0.
+**바뀐 규칙**: SYSTEM.md §6-2 손익 블록 S1 줄(13 보강)에 「정산서 인쇄도 같은 두 줄」 한 구절.

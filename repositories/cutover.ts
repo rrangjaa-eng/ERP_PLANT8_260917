@@ -55,6 +55,8 @@ export async function deleteAll(viewer: Viewer, table: string, tx: DbOrTx): Prom
   const purgeFlag = Object.entries(PURGE_FLAG_TABLES).find(([name]) => name === table)?.[1];
   if (purgeFlag) await tx.execute(sql`select set_config(${purgeFlag}, 'on', true)`);
   const result = await tx.execute(sql`delete from ${sql.identifier(table)}`);
+  // 지운 직후 끈다 — 같은 tx의 뒤 문장이 불변 표를 지울 수 없게(#414 /review).
+  if (purgeFlag) await tx.execute(sql`select set_config(${purgeFlag}, 'off', true)`);
   return result.rowCount ?? 0;
 }
 

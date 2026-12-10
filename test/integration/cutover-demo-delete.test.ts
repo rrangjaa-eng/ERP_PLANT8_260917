@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { eq, inArray, ne } from "drizzle-orm";
+import { eq, inArray, ne, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db/client";
 import {
@@ -27,7 +27,7 @@ import { createProject } from "@/domain/projects";
 import { createCorpCard } from "@/domain/corp-cards";
 import { createExpenseFromLines } from "@/domain/expenses";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
-import { DELETE_ORDER, FILE_TABLES, KEEP_FILE_OWNER_KINDS, KEEP_TABLES } from "@/domain/cutover/tables";
+import { DELETE_ORDER, FILE_TABLES, KEEP_FILE_OWNER_KINDS, KEEP_TABLES, PURGE_FLAG_TABLES } from "@/domain/cutover/tables";
 import { insertProject } from "@/repositories/projects";
 import { insertQuoteRevision, insertRevision } from "@/repositories/quote-revisions";
 import { copyQuoteLines, insertQuoteLineIfAbsent, insertSourcedAdjustmentLine } from "@/repositories/quote-lines";
@@ -52,7 +52,7 @@ import {
 } from "@/domain/cutover";
 import { runCli, type CliDeps } from "@/scripts/cutover-cli";
 import { createMemoryStorage } from "./fakes/memory-storage";
-import { CUTOVER_MARKER_KEY } from "@/repositories/cutover";
+import { CUTOVER_MARKER_KEY, deleteAll } from "@/repositories/cutover";
 import { upsertDocumentCounter } from "@/repositories/document-counters";
 import { seoulToday } from "@/lib/dates";
 import { countRows, makePerson, teamIdByName } from "./approvals-fixtures";
@@ -170,6 +170,19 @@ describe("전환 도구 — 프로젝트 한 줄 트레이서(08-02 Task 1)", ()
     const { project } = await makeProject();
     const [row] = await db.select({ source: projects.source }).from(projects).where(eq(projects.id, project.id));
     expect(row?.source).toBe("demo");
+  });
+
+  it("deleteAll은 스냅샷 표를 지운 직후 같은 tx의 삭제 허용 설정을 다시 끈다 — 뒤 문장이 불변 표를 지울 수 없다(#414 /review)", async () => {
+    const rollback = new Error("되돌림");
+    let flag: string | null | undefined;
+    await expect(
+      db.transaction(async (tx) => {
+        await deleteAll(SYSTEM_VIEWER, "project_pnl_snapshots", tx);
+        flag = (await tx.execute<{ flag: string | null }>(sql`select current_setting(${PURGE_FLAG_TABLES.project_pnl_snapshots}, true) as flag`)).rows[0]?.flag;
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+    expect(flag).toBe("off");
   });
 });
 

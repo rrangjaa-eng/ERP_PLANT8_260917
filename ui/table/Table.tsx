@@ -846,10 +846,15 @@ export function Table<Row>({
     // 07.5-01(D-7524): `field` 열은 읽기 칸 내용을 폭 상한 span 하나로 감싼다(편집 중 입력 칸은 위에서 이미 돌아갔다).
     const fieldWidth = (node: ReactNode) => (column.cellWidth === "field" ? <span className={styles.cellWidthField}>{node}</span> : node);
     if (secondary === null || secondary === undefined || secondary === "") return fieldWidth(wrapped);
+    // 폰에서 같은 글자가 접힌 줄 맨 앞(secondaryText — P1 열)에 실리는 행이면 아래 줄은 폰에서 빠진다 — 행 링크 · 행 시트가 없는 표에서도(DECISIONS 2026-12-10).
+    const folded = column.priority === "p1" ? column.secondaryText?.(row) : undefined;
+    const foldedOnPhone = folded !== null && folded !== undefined && folded !== false && folded !== "";
     return fieldWidth(
       <>
         {wrapped === primary ? <div>{primary}</div> : wrapped}
-        <div className={styles.cellSecondary}>{secondary}</div>
+        <div className={styles.cellSecondary} data-secondary-folded={foldedOnPhone ? "" : undefined}>
+          {secondary}
+        </div>
       </>,
     );
   }

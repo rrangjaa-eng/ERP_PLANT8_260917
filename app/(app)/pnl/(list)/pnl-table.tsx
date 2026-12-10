@@ -18,14 +18,9 @@ import styles from "./pnl-list.module.css";
 // 정렬 단추 없음(결정 Q6). 폰은 P1 셋(프로젝트명 · 수익금 · 굳기) + 접힌 줄 `{계산 불가 N건} · 담당 PM · 수익률 · 상태`, 700~1023은 P2 셋이 접힌 줄로(foldBelow).
 // 행은 서버가 줄인 PnlTableRow — 그리는 값만 받는다(13-07 독립 검토 NOTE 3). 키 부재(project.value 숨김) 칸은 `—`.
 
-/** `계산 불가 N건` — ≥700은 프로젝트명 칸 2행(secondaryLine), 폰은 접힌 줄 맨 앞(secondaryText). 한 폭에 하나만 보인다. */
+/** `계산 불가 N건` — ≥700은 프로젝트명 칸 2행(secondaryLine), 폰은 접힌 줄 맨 앞(secondaryText). 한 폭에 하나만 보인다 — 폰 2행 숨김은 공용 표 규칙(ui/table `data-secondary-folded`). */
 function uncomputable(row: PnlTableRow) {
   return row.uncomputableTag ? <span className={`${tagStyles.base} ${tagStyles.muted} ${tagStyles.text}`}>{row.uncomputableTag}</span> : null;
-}
-
-/** 2행 쪽 — 폰에서는 숨는다(pnl-list.module.css `.tabletLine`). 공용 표의 폰 2행 숨김은 행 링크가 있는 표에만 걸려 링크 없는 계급(G · G+C)에서 두 번 보였다(13-09 DOM 감사 D1). */
-function uncomputableLine(row: PnlTableRow) {
-  return row.uncomputableTag ? <span className={`${tagStyles.base} ${tagStyles.muted} ${tagStyles.text} ${styles.tabletLine}`}>{row.uncomputableTag}</span> : null;
 }
 
 function nameCell(row: PnlTableRow) {
@@ -43,7 +38,7 @@ const amount = (value: number | null) => value ?? "—";
 
 function columns(thresholdPercent: number): TableColumn<PnlTableRow>[] {
   return [
-    { key: "name", header: LABELS.name, priority: "p1", cell: nameCell, secondaryLine: uncomputableLine, secondaryText: uncomputable },
+    { key: "name", header: LABELS.name, priority: "p1", cell: nameCell, secondaryLine: uncomputable, secondaryText: uncomputable },
     {
       key: "pmUserName",
       header: LABELS.pmUserName,

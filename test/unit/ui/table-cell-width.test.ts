@@ -187,3 +187,26 @@ describe("Table foldBelow", () => {
     expect(plain).not.toMatch(/fold/);
   });
 });
+
+// Phase 13 /review R7(DECISIONS 2026-12-10) — 폰 셀 아래 줄 숨김은 행 링크 · 행 시트 표만이 아니라, 그 행의 P1 열이 secondaryText를 주는
+// 모든 표에 걸린다(같은 글자가 접힌 줄 맨 앞에 있다). 표시는 아래 줄 감싸개의 data-secondary-folded(CSS는 폰 미디어에서 숨김).
+describe("Table 셀 아래 줄 — 접힌 줄과 겹치면 폰 숨김 표시", () => {
+  type LineRow = { id: string; a: string; line: string | null; note: string | null };
+  const columns: TableColumn<LineRow>[] = [
+    { key: "a", header: "일반", priority: "p1", cell: (row) => row.a, secondaryLine: (row) => row.line, secondaryText: (row) => row.note },
+    { key: "b", header: "외화", priority: "p1", cell: () => "나", secondaryLine: () => "USD 10" },
+  ];
+  const render = (row: LineRow) => renderToStaticMarkup(createElement(Table<LineRow>, { caption: "표", columns, rows: [row], getRowId: (item) => item.id }));
+
+  it("링크 · 시트 없는 표 — secondaryText가 있는 행의 아래 줄에만 data-secondary-folded, secondaryText 없는 열의 아래 줄에는 없다", () => {
+    const markup = render({ id: "r1", a: "가", line: "계산 불가 1건", note: "계산 불가 1건" });
+    expect(markup).toMatch(/<div class="[^"]*cellSecondary[^"]*" data-secondary-folded="">계산 불가 1건<\/div>/);
+    expect(markup).toMatch(/<div class="[^"]*cellSecondary[^"]*">USD 10<\/div>/);
+  });
+
+  it("그 행의 secondaryText가 비면 아래 줄은 폰에서도 남는다", () => {
+    const markup = render({ id: "r1", a: "가", line: "2행", note: null });
+    expect(markup).toMatch(/<div class="[^"]*cellSecondary[^"]*">2행<\/div>/);
+    expect(markup).not.toMatch(/data-secondary-folded/);
+  });
+});

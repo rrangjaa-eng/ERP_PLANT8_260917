@@ -48,13 +48,18 @@ export type PnlSummaryDto = {
   frozen: { approvedOn: string } | null;
   /** 완료인데 고정 값이 없음. */
   notFrozen: boolean;
-  /** 고정 뒤 지금 값이 달라짐. 금액 키는 C이고 지금 확정 비용 ≠ 고정 확정 비용일 때만(결정 P8). */
-  changedSinceFrozen: { confirmedCostKrw?: number } | null;
+  /** 고정 뒤 지금 값이 달라짐(상세 · 인쇄 · 근거 화면만 — 목록 행에는 없다, 결정 Q8). */
+  changedSinceFrozen: PnlChangeSinceFrozenDto | null;
   /** 근거 보기(C)만 — 근거 화면 링크를 그릴 수 있다. */
   drillable?: true;
   /** 근거 보기(C)이고 줄 없는 문서를 모두 볼 수 있을 때만(결정 R8). */
   orphanAmountKrw?: number;
 };
+
+/** 고정 뒤 변경 — 금액 키는 근거 보기(C)이고 지금 확정 비용 ≠ 고정 확정 비용일 때만(결정 P8). 다른 굳기 금액 · 기준만 다르면 빈 객체. */
+export type PnlChangeSinceFrozenDto = { confirmedCostKrw?: number };
+
+registerDto({ name: "PnlChangeSinceFrozenDto", fields: [{ key: "confirmedCostKrw", infoItem: PNL_EVIDENCE_ITEMS }] });
 
 type SummaryKey = keyof PnlSummaryDto;
 
@@ -87,7 +92,7 @@ function uncomputableDto(result: PnlResult): PnlUncomputableDto[] {
   return result.uncomputable.map((entry) => ({ code: entry.code, count: entry.count, ...(entry.reason ? { reason: entry.reason } : {}) }));
 }
 
-type PnlNumberFields = Omit<PnlSummaryDto, "drillable" | "orphanAmountKrw">;
+type PnlNumberFields = Omit<PnlSummaryDto, "drillable" | "orphanAmountKrw" | "changedSinceFrozen">;
 
 export type PnlFrozenMarks = { frozen: { approvedOn: string } | null; notFrozen: boolean };
 
@@ -107,7 +112,6 @@ function numberFields(result: PnlResult, marks: PnlFrozenMarks): PnlNumberFields
     uncomputable: uncomputableDto(result),
     frozen: marks.frozen,
     notFrozen: marks.notFrozen,
-    changedSinceFrozen: null,
   };
 }
 
@@ -118,10 +122,14 @@ function numberFields(result: PnlResult, marks: PnlFrozenMarks): PnlNumberFields
 export function toPnlSummaryDto(
   result: PnlResult,
   access: PnlAccess,
-  extra: PnlFrozenMarks & { orphanAmountKrw?: number },
+  extra: PnlFrozenMarks & { changedSinceFrozen?: PnlChangeSinceFrozenDto | null; orphanAmountKrw?: number },
 ): PnlSummaryDto | null {
   if (!access.view) return null;
-  const dto: PnlSummaryDto = numberFields(result, extra);
+  const change = extra.changedSinceFrozen ?? null;
+  const dto: PnlSummaryDto = {
+    ...numberFields(result, extra),
+    changedSinceFrozen: change === null ? null : access.evidence && change.confirmedCostKrw !== undefined ? { confirmedCostKrw: change.confirmedCostKrw } : {},
+  };
   if (!access.evidence) return dto;
   return { ...dto, drillable: true, ...(extra.orphanAmountKrw !== undefined ? { orphanAmountKrw: extra.orphanAmountKrw } : {}) };
 }
@@ -177,7 +185,7 @@ const PNL_LIST_ROW_DTO_SPEC: DtoSpec<PnlListSource, PnlListRowDto> = {
   fields: [
     ...(["id", "number", "name", "status", "clientName", "pmUserName"] as const).map((key) => ({ key, from: key, infoItem: "project.value" })),
     ...PNL_SUMMARY_FIELDS.flatMap((field) =>
-      field.key === "orphanAmountKrw" ? [] : [{ key: field.key, from: field.key, infoItem: field.infoItem }],
+      field.key === "orphanAmountKrw" || field.key === "changedSinceFrozen" ? [] : [{ key: field.key, from: field.key, infoItem: field.infoItem }],
     ),
   ],
 };

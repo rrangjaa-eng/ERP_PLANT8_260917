@@ -15,7 +15,7 @@ import { visible } from "@/domain/permissions/visible";
 import { CEO_ROLE_ID, DEFAULT_ROLE_ID, TEAM_LEAD_ROLE_ID } from "@/domain/permissions/roles";
 import { currentApprovalRound } from "@/domain/print/current-round";
 import { findProject } from "@/domain/projects";
-import { loadProjectPnl } from "@/domain/pnl/load";
+import { loadProjectPnl, resolvePnl } from "@/domain/pnl/load";
 import { profitCells } from "@/app/print/settlements/[id]/profit-cells";
 import {
   completePurchaseRequest,
@@ -38,6 +38,7 @@ import { upsertSimpleValue } from "@/repositories/settings";
 import { makePerson, orgUnitIdByName, teamIdByName } from "./approvals-fixtures";
 import { addApprovedRevision, setupApprovedProject, setupExpenseProject, submitReadyDraft, type ExpenseFixture } from "./fixtures/expenses";
 import { placeInFundDivision } from "./fixtures/fund-scope";
+import { approve, expenseWorld as snapshotExpenseWorld, invalidateExpenseEvidence, snapshotsOf } from "./fixtures/pnl-snapshot";
 import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence, makePaymentManager } from "./fixtures/payments";
 import { purchaseProject, request, type PurchaseFx } from "./fixtures/purchase-requests";
 import { extendToInProgress, SETTLEMENT_LINES, setupSettlementProject } from "./fixtures/settlements";
@@ -109,6 +110,22 @@ describe("정산서 손익 칸 — 상세 S1과 같은 로더 · 확정 비용 �
     expect(krwOf(cells["확정 실행가"])).toBe(pnl?.confirmedCostKrw);
     expect(krwOf(cells["매출 기준"]) - krwOf(cells["확정 실행가"])).toBe(krwOf(cells["수익금"]));
   });
+
+  it("고정 — 정산 승인 뒤 증빙을 무효로 해도 손익 칸은 스냅샷 값이다(13-10)", async () => {
+    const world = await snapshotExpenseWorld();
+    await grantPnl(CEO_ROLE_ID);
+    const before = await printCells(world.ceo, world.projectId);
+    await approve(world);
+    await invalidateExpenseEvidence(world);
+    const live = (await resolvePnl([world.projectId])).get(world.projectId)?.result;
+    expect(live?.confirmedCostKrw).not.toBe(krwOf(before["확정 실행가"]));
+
+    const [row] = await snapshotsOf(world.projectId);
+    const after = await printCells(world.ceo, world.projectId);
+    expect(after).toEqual(before);
+    expect(krwOf(after["확정 실행가"])).toBe(row?.confirmedCostKrw);
+    expect(krwOf(after["수익금"])).toBe(row?.profitKrw);
+  }, 180_000);
 
   it("진행 중 프로젝트는 발행 줄이 있어도 매출 기준 = 견적 합이다", async () => {
     const fx = await setupSettlementProject();

@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { expect } from "vitest";
 import { db } from "@/db/client";
-import { corpCardUsages, expenses, files, projectPnlSnapshots, purchaseRequests } from "@/db/schema";
+import { approvalInstances, corpCardUsages, expenses, files, projectPnlSnapshots, projects, purchaseRequests, quoteLines, quoteRevisions } from "@/db/schema";
+import { PURGE_FLAG_TABLES } from "@/domain/cutover/tables";
 import { approveDocument } from "@/domain/approvals";
 import { createCorpCard } from "@/domain/corp-cards";
 import { voidEvidence } from "@/domain/evidence";
@@ -10,7 +11,9 @@ import { detachEvidenceRecord } from "@/domain/evidence-records/attach";
 import { createExpenseFromLines, saveExpenseDraft } from "@/domain/expenses";
 import { createOrgUnit, createTeam } from "@/domain/org";
 import { parseSnapshotTrace, type PnlSnapshotTrace } from "@/domain/pnl/snapshot";
+import { createProject } from "@/domain/projects";
 import { applyAutoSettlement } from "@/domain/projects/auto-transition";
+import { getCurrentQuoteRevision, saveQuoteLines } from "@/domain/quotes/lines";
 import { changeProjectStatus } from "@/domain/projects/status";
 import { completePurchaseRequest, precheckPurchaseCompletion, type PurchaseCompletionInput } from "@/domain/purchase-requests";
 import { submitSettlement } from "@/domain/settlements";
@@ -19,13 +22,15 @@ import { seoulToday } from "@/lib/dates";
 import { withTransaction } from "@/lib/db-transaction";
 import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { insertRole } from "@/repositories/roles";
-import { makePerson } from "../approvals-fixtures";
+import { insertVendor } from "@/repositories/vendors";
+import { firstSelectableSubcategory } from "@/test/support/quote-subcategory";
+import { makePerson, teamIdByName } from "../approvals-fixtures";
 import { createIntakeManager, insertLinkFixture, insertRecordFixture } from "./evidence";
-import { FIXTURE_AFTER_END, setupExpenseProject, submitReadyDraft, type ExpenseFixture } from "./expenses";
+import { FIXTURE_AFTER_END, setupExpenseProject, submitReadyDraft, testVendorAccount, type ExpenseFixture } from "./expenses";
 import { placeInFundDivision } from "./fund-scope";
 import { approvedExpenseWithEvidence } from "./payments";
 import { type PurchaseFx } from "./purchase-requests";
-import { issueRevenue, linkCardUsage } from "./settlements";
+import { issueRevenue, linkCardUsage, makeSettlementPeople, setupSettlementProject, type SettlementFixture, type SettlementPeople } from "./settlements";
 
 // 13-10(PL-04) 손익 스냅샷 통합 픽스처 — 정산 상태까지 가는 프로젝트(지출결의 · 카드 · 구매 요청)와 스냅샷 행 · 트레이스 읽기.
 // 상태 · 문서는 도메인 함수로 만든다(증빙 붙임 · 기록은 06.1 픽스처 그대로).
@@ -172,4 +177,144 @@ export async function purchaseToSettling(fx: PurchaseFx, ceo: Viewer): Promise<S
   await linkCardUsage(fx.pm, fx.otherLine);
   await issueRevenue(fx.projectId);
   return settleAndSubmit(fx.pm, ceo, fx.projectId);
+}
+
+// ── 스냅샷 규칙(Task 2) ─────────────────────────────────────────────────────────────────────
+
+const PNL_INFO_ITEMS = [
+  "project.value",
+  "quote.amount",
+  "revenue.issued_amount",
+  "pnl.amount",
+  "expense.value",
+  "expense.amount",
+  "card_usage.value",
+  "card_usage.amount",
+  "evidence.value",
+  "evidence.amount",
+] as const;
+
+// 손익 보기 계급(회사 범위) — B = pnl.amount 숨김, C = 근거 보기(pnl.amount까지). pnl-evidence.test.ts roleWith와 같은 꼴.
+export async function pnlViewer(level: "B" | "C"): Promise<Viewer> {
+  const tag = randomUUID().slice(0, 8);
+  const role = await insertRole(SYSTEM_VIEWER, { id: `role-${randomUUID()}`, name: `스냅샷계급-${tag}`, workScope: "team", viewScope: "company" });
+  await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu: "projects", action: "view", allowed: true });
+  await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu: "expenses", action: "view", allowed: true });
+  await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu: "pnl", action: "view", allowed: true });
+  for (const infoItem of PNL_INFO_ITEMS) await upsertVisibility(SYSTEM_VIEWER, { roleId: role.id, infoItem, visible: level === "C" || infoItem !== "pnl.amount" });
+  return makePerson(`스냅샷사람-${tag}`, role.id, null);
+}
+
+// 정산 결재 픽스처(05-11 setupSettlementProject — 줄마다 증빙 없는 카드 1건 · 발행 1,000,000)를 올린 상태.
+export async function settlementWorld(people?: SettlementPeople, name?: string): Promise<SettlingWorld & { fx: SettlementFixture }> {
+  const fx = await setupSettlementProject(people, name);
+  const sent = await submitSettlement(fx.pm, { projectId: fx.projectId });
+  if (sent.kind !== "submitted") throw new Error("정산 올리기 안 됨");
+  return { fx, pm: fx.pm, ceo: fx.ceo, projectId: fx.projectId, documentId: sent.documentId, instanceId: sent.instanceId, version: sent.version };
+}
+
+export async function instanceOf(documentId: string): Promise<{ status: string; version: number; currentRound: number }> {
+  const [row] = await db
+    .select({ status: approvalInstances.status, version: approvalInstances.version, currentRound: approvalInstances.currentRound })
+    .from(approvalInstances)
+    .where(and(eq(approvalInstances.documentKind, "settlement"), eq(approvalInstances.documentId, documentId)));
+  if (!row) throw new Error("정산 인스턴스 없음");
+  return row;
+}
+
+export async function projectStatusOf(projectId: string): Promise<string | undefined> {
+  return (await db.select({ status: projects.status }).from(projects).where(eq(projects.id, projectId)))[0]?.status;
+}
+
+// 카드 사용에 증빙 기록을 붙인다(공급가 = 카드 공급가) — 그 카드가 승인됨 → 증빙 확정으로 오른다(승인 뒤 라이브 확정 비용 변경용).
+export async function proveCard(by: Viewer, cardId: string): Promise<void> {
+  const supplyKrw = await supplyOfCard(cardId);
+  const recordId = await insertRecordFixture(by, { supplyKrw, vatKrw: 0 });
+  await insertLinkFixture({ recordId, ownerKind: "corp_card_usage", ownerId: cardId, attachedBy: by.id });
+}
+
+export async function cardsOf(projectId: string): Promise<string[]> {
+  const rows = await db
+    .select({ id: corpCardUsages.id })
+    .from(corpCardUsages)
+    .innerJoin(quoteLines, eq(quoteLines.id, corpCardUsages.quoteLineId))
+    .innerJoin(quoteRevisions, eq(quoteRevisions.id, quoteLines.revisionId))
+    .where(eq(quoteRevisions.projectId, projectId))
+    .orderBy(asc(corpCardUsages.id));
+  return rows.map((row) => row.id);
+}
+
+// 스냅샷 기능 전 완료를 흉내 낸다 — 같은 tx에서만 사는 삭제 허용 설정으로 그 프로젝트 행을 지운다(시험 전용).
+export async function purgeSnapshots(projectId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config(${PURGE_FLAG_TABLES.project_pnl_snapshots}, 'on', true)`);
+    await tx.delete(projectPnlSnapshots).where(eq(projectPnlSnapshots.projectId, projectId));
+  });
+}
+
+// 정해 둔 금액의 ok 스냅샷으로 바꾼다(고정 수익률 · 기준 ≤ 0 사례) — 칸 관계(CHECK)를 지키는 값만. 트레이스는 원래 행 것을 쓴다.
+export async function replaceSnapshot(projectId: string, amounts: { basisKrw: number; provenKrw: number; approvedKrw: number }): Promise<void> {
+  const [row] = await snapshotsOf(projectId);
+  if (!row) throw new Error("바꿀 스냅샷 없음");
+  await purgeSnapshots(projectId);
+  await db.insert(projectPnlSnapshots).values({
+    projectId: row.projectId,
+    settlementApprovalId: row.settlementApprovalId,
+    round: row.round,
+    uncomputableCount: row.uncomputableCount,
+    excludedKrw: row.excludedKrw,
+    trace: row.trace,
+    formulaVersion: row.formulaVersion,
+    takenBy: row.takenBy,
+    resultKind: "ok",
+    basisKind: "issued",
+    basisKrw: amounts.basisKrw,
+    quoteKrw: row.quoteKrw ?? 0,
+    confirmedCostKrw: amounts.provenKrw,
+    costProvenKrw: amounts.provenKrw,
+    costApprovedKrw: amounts.approvedKrw,
+    costEstimatedKrw: 0,
+    expectedCostKrw: amounts.provenKrw + amounts.approvedKrw,
+    profitKrw: amounts.basisKrw - amounts.provenKrw,
+  });
+}
+
+// 견적 줄이 문서 없이 모두 취소된(비용 행 없음) · 견적 차수가 없는(no_revision) 정산 상태 프로젝트를 올린다.
+export async function bareSettlingWorld(mode: "cancelled_lines" | "no_revision"): Promise<SettlingWorld> {
+  const people = await makeSettlementPeople();
+  const client = await insertVendor(SYSTEM_VIEWER, { name: `클라이언트-${randomUUID()}`, normalizedName: `클라이언트-${randomUUID()}`, ...testVendorAccount() });
+  const project = await createProject(people.pm, {
+    clientId: client.id,
+    teamId: await teamIdByName("기획1팀"),
+    pmUserId: people.pm.id,
+    name: `스냅샷-${randomUUID().slice(0, 8)}`,
+    startDate: "2026-01-05",
+    endDate: "2026-03-31",
+  });
+  const revision = await getCurrentQuoteRevision(SYSTEM_VIEWER, project.id);
+  if (!revision || !project.id) throw new Error("프로젝트 · 1차 차수가 없습니다");
+  if (mode === "cancelled_lines") {
+    const lineId = randomUUID();
+    const subcategory = (await firstSelectableSubcategory()).value;
+    await saveQuoteLines(SYSTEM_VIEWER, revision.id, {
+      rows: [{ id: lineId, isNew: true as const, subcategory, itemName: "취소 줄", vendorId: null, quantity: 1, unitPrice: { currency: "KRW" as const, amount: 500_000, fxRate: 1 }, execution: { currency: "KRW" as const, amount: 400_000, fxRate: 1 } }],
+    });
+    await db.update(quoteLines).set({ lineStatus: "cancelled" }).where(eq(quoteLines.id, lineId));
+  }
+  await changeProjectStatus(people.lead, project.id, { from: "bidding", to: "in_progress" });
+  await issueRevenue(project.id);
+  if (mode === "no_revision") await db.delete(quoteRevisions).where(eq(quoteRevisions.projectId, project.id));
+  if (!(await applyAutoSettlement({ projectIds: [project.id] })).includes(project.id)) throw new Error("자동 정산 안 됨");
+  const sent = await submitSettlement(people.pm, { projectId: project.id });
+  if (sent.kind !== "submitted") throw new Error("정산 올리기 안 됨");
+  return { pm: people.pm, ceo: people.ceo, projectId: project.id, documentId: sent.documentId, instanceId: sent.instanceId, version: sent.version };
+}
+
+// 경영관리 대리 등록 권한자(cards.proxy write + 프로젝트 보기, 팀 업무 범위) — corp-card-usages-proxy.test.ts makeProxy와 같은 꼴.
+export async function proxyRegistrar(teamName: string): Promise<Viewer> {
+  const role = await insertRole(SYSTEM_VIEWER, { id: `role-${randomUUID()}`, name: `스냅샷대리-${randomUUID().slice(0, 8)}`, workScope: "team" });
+  await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu: "cards.proxy", action: "write", allowed: true });
+  await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu: "projects", action: "view", allowed: true });
+  for (const infoItem of ["team.value", "card_usage.value", "card_usage.amount", "project.value", "quote.amount"]) await upsertVisibility(SYSTEM_VIEWER, { roleId: role.id, infoItem, visible: true });
+  return makePerson("경영관리", role.id, teamName);
 }

@@ -7,9 +7,9 @@ import { projectRowScope } from "@/domain/projects/visibility";
 import { getSettingValue } from "@/domain/settings/registry";
 import { PROJECT_PROFIT_RATE_THRESHOLD } from "@/domain/settings/keys";
 import { diffKrw, sumKrw } from "@/domain/money";
-import type { PnlDocTrace, PnlLineTrace, PnlTier } from "@/domain/pnl/cost";
+import type { PnlDocTrace, PnlLineTrace, PnlResult, PnlTier } from "@/domain/pnl/cost";
 import { pnlAccess, pnlDocVisibility, toPnlSummaryDto, type PnlDocRef, type PnlSummaryDto } from "@/domain/pnl/access";
-import { resolvePnl } from "@/domain/pnl/load";
+import { changedSinceFrozenOf, frozenMarkOf, resolvePnl, type ResolvedPnl } from "@/domain/pnl/load";
 import { clampPage, LIST_PAGE_SIZE, pageCountFrom } from "@/lib/paging";
 import { fileVisibilityFor } from "@/domain/evidence/private-files";
 import { listLinkedEvidenceByOwners, type EvidenceLinkedSupplyItemDto, type LinkedSupplyEvidence } from "@/domain/evidence-records/linked";
@@ -256,6 +256,27 @@ function groupSource({ line, rows, hiddenDocCount }: LineBuild, projectedRows: P
 }
 
 /**
+ * 고정된 프로젝트(13-10)는 스냅샷 트레이스의 줄 · 줄 실행가 · 문서 금액 · 굳기를 그대로 쓴다(굳기를 다시 정하지 않는다 — 결정 R6). 트레이스에 없는
+ * 줄 순번 · 이름 · 문서 번호는 같은 id의 지금 값을 붙인다(지금 없으면 트레이스 순서 · 빈 이름 · 번호 없음). 트레이스가 가드를 못 지나면 던진다(라이브 대체 없음).
+ */
+function shownResultOf(resolved: ResolvedPnl): PnlResult {
+  const frozen = resolved.frozen;
+  if (!frozen) return resolved.result;
+  if (!frozen.trace) throw new Error("고정 손익 트레이스 모양이 틀림");
+  const liveLines = new Map(resolved.result.lines.map((line) => [line.lineId, line]));
+  const liveDocs = new Map([...resolved.result.lines.flatMap((line) => line.docs), ...resolved.result.orphanDocs].flatMap((doc) => (doc.docId ? [[doc.docId, doc] as const] : [])));
+  const withNumber = (doc: PnlDocTrace): PnlDocTrace => (doc.docId ? { ...doc, number: liveDocs.get(doc.docId)?.number ?? null } : doc);
+  return {
+    ...frozen.result,
+    lines: frozen.result.lines.map((line) => {
+      const live = liveLines.get(line.lineId);
+      return { ...line, no: live?.no ?? line.no, label: live?.label ?? line.label, docs: line.docs.map(withNumber) };
+    }),
+    orphanDocs: frozen.result.orphanDocs.map(withNumber),
+  };
+}
+
+/**
  * 근거 화면 로더. 문턱(pnlEvidenceGate) → resolvePnl 트레이스 → 문서 보임(pnlDocVisibility) → 문서 상세 → 키 투영 DTO.
  * `tier`가 목록 밖이면 전체, `page`는 1..마지막으로 묶는다. 계산 불가 그룹은 쪽 나눔 밖(모든 쪽에 같이 싣는다)이고 굳기에 들지 않아 `전체`에만 있다.
  */
@@ -268,7 +289,7 @@ export async function loadPnlEvidence(viewer: Viewer, projectId: string, opts: {
   const access = await pnlAccess(viewer);
   const resolved = (await resolvePnl([projectId])).get(projectId);
   if (!resolved) return null;
-  const { result } = resolved;
+  const result = shownResultOf(resolved);
 
   const allTraces = [...result.lines.flatMap((line) => line.docs), ...result.orphanDocs];
   const seen = await pnlDocVisibility(viewer, docRefsOf(allTraces));
@@ -332,8 +353,9 @@ export async function loadPnlEvidence(viewer: Viewer, projectId: string, opts: {
 
   const orphanAmountKrw = result.orphanDocs.length > 0 && orphanHidden === 0 ? result.uncomputable.find((entry) => entry.code === "ORPHAN_DOC")?.amountKrw : undefined;
   const summary = toPnlSummaryDto(result, access, {
-    notFrozen: row.status === "completed",
-    frozen: null,
+    notFrozen: row.status === "completed" && resolved.frozen === null,
+    frozen: frozenMarkOf(resolved.frozen),
+    changedSinceFrozen: changedSinceFrozenOf(resolved),
     ...(orphanAmountKrw !== undefined && orphanAmountKrw !== null ? { orphanAmountKrw } : {}),
   });
   if (!summary) return null;

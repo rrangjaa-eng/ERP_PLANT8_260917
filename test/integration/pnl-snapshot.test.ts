@@ -2,41 +2,67 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { db, pool } from "@/db/client";
-import { corpCardUsages, evidenceRecordLinks, evidenceRecords, projectPnlSnapshots } from "@/db/schema";
+import { corpCardUsages, evidenceRecordLinks, evidenceRecords, projectPnlSnapshots, quoteLines, settingsSimple } from "@/db/schema";
 import { createCorpCard } from "@/domain/corp-cards";
 import { attachEvidenceRecord, detachEvidenceRecord } from "@/domain/evidence-records/attach";
-import { PNL_FORMULA_VERSION } from "@/domain/pnl/cost";
-import { loadProjectPnl, resolvePnl } from "@/domain/pnl/load";
+import { PNL_FORMULA_VERSION, profitRatePctOf } from "@/domain/pnl/cost";
+import type { PnlSummaryDto } from "@/domain/pnl/access";
+import { loadPnlEvidence } from "@/domain/pnl/evidence";
+import { loadPnlList, loadProjectPnl, resolvePnl } from "@/domain/pnl/load";
 import { PnlSnapshotError, takePnlSnapshot } from "@/domain/pnl/snapshot";
-import { CEO_ROLE_ID } from "@/domain/permissions/roles";
+import { CEO_ROLE_ID, DIVISION_HEAD_ROLE_ID } from "@/domain/permissions/roles";
+import { createRevisionFromCurrent } from "@/domain/quotes/revisions";
+import { submitSettlement } from "@/domain/settlements";
+import { reopenCompletedProject } from "@/domain/settlements/reopen";
+import { createCardUsage, precheckCardUsage, type CardUsageInput } from "@/domain/corp-card-usages";
+import {
+  APPROVAL_ROUTE_SETTLEMENT_STEP4_ORG_UNIT_ID,
+  APPROVAL_ROUTE_SETTLEMENT_STEP4_ROLE_ID,
+  APPROVAL_ROUTE_SETTLEMENT_STEP4_SCOPE,
+  PROJECT_PROFIT_RATE_THRESHOLD,
+} from "@/domain/settings/keys";
+import { log } from "@/lib/log";
+import { findSimpleValue, upsertSimpleValue } from "@/repositories/settings";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { seoulToday } from "@/lib/dates";
 import { withTransaction } from "@/lib/db-transaction";
 import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { lotteFixture } from "@/test/fixtures/evidence-import/build";
-import { makePerson } from "./approvals-fixtures";
+import { makePerson, orgUnitIdByName } from "./approvals-fixtures";
 import { createCardUsageFixture, createIntakeManager, insertLinkFixture, insertRecordFixture, registerFixtureFile } from "./fixtures/evidence";
 import { setupExpenseProject } from "./fixtures/expenses";
+import { makeSettlementPeople } from "./fixtures/settlements";
 import { approvedExpenseWithEvidence } from "./fixtures/payments";
 import {
   approvalNo,
   approve,
   approvedInstallment,
+  bareSettlingWorld,
+  cardsOf,
   completeWithCard,
   docOf,
   expenseWorld,
+  instanceOf,
   inRolledBackTx,
   invalidateExpenseEvidence,
   nextLast4,
+  pnlViewer,
+  projectStatusOf,
+  proveCard,
+  proxyRegistrar,
   purchaseBuyer,
   purchaseToSettling,
+  purgeSnapshots,
+  replaceSnapshot,
   settleAndSubmit,
+  settlementWorld,
+  type SettlingWorld,
   snapshotsOf,
   supplyOfCard,
   traceOf,
 } from "./fixtures/pnl-snapshot";
 import { purchaseProject, request } from "./fixtures/purchase-requests";
-import { issueRevenue } from "./fixtures/settlements";
+import { issueRevenue, linkCardUsage } from "./fixtures/settlements";
 import { deferred, waitForLockWaiter } from "./lock-race";
 
 // 13-10(PL-04) — 정산 결재 최종 승인 트랜잭션 안에서 손익을 project_pnl_snapshots에 굳힌다. 훅이 넘긴 tx로만 읽고(tx 전달 · 풀 0회),
@@ -240,4 +266,294 @@ describe("경합 — 붙이기 · 떼기와 승인이 겹치면 그 뒤 값으�
     expect(proven.some((entry) => entry.docId === cardRow.id)).toBe(false);
     expect(row?.confirmedCostKrw).toBe(proven.reduce((sum, entry) => sum + (entry.amountKrw ?? 0), 0));
   }, 120_000);
+});
+
+// ── Task 2 — 스냅샷 규칙 ───────────────────────────────────────────────────────────────────
+
+const NUMBER_KEYS = ["basisKind", "basisKrw", "quoteKrw", "expectedCostKrw", "confirmedCostKrw", "profitKrw", "profitRatePct", "costByTier", "weakestTier"] as const;
+
+function numbersOf(dto: PnlSummaryDto | null): Record<string, unknown> {
+  if (!dto) throw new Error("손익 없음");
+  return Object.fromEntries(NUMBER_KEYS.map((key) => [key, dto[key]]));
+}
+
+async function reopen(world: SettlingWorld): Promise<void> {
+  await reopenCompletedProject(world.ceo, { projectId: world.projectId, reason: "정산 금액 다시 확인", expectedInstanceVersion: (await instanceOf(world.documentId)).version });
+}
+
+async function resubmit(world: SettlingWorld): Promise<SettlingWorld> {
+  const sent = await submitSettlement(world.pm, { projectId: world.projectId });
+  if (sent.kind !== "submitted") throw new Error("다시 올리기 안 됨");
+  return { ...world, instanceId: sent.instanceId, version: sent.version };
+}
+
+describe("스냅샷 규칙 — 되돌리기 · 재승인 · 범위 · 롤백 · 고정 전", () => {
+  it("되돌리기 — 완료를 되돌리면 frozen null · notFrozen 거짓(정산) · 라이브 값, 스냅샷 행은 남는다 / 재승인 두 행 — 다시 승인하면 차수 1 · 2, 보이는 값은 차수 2 행", async () => {
+    const world = await settlementWorld();
+    await approve(world);
+    expect((await loadProjectPnl(SYSTEM_VIEWER, world.projectId))?.frozen).not.toBeNull();
+
+    await reopen(world);
+    expect(await projectStatusOf(world.projectId)).toBe("settling");
+    const reopened = await loadProjectPnl(SYSTEM_VIEWER, world.projectId);
+    expect(reopened).toMatchObject({ frozen: null, notFrozen: false, changedSinceFrozen: null });
+    // 되돌린 뒤 라이브가 바뀌면 상세가 그 값을 보인다(고정 값이 아니다).
+    const [cardId] = await cardsOf(world.projectId);
+    if (!cardId) throw new Error("카드 없음");
+    await proveCard(await createIntakeManager(), cardId);
+    const live = (await resolvePnl([world.projectId])).get(world.projectId)?.result;
+    expect((await loadProjectPnl(SYSTEM_VIEWER, world.projectId))?.confirmedCostKrw).toBe(live?.confirmedCostKrw);
+    expect(await snapshotsOf(world.projectId)).toHaveLength(1);
+
+    const again = await resubmit(world);
+    await approve(again);
+    const rows = await snapshotsOf(world.projectId);
+    expect(rows.map((row) => row.round)).toEqual([1, 2]);
+    expect(rows[0]?.confirmedCostKrw).not.toBe(rows[1]?.confirmedCostKrw);
+    const resolved = (await resolvePnl([world.projectId])).get(world.projectId);
+    expect(resolved?.frozen?.round).toBe(2);
+    expect((await loadProjectPnl(SYSTEM_VIEWER, world.projectId))?.confirmedCostKrw).toBe(rows[1]?.confirmedCostKrw);
+  }, 180_000);
+
+  it("범위 무관 — 손익을 못 보는 경영관리본부 책임자(결재선 마지막 단계)가 최종 승인해도 스냅샷 값 = 전체 범위 라이브 값", async () => {
+    const keys = [APPROVAL_ROUTE_SETTLEMENT_STEP4_ROLE_ID.key, APPROVAL_ROUTE_SETTLEMENT_STEP4_SCOPE.key, APPROVAL_ROUTE_SETTLEMENT_STEP4_ORG_UNIT_ID.key];
+    const saved = await Promise.all(keys.map(async (key) => [key, await findSimpleValue(SYSTEM_VIEWER, key)] as const));
+    try {
+      await upsertSimpleValue(SYSTEM_VIEWER, APPROVAL_ROUTE_SETTLEMENT_STEP4_ROLE_ID.key, DIVISION_HEAD_ROLE_ID, null);
+      await upsertSimpleValue(SYSTEM_VIEWER, APPROVAL_ROUTE_SETTLEMENT_STEP4_SCOPE.key, "org_unit", null);
+      await upsertSimpleValue(SYSTEM_VIEWER, APPROVAL_ROUTE_SETTLEMENT_STEP4_ORG_UNIT_ID.key, await orgUnitIdByName("경영관리본부"), null);
+      const mgmtHead = await makePerson("경영본부장", DIVISION_HEAD_ROLE_ID, "경영관리팀");
+      const world = await settlementWorld();
+      // 승인자는 손익 숫자를 못 본다 — 스냅샷은 승인자 보기와 무관하게 전체 범위로 센다(Pitfall 1).
+      expect(await loadProjectPnl(mgmtHead, world.projectId)).toBeNull();
+      const live = (await resolvePnl([world.projectId])).get(world.projectId)?.result;
+      if (!live || live.kind !== "ok") throw new Error("라이브 손익 없음");
+
+      await approve({ ...world, ceo: mgmtHead });
+
+      const [row] = await snapshotsOf(world.projectId);
+      expect(row).toMatchObject({ takenBy: mgmtHead.id, basisKrw: live.basisKrw, confirmedCostKrw: live.confirmedCostKrw, expectedCostKrw: live.expectedCostKrw, profitKrw: live.profitKrw });
+      expect(traceOf(row?.trace).lines.flatMap((line) => line.docs)).toHaveLength(live.lines.flatMap((line) => line.docs).length);
+    } finally {
+      for (const [key, row] of saved) {
+        if (row) await upsertSimpleValue(SYSTEM_VIEWER, key, row.value, null);
+        else await db.delete(settingsSimple).where(eq(settingsSimple.key, key));
+      }
+    }
+  }, 120_000);
+
+  it("롤백 — 같은 (문서, 차수) 행이 이미 있으면 승인 전체가 롤백 · 정산 상태 · 인스턴스 승인 전 · 행 추가 없음, 경고 로그 reason PnlSnapshotError", async () => {
+    const world = await settlementWorld();
+    await db.insert(projectPnlSnapshots).values({ projectId: world.projectId, settlementApprovalId: world.documentId, round: 1, resultKind: "no_revision", uncomputableCount: 1, excludedKrw: 0, trace: {}, formulaVersion: 1, takenBy: world.ceo.id });
+    const warn = vi.spyOn(log, "warn");
+    try {
+      await expect(approve(world)).rejects.toBeInstanceOf(PnlSnapshotError);
+      expect(warn).toHaveBeenCalledWith("settlement.final_approval_rolled_back", expect.objectContaining({ documentId: world.documentId, reason: "PnlSnapshotError" }));
+    } finally {
+      warn.mockRestore();
+    }
+    expect(await projectStatusOf(world.projectId)).toBe("settling");
+    expect((await instanceOf(world.documentId)).status).not.toBe("approved");
+    expect(await snapshotsOf(world.projectId)).toHaveLength(1);
+  }, 120_000);
+
+  it("고정 전 — 스냅샷 기능 전에 완료된 프로젝트(행 없음)는 notFrozen 참 · frozen null(백필 없음)", async () => {
+    const world = await settlementWorld();
+    await approve(world);
+    await purgeSnapshots(world.projectId);
+    expect(await loadProjectPnl(SYSTEM_VIEWER, world.projectId)).toMatchObject({ frozen: null, notFrozen: true, changedSinceFrozen: null });
+  }, 120_000);
+});
+
+describe("스냅샷 규칙 — 변경 표시(결정 R10 · P8)", () => {
+  it("변경 있음 — 승인 뒤 증빙 무효 · 카드 증빙 → 숫자 불변, C는 지금 확정 비용, B는 금액 키 없음", async () => {
+    const world = await expenseWorld();
+    const roleB = await pnlViewer("B");
+    const roleC = await pnlViewer("C");
+    await approve(world);
+    const frozenC = numbersOf(await loadProjectPnl(roleC, world.projectId));
+
+    await invalidateExpenseEvidence(world);
+    await proveCard(world.manager, world.cardId);
+    const live = (await resolvePnl([world.projectId])).get(world.projectId)?.result;
+    expect(live?.confirmedCostKrw).not.toBe(frozenC.confirmedCostKrw);
+
+    const c = await loadProjectPnl(roleC, world.projectId);
+    expect(numbersOf(c)).toEqual(frozenC);
+    expect(c?.changedSinceFrozen).toEqual({ confirmedCostKrw: live?.confirmedCostKrw });
+    const b = await loadProjectPnl(roleB, world.projectId);
+    expect(b?.changedSinceFrozen).not.toBeNull();
+    expect("confirmedCostKrw" in (b?.changedSinceFrozen ?? {})).toBe(false);
+  }, 180_000);
+
+  it("같은 확정 비용 · 다른 굳기 — 승인 뒤 견적 외 새 줄 대리 등록(증빙 없음)은 승인됨만 늘고 changedSinceFrozen {}(C여도 금액 키 없음)", async () => {
+    const world = await settlementWorld();
+    const roleC = await pnlViewer("C");
+    await approve(world);
+    const frozen = numbersOf(await loadProjectPnl(roleC, world.projectId));
+
+    const proxy = await proxyRegistrar("기획1팀");
+    const card = await createCorpCard(SYSTEM_VIEWER, { issuer: `대리카드사-${randomUUID().slice(0, 6)}`, numberLast4: nextLast4(), label: "대리 카드", kind: "personal", holderUserId: world.pm.id });
+    if (!card.id) throw new Error("카드 id 없음");
+    const input: CardUsageInput = {
+      corpCardId: card.id,
+      usedOn: seoulToday(),
+      merchantVendorId: null,
+      total: { currency: "KRW", amount: 70_000, fxRate: 1 },
+      evidenceTypeCode: "invoice",
+      linkKind: "out_of_quote",
+      projectId: world.projectId,
+      itemName: "현장 다과",
+      memo: null,
+    };
+    const pre = await precheckCardUsage(proxy, input);
+    expect(pre.outOfQuote?.completedOutOfQuote).toBe(true);
+    await createCardUsage(proxy, input, pre);
+
+    const live = (await resolvePnl([world.projectId])).get(world.projectId)?.result;
+    expect(live?.confirmedCostKrw).toBe(frozen.confirmedCostKrw);
+    expect(live?.costByTier?.approved).toBe(((frozen.costByTier as { approved: number }).approved) + 70_000);
+    const c = await loadProjectPnl(roleC, world.projectId);
+    expect(numbersOf(c)).toEqual(frozen);
+    expect(c?.changedSinceFrozen).toEqual({});
+    expect("confirmedCostKrw" in (c?.changedSinceFrozen ?? {})).toBe(false);
+  }, 180_000);
+
+  it("승인 뒤 아무것도 안 바뀜 → changedSinceFrozen null, 설정 변경(수익률 기준선)에도 숫자 칸 그대로", async () => {
+    const world = await settlementWorld();
+    const roleC = await pnlViewer("C");
+    await approve(world);
+    const before = await loadProjectPnl(roleC, world.projectId);
+    expect(before?.changedSinceFrozen).toBeNull();
+    const saved = await findSimpleValue(SYSTEM_VIEWER, PROJECT_PROFIT_RATE_THRESHOLD.key);
+    try {
+      await upsertSimpleValue(SYSTEM_VIEWER, PROJECT_PROFIT_RATE_THRESHOLD.key, 42, null);
+      const after = await loadProjectPnl(roleC, world.projectId);
+      expect(numbersOf(after)).toEqual(numbersOf(before));
+      expect(after?.changedSinceFrozen).toBeNull();
+    } finally {
+      if (saved) await upsertSimpleValue(SYSTEM_VIEWER, PROJECT_PROFIT_RATE_THRESHOLD.key, saved.value, null);
+      else await db.delete(settingsSimple).where(eq(settingsSimple.key, PROJECT_PROFIT_RATE_THRESHOLD.key));
+    }
+  }, 120_000);
+});
+
+describe("스냅샷 규칙 — 계산 불가 · 구매 요청 증빙 · 수익률", () => {
+  it("no_revision — 견적 차수 없는 프로젝트 승인 → result_kind no_revision 행, DTO kind no_revision · 고정", async () => {
+    const world = await bareSettlingWorld("no_revision");
+    await approve(world);
+    const [row] = await snapshotsOf(world.projectId);
+    expect(row).toMatchObject({ resultKind: "no_revision", basisKrw: null, confirmedCostKrw: null, profitKrw: null });
+    const dto = await loadProjectPnl(SYSTEM_VIEWER, world.projectId);
+    expect(dto).toMatchObject({ kind: "no_revision", notFrozen: false, confirmedCostKrw: null });
+    expect(dto?.frozen).not.toBeNull();
+  }, 120_000);
+
+  it("비용 행 없음 — 견적 줄이 모두 문서 없이 취소된 프로젝트 승인 → 트레이스 · 고정 DTO weakestTier null, C 근거 화면은 빈 묶음", async () => {
+    const world = await bareSettlingWorld("cancelled_lines");
+    await approve(world);
+    const [row] = await snapshotsOf(world.projectId);
+    expect(row?.resultKind).toBe("ok");
+    expect(traceOf(row?.trace).weakestTier).toBeNull();
+    const dto = await loadProjectPnl(SYSTEM_VIEWER, world.projectId);
+    expect(dto?.frozen).not.toBeNull();
+    expect(dto?.weakestTier).toBeNull();
+    const view = await loadPnlEvidence(await pnlViewer("C"), world.projectId);
+    expect(view?.groups).toEqual([]);
+  }, 120_000);
+
+  it("줄 없는 문서 — 승인 때 계산 불가 건수 · 제외 금액이 저장되고 고정 DTO 계산 불가 건수 = 그때 값, 금액 키는 C이고 모두 볼 때만", async () => {
+    const fx = await setupExpenseProject();
+    const orphanExpense = await approvedExpenseWithEvidence(fx, fx.lines.withVendor);
+    const second = await createRevisionFromCurrent(fx.pm, { projectId: fx.projectId, fromRevisionId: fx.revisionId });
+    await db.update(quoteLines).set({ copiedFromLineId: null }).where(eq(quoteLines.revisionId, second.revisionId));
+    const newLines = await db.select({ id: quoteLines.id }).from(quoteLines).where(eq(quoteLines.revisionId, second.revisionId));
+    for (const line of newLines) await linkCardUsage(fx.pm, line.id);
+    await issueRevenue(fx.projectId);
+    const world = await settleAndSubmit(fx.pm, fx.ceo, fx.projectId);
+    const before = await loadProjectPnl(await pnlViewer("C"), fx.projectId);
+    expect(before?.uncomputable.find((entry) => entry.code === "ORPHAN_DOC")?.count).toBe(1);
+
+    await approve(world);
+    const [row] = await snapshotsOf(fx.projectId);
+    expect(row?.uncomputableCount).toBeGreaterThanOrEqual(1);
+    expect(row?.excludedKrw).toBe(before?.orphanAmountKrw);
+    expect(traceOf(row?.trace).orphanDocs.map((doc) => doc.docId)).toEqual([orphanExpense.expenseId]);
+
+    const c = await loadProjectPnl(await pnlViewer("C"), fx.projectId);
+    expect(c?.uncomputable).toEqual(before?.uncomputable);
+    expect(c?.orphanAmountKrw).toBe(before?.orphanAmountKrw);
+    const b = await loadProjectPnl(await pnlViewer("B"), fx.projectId);
+    expect(b && "orphanAmountKrw" in b).toBe(false);
+  }, 180_000);
+
+  it("구매 요청 증빙 — 원 구매 요청에만 증빙이 붙은 카드는 승인 직전 라이브 굳기 · 확정 비용, 트레이스는 requestEvidenceRecordIds에만 요청 증빙 id", async () => {
+    const fx = await purchaseProject();
+    const ceo = await makePerson("최대표", CEO_ROLE_ID, null);
+    const buyer = await purchaseBuyer();
+    const requested = await request(fx, fx.onlineLine, 110_000);
+    await completeWithCard(buyer, requested.id, 99_000);
+    const [cardRow] = await db.select({ id: corpCardUsages.id }).from(corpCardUsages).where(eq(corpCardUsages.purchaseRequestId, requested.id));
+    if (!cardRow) throw new Error("구매 카드 사용 없음");
+    const manager = await createIntakeManager();
+    const recordId = await insertRecordFixture(manager, { supplyKrw: 90_000, vatKrw: 9_000 });
+    await insertLinkFixture({ recordId, ownerKind: "purchase_request", ownerId: requested.id, attachedBy: manager.id });
+    const world = await purchaseToSettling(fx, ceo);
+    const live = (await resolvePnl([fx.projectId])).get(fx.projectId)?.result;
+    if (!live || live.kind !== "ok") throw new Error("라이브 손익 없음");
+
+    await approve(world);
+    const [row] = await snapshotsOf(fx.projectId);
+    expect(row?.confirmedCostKrw).toBe(live.confirmedCostKrw);
+    expect(row?.costProvenKrw).toBe(live.costByTier.proven);
+    const doc = docOf(traceOf(row?.trace), cardRow.id);
+    expect(doc.tier).toBe("proven");
+    expect("evidenceRecordIds" in doc).toBe(false);
+    expect(doc).toMatchObject({ purchaseRequestId: requested.id, requestEvidenceRecordIds: [recordId] });
+  }, 180_000);
+
+  it("고정 수익률 25 — 매출 기준 1,000,000 · 확정 비용 750,000 고정 → profitRatePct 25 / 기준 ≤ 0 → null", async () => {
+    const world = await settlementWorld();
+    await approve(world);
+    await replaceSnapshot(world.projectId, { basisKrw: 1_000_000, provenKrw: 750_000, approvedKrw: 100_000 });
+    expect(await loadProjectPnl(SYSTEM_VIEWER, world.projectId)).toMatchObject({ basisKrw: 1_000_000, confirmedCostKrw: 750_000, profitKrw: 250_000, profitRatePct: 25 });
+    await replaceSnapshot(world.projectId, { basisKrw: 0, provenKrw: 750_000, approvedKrw: 100_000 });
+    expect(await loadProjectPnl(SYSTEM_VIEWER, world.projectId)).toMatchObject({ basisKrw: 0, profitKrw: -750_000, profitRatePct: null });
+  }, 120_000);
+});
+
+describe("스냅샷 규칙 — 목록", () => {
+  it("목록 합계 = 고정 행 합 — 고정 프로젝트 둘의 라이브를 바꿔도 합계 · 행은 고정 값, 행 DTO에 changedSinceFrozen 키 없음", async () => {
+    const tag = `고정합계-${randomUUID().slice(0, 8)}`;
+    const people = await makeSettlementPeople();
+    const one = await settlementWorld(people, `${tag} 하나`);
+    const two = await settlementWorld(people, `${tag} 둘`);
+    await approve(one);
+    await approve(two);
+    const manager = await createIntakeManager();
+    for (const world of [one, two]) for (const cardId of await cardsOf(world.projectId)) await proveCard(manager, cardId);
+
+    const rows = [...(await snapshotsOf(one.projectId)), ...(await snapshotsOf(two.projectId))];
+    expect(rows).toHaveLength(2);
+    const frozenSum = (key: "confirmedCostKrw" | "expectedCostKrw" | "profitKrw" | "basisKrw") => rows.reduce((sum, row) => sum + (row[key] ?? 0), 0);
+    const live = await resolvePnl([one.projectId, two.projectId]);
+    const liveConfirmed = [...live.values()].reduce((sum, value) => sum + (value.result.confirmedCostKrw ?? 0), 0);
+    expect(liveConfirmed).not.toBe(frozenSum("confirmedCostKrw"));
+
+    const view = await loadPnlList(await pnlViewer("C"), { year: "all", q: tag }, { settle: async () => {} });
+    if (!view) throw new Error("목록 없음");
+    expect(view.rows).toHaveLength(2);
+    expect(view.totals).toMatchObject({
+      confirmedCostKrw: frozenSum("confirmedCostKrw"),
+      expectedCostKrw: frozenSum("expectedCostKrw"),
+      profitKrw: frozenSum("profitKrw"),
+      profitRatePct: profitRatePctOf(frozenSum("profitKrw"), frozenSum("basisKrw")),
+    });
+    for (const row of view.rows) {
+      const frozen = rows.find((snapshot) => snapshot.projectId === row.id);
+      expect(row).toMatchObject({ confirmedCostKrw: frozen?.confirmedCostKrw, profitKrw: frozen?.profitKrw, notFrozen: false });
+      expect(row.frozen).not.toBeNull();
+      expect("changedSinceFrozen" in row).toBe(false);
+    }
+  }, 240_000);
 });

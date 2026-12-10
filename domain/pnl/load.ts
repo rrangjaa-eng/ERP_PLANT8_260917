@@ -29,6 +29,7 @@ import {
   toPnlListRowDto,
   toPnlSummaryDto,
   type PnlAccess,
+  type PnlChangeSinceFrozenDto,
   type PnlDocRef,
   type PnlListRowDto,
   type PnlSummaryDto,
@@ -201,6 +202,21 @@ async function visibleOrphanAmount(viewer: Viewer, access: PnlAccess, shown: { r
   return shown.orphanDocs.every((doc) => seen.has(doc.id)) ? amount : undefined;
 }
 
+/**
+ * 고정 뒤 변경(결정 R10 · P8) — 굳기 세 금액 · 매출 기준 · 기준 종류 중 하나라도 지금 값과 다르면 차 있다. 금액 키(지금 확정 비용)는 확정 비용이
+ * 다를 때만 싣는다 — B 투영(금액 키 없음)은 toPnlSummaryDto가 한다. 고정이 아니거나 같으면 null.
+ */
+export function changedSinceFrozenOf(resolved: ResolvedPnl): PnlChangeSinceFrozenDto | null {
+  const frozen = resolved.frozen?.result;
+  if (!frozen) return null;
+  const live = resolved.result;
+  const tiers = (result: PnlResult) => [result.costByTier?.proven ?? null, result.costByTier?.approved ?? null, result.costByTier?.estimated ?? null];
+  const before = [frozen.basisKind, frozen.basisKrw, ...tiers(frozen)];
+  const now = [live.basisKind, live.basisKrw, ...tiers(live)];
+  if (before.every((value, index) => value === now[index])) return null;
+  return live.confirmedCostKrw !== frozen.confirmedCostKrw && live.confirmedCostKrw !== null ? { confirmedCostKrw: live.confirmedCostKrw } : {};
+}
+
 /** 고정 표지 — 정산 승인 날짜(KST). */
 export function frozenMarkOf(frozen: FrozenPnl | null): { approvedOn: string } | null {
   return frozen ? { approvedOn: kstDateOf(frozen.takenAt) } : null;
@@ -226,6 +242,7 @@ export async function loadProjectPnl(viewer: Viewer, projectId: string): Promise
   return toPnlSummaryDto(shown.result, access, {
     notFrozen: row.status === "completed" && resolved.frozen === null,
     frozen: frozenMarkOf(resolved.frozen),
+    changedSinceFrozen: changedSinceFrozenOf(resolved),
     ...(orphanAmountKrw !== undefined ? { orphanAmountKrw } : {}),
   });
 }

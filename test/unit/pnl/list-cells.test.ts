@@ -25,7 +25,6 @@ const ROW: PnlListRowDto = {
   uncomputable: [],
   frozen: null,
   notFrozen: false,
-  changedSinceFrozen: null,
 };
 
 describe("pnlRowHref", () => {

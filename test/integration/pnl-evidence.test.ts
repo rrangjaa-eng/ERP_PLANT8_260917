@@ -21,6 +21,7 @@ import { setupExpenseProject, testVendorAccount, type ExpenseFixture } from "./f
 import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence } from "./fixtures/payments";
 import { purchaseProject, request as createPurchaseRequestFixture } from "./fixtures/purchase-requests";
 import { clearPreSettleBlockers, linkCardUsage } from "./fixtures/settlements";
+import { approve, expenseWorld, invalidateExpenseEvidence, snapshotsOf, traceOf } from "./fixtures/pnl-snapshot";
 
 // 13-05(PL-03 · PL-06) — 근거 화면 `/pnl/{id}` 로더 · 문턱. 계급은 픽스처로 직접 만든다(시드 기본은 pnl 메뉴 없음 · pnl.amount 숨김 — PL-07).
 // B = 손익 보기(pnl.amount 숨김) · C = 근거 보기(B + pnl.amount).
@@ -552,4 +553,38 @@ describe("근거 데이터 규칙(13-05 Task 2)", () => {
     expect(last.page).toBe(2);
     expect(allRows(last)).toHaveLength(1);
   }, 60_000);
+});
+
+// ── 13-10 Task 2 — 고정된 프로젝트의 근거 화면은 트레이스 값 ──────────────────────────────────────
+
+describe("고정 근거 화면 — 줄 · 문서 금액 · 굳기 · 줄 실행가는 트레이스(13-10)", () => {
+  it("승인 뒤 증빙을 무효로 해도 그 문서 행은 승인 때 굳기 · 금액, 줄 이름 · 문서 번호는 지금 읽고, 요약은 고정 값", async () => {
+    const world = await expenseWorld();
+    const viewer = await roleC();
+    const before = await mustView(viewer, world.projectId);
+    await approve(world);
+    await invalidateExpenseEvidence(world);
+    expect((await resolvePnl([world.projectId])).get(world.projectId)?.result.lines.flatMap((line) => line.docs).find((doc) => doc.docId === world.expenseId)?.tier).toBe("approved");
+
+    const view = await mustView(viewer, world.projectId);
+    expect(rowOf(view, world.expenseId)).toMatchObject({ tier: "proven", amountKrw: rowOf(before, world.expenseId).amountKrw, number: rowOf(before, world.expenseId).number });
+    expect(view.groups.map((group) => [group.lineId, group.no, group.label, group.costKrw])).toEqual(before.groups.map((group) => [group.lineId, group.no, group.label, group.costKrw]));
+    expect(view.tierCounts).toEqual(before.tierCounts);
+    expect(view.summary.frozen).not.toBeNull();
+    expect(view.summary).toMatchObject({ notFrozen: false, confirmedCostKrw: before.summary.confirmedCostKrw });
+    expect(view.summary.changedSinceFrozen).not.toBeNull();
+  }, 180_000);
+
+  it("고정 부분 집행 — 남은 실행가는 트레이스 줄 실행가 − 문서 합, 지금 견적 줄 실행가를 바꿔도 그대로", async () => {
+    // 분할 줄 실행가 10,000,000 · 승인 지출결의 6,000,000(플랜 사례 1,000,000 · 600,000의 10배 꼴).
+    const world = await expenseWorld();
+    const viewer = await roleC();
+    await approve(world);
+    const [row] = await snapshotsOf(world.projectId);
+    expect(traceOf(row?.trace).lines.find((line) => line.lineId === world.fx.lines.split)?.executionAmountKrw).toBe(10_000_000);
+    expect(groupOf(await mustView(viewer, world.projectId), world.fx.lines.split)).toMatchObject({ costKrw: 6_000_000, remainingExecutionKrw: 4_000_000 });
+
+    await db.update(quoteLines).set({ executionAmountKrw: 12_000_000 }).where(eq(quoteLines.id, world.fx.lines.split));
+    expect(groupOf(await mustView(viewer, world.projectId), world.fx.lines.split)).toMatchObject({ costKrw: 6_000_000, remainingExecutionKrw: 4_000_000 });
+  }, 180_000);
 });

@@ -6,9 +6,10 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { corpCards, corpCardUsages, evidenceImportBatches, evidenceRecords, orgUnits, teams } from "@/db/schema";
 import { createTeamExpenseDraft } from "@/domain/expenses";
+import { createOrgUnit, createTeam } from "@/domain/org";
 import { setupExpenseE2E, submitLineExpense } from "./expense-fixture";
 import { seoulToday } from "@/lib/dates";
-import type { Viewer } from "@/domain/viewer";
+import { SYSTEM_VIEWER, type Viewer } from "@/domain/viewer";
 import { lotteFixture } from "@/test/fixtures/evidence-import/build";
 import { createCardUsageFixture, createIntakeManager, createPmInTeam, insertLinkFixture, insertRecordFixture } from "@/test/integration/fixtures/evidence";
 import {
@@ -902,7 +903,10 @@ for (const [roleId, roleName] of [
 ] as const) {
   test(`⑩ ${roleName} 6폭 — /expenses/evidence · ?state=all · ?batch= 404 · /expenses 진입 링크 DOM 0`, async ({ page }) => {
     test.setTimeout(300_000);
-    await loginAs(page, roleId, await teamIdByName("기획1팀"));
+    // 공유 DB의 「기획1팀」에는 다른 스펙이 발령 검사 없이 넣은 팀장이 남을 수 있다 — 팀장 자리 검사(SeatTakenError)가 실행 순서에 갈리지 않게 이 케이스만의 팀을 쓴다.
+    const orgUnit = await createOrgUnit(SYSTEM_VIEWER, { name: `E2E증빙권한본부-${randomUUID()}` });
+    const team = await createTeam(SYSTEM_VIEWER, { orgUnitId: orgUnit.id, name: `E2E증빙권한팀-${randomUUID().slice(0, 8)}` });
+    await loginAs(page, roleId, team.id);
     for (const width of WIDTHS) {
       for (const url of ["/expenses/evidence", "/expenses/evidence?state=all", `/expenses/evidence?state=all&batch=${randomUUID()}`]) {
         const status = await goto(page, width, url);

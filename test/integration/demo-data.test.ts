@@ -154,12 +154,13 @@ describe("scripts/demo-data purge", () => {
     await seedDemoData();
     const original = db.transaction.bind(db);
     const flags: (string | null | undefined)[] = [];
-    const spy = vi.spyOn(db, "transaction").mockImplementation(((run: Parameters<typeof db.transaction>[0], config?: Parameters<typeof db.transaction>[1]) =>
+    const spy = vi.spyOn(db, "transaction").mockImplementation((run, config) =>
       original(async (tx) => {
         const out = await run(tx);
         flags.push((await tx.execute<{ flag: string | null }>(sql`select current_setting(${PURGE_FLAG_TABLES.project_pnl_snapshots}, true) as flag`)).rows[0]?.flag);
         return out;
-      }, config)) as typeof db.transaction);
+      }, config),
+    );
     try {
       expect((await purgeDemoData()).purged).toBe(true);
     } finally {

@@ -288,6 +288,17 @@ describe("손익 보기 판정(13-01 Task 3)", () => {
       expect(view?.hasFilter).toBe(unfiltered.hasFilter);
     }
   }, 60_000);
+
+  it("이름 검색 — q의 % · _ · \\는 와일드카드가 아니라 글자 그대로 찾는다", async () => {
+    const tag = `PLE${randomUUID().slice(0, 8)}`;
+    for (const name of [`${tag}A_B`, `${tag}AxB`, `${tag}A\\B`]) await namedProject(name);
+    const viewer = await roleB();
+    const count = async (q: string) => (await loadPnlList(viewer, { year: "all", q }))?.totalCount;
+    expect(await count(tag)).toBe(3);
+    expect(await count(`${tag}A_B`)).toBe(1);
+    expect(await count(`${tag}A%B`)).toBe(0);
+    expect(await count(`${tag}A\\B`)).toBe(1);
+  }, 60_000);
 });
 
 async function namedProject(name: string): Promise<string> {

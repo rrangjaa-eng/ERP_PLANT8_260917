@@ -189,7 +189,8 @@ function projectFilterConditions(viewer: Viewer, filter: ProjectListFilter, scop
   if (filter.teamId) conditions.push(eq(projects.teamId, filter.teamId));
   if (filter.range) conditions.push(rangeCondition(filter.range));
   if (filter.search) {
-    const pattern = `%${filter.search}%`;
+    // cso F-1 — 이름 · 번호 · 고객사 패턴도 `%` · `_` · `\` 이스케이프(글자 그대로 찾는다).
+    const pattern = likeContains(filter.search);
     // 07.5-04(D-7522) — 추가 칸 절은 키 · 패턴 매개변수 바인딩 + `%` · `_` 이스케이프. JSON 전체를 글자로 바꿔 찾지 않는다(키 이름 · 숨은 칸 값까지 맞는다).
     const byCustom = (filter.customTextKeys ?? []).map((key) => sql`${projects.customFields} ->> ${key} ILIKE ${likeContains(filter.search ?? "")}`);
     conditions.push(or(ilike(projects.name, pattern), ilike(projects.number, pattern), ilike(vendors.name, pattern), ...byCustom));

@@ -375,6 +375,29 @@ describe("스냅샷 규칙 — 되돌리기 · 재승인 · 범위 · 롤백 · 
   }, 120_000);
 });
 
+describe("스냅샷 규칙 — 모양 틀린 트레이스(/review R6)", () => {
+  it("저장된 트레이스가 가드를 못 지나면 상세 · 목록은 고정 숫자 칸 그대로(라이브 대체 없음), 근거 화면은 던진다(오류 화면)", async () => {
+    const tag = `모양틀림-${randomUUID().slice(0, 8)}`;
+    const world = await settlementWorld(undefined, tag);
+    await approve(world);
+    const [row] = await snapshotsOf(world.projectId);
+    if (!row) throw new Error("스냅샷 없음");
+    await purgeSnapshots(world.projectId);
+    await db.insert(projectPnlSnapshots).values({ ...row, trace: { lines: "x" } });
+    await proveCard(await createIntakeManager(), (await cardsOf(world.projectId))[0] ?? "");
+    const live = (await resolvePnl([world.projectId])).get(world.projectId)?.result;
+    expect(live?.confirmedCostKrw).not.toBe(row.confirmedCostKrw);
+
+    const viewer = await pnlViewer("C");
+    const dto = await loadProjectPnl(viewer, world.projectId);
+    expect(dto?.frozen).not.toBeNull();
+    expect(dto).toMatchObject({ confirmedCostKrw: row.confirmedCostKrw, profitKrw: row.profitKrw, basisKrw: row.basisKrw, weakestTier: null, uncomputable: [] });
+    const list = await loadPnlList(viewer, { year: "all", q: tag }, { settle: async () => {} });
+    expect(list?.rows.find((entry) => entry.id === world.projectId)?.confirmedCostKrw).toBe(row.confirmedCostKrw);
+    await expect(loadPnlEvidence(viewer, world.projectId)).rejects.toThrow("고정 손익 트레이스 모양이 틀림");
+  }, 120_000);
+});
+
 describe("스냅샷 규칙 — 변경 표시(결정 R10 · P8)", () => {
   it("변경 있음 — 승인 뒤 증빙 무효 · 카드 증빙 → 숫자 불변, C는 지금 확정 비용, B는 금액 키 없음", async () => {
     const world = await expenseWorld();

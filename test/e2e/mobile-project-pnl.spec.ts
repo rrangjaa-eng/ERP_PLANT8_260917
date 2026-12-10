@@ -96,5 +96,22 @@ for (const width of [375, 320]) {
       await other.close();
       expect(linked, `링크 줄 ${linked} · 링크 없는 줄 ${plain}`).toBeLessThanOrEqual(plain + 0.5);
     });
+
+    // 13 디자인 검토 D1 — 줄 1이 두 줄로 꺾여도 아래 줄 링크의 히트 영역이 위 줄 링크를 덮지 않는다:
+    // 각 링크가 실제로 눌리는 높이(elementFromPoint)도 44 이상, 두 화면(/projects/{id} · /pnl/{id}) 모두.
+    for (const path of ["projects", "pnl"]) {
+      test(`${width} — /${path}/{id} 숫자 링크는 실제로 눌리는 높이도 44 이상(이웃 줄과 겹치지 않음) (D1)`, async ({ page }) => {
+        const { fx } = await pnlProject([{ itemName: "큰 금액 줄", unitPrice: 1_234_567_890, execution: 100_000 }]);
+        await login(page, await makeEvidenceViewer());
+        await page.goto(`/${path}/${fx.projectId}`);
+        const links = pnlBlock(page).locator("[data-pnl-line='numbers']").getByRole("link");
+        await expect(links).toHaveCount(4);
+        for (const link of await links.all()) {
+          const name = (await link.textContent()) ?? "";
+          const reach = await tapReach(link);
+          expect.soft(reach.height, `${name} 실제로 눌리는 높이`).toBeGreaterThanOrEqual(44);
+        }
+      });
+    }
   });
 }

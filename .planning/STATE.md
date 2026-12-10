@@ -4,17 +4,17 @@ milestone: v2.0
 milestone_name: 개인 ERP로 전환
 current_phase: 13
 current_phase_name: 프로젝트 손익
-status: executing
-stopped_at: Completed 13-02-PLAN.md (스키마 PR 게이트 · 사용자 머지 대기)
-last_updated: "2026-12-08T22:30:00.187Z"
+status: verifying
+stopped_at: Completed 13-10-PLAN.md
+last_updated: "2026-12-10T04:58:15.083Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 13 execution started
-state_head: 0a75c6210578afb2372552283e47827dadfcffaf
+state_head: 394509d7f8c9e6580f9fa2bb0158aaee2025d521
 progress:
   total_phases: 7
   completed_phases: 0
   total_plans: 12
-  completed_plans: 11
+  completed_plans: 12
   percent: 0
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 
 Phase: 13 (프로젝트 손익) — EXECUTING
 Plan: 10 of 10
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-08 — Phase 13 execution started
 
 ## Performance Metrics
@@ -162,6 +162,7 @@ Last activity: 2026-12-08 — Phase 13 execution started
 | Phase 13 P08 | 41m | 2 tasks | 15 files |
 | Phase 13 P09 | 50m | 2 tasks | 13 files |
 | Phase 13 P02 | 25min | 2 tasks | 13 files |
+| Phase 13 P10 | 61m+ | 3 tasks | 23 files |
 
 ## Accumulated Context
 
@@ -426,6 +427,10 @@ Recent decisions affecting current work:
 - [Phase 13]: 13-09: 손익 1차 메뉴 복귀(U4, 2026-11-04 번복) — 노출 = 메뉴 키 pnl ∧ pnlAccess(viewer).view(404 문턱과 같은 함수), 폰은 더보기 시트만
 - [Phase 13]: 13-02: 정산 스냅샷 표 option-b(표 + 불변 트리거) — UPDATE · TRUNCATE 늘 거부, DELETE는 tx 설정 app.pnl_snapshot_purge = on(전환 apply · 견본 purge만, PURGE_FLAG_TABLES)
 - [Phase 13]: 13-02: 스냅샷 ok 행 CHECK에 수익금 = 기준 − 확정 비용 포함, basis_kind는 NULL 허용(ok면 NOT NULL), round >= 1
+- [Phase 13]: 13-10: 같은 (정산 결재, 차수) 재승인은 ON CONFLICT 없이 유일 키 위반으로 승인 전체 롤백
+- [Phase 13]: 13-10: 스냅샷 project_id는 settlement_approvals 행에서 읽고 taken_by는 실제 사람만(SYSTEM_VIEWER 거부)
+- [Phase 13]: 13-10: cutover · demo 삭제 직후 app.pnl_snapshot_purge를 off로 되돌림
+- [Phase 13]: 13-10: 고정 근거 화면 증빙은 승인 당시 기록 id(주인별) · 내용 권한은 지금 값(결정 U5)
 
 ### Pending Todos
 
@@ -546,6 +551,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-08T22:30:00.126Z
-Stopped at: Completed 13-02-PLAN.md (스키마 PR 게이트 · 사용자 머지 대기)
+Last session: 2026-12-10T04:58:15.044Z
+Stopped at: Completed 13-10-PLAN.md
 Resume file: None

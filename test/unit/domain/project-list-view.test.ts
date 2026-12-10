@@ -531,6 +531,10 @@ describe("reconcileListYear — 연도 자동 전환(DR-30)", () => {
 
 // 04-48 Task 3(DR-26) — 폰 필터 요약: 지금 필터 값만(라벨 없음), 화면이 ` · `로 잇는다.
 describe("filterSummary — 폰 필터 요약 값", () => {
+  it("상태 · 팀 라벨이 없으면(거르개를 숨긴 화면 — cso F-1) 그 조각을 싣지 않는다", () => {
+    expect(filterSummary({ year: 2026, from: "2026-09-01" })).toEqual(["2026", "2026-09-01 ~ —"]);
+  });
+
   it("기본 보기는 연도 · 전체 상태 · 전체 팀이다", () => {
     expect(filterSummary({ year: 2026, statusLabel: "전체 상태", teamLabel: "전체 팀" })).toEqual(["2026", "전체 상태", "전체 팀"]);
   });

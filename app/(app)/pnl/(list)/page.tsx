@@ -27,8 +27,9 @@ export default async function PnlListPage({ searchParams }: { searchParams: Prom
   if (!view) notFound();
 
   // 필터 선택지는 /projects와 같은 함수 — 둘 다 프로젝트 보기가 없으면 던지므로(행 범위도 그때 0) 그때는 빈 선택지.
+  // project.value를 못 보면(cso F-1) 상태 · 팀 칸을 그리지 않으므로 선택지도 읽지 않는다.
   const canViewProjects = await can(viewer, "projects", "view");
-  const [statusCatalog, references] = canViewProjects
+  const [statusCatalog, references] = canViewProjects && view.projectFilters
     ? await Promise.all([listProjectStatusCatalog(viewer), listProjectFormReferences(viewer)])
     : [[], null];
   const statusOptions: ProjectFilterOption[] = statusCatalog.map(({ value, label }) => ({ value, label }));
@@ -67,6 +68,7 @@ export default async function PnlListPage({ searchParams }: { searchParams: Prom
           defaultValues={{ status, teamId, year: String(year), q, from, to }}
           hasFilter={view.hasFilter}
           periodErrors={view.periodErrors}
+          projectFields={view.projectFilters}
         />
       }
       summary={

@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { db } from "@/db/client";
 import { projects } from "@/db/schema";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
+import { createOrgUnit, createTeam } from "@/domain/org";
 import { createProject } from "@/domain/projects";
 import { insertVendor } from "@/repositories/vendors";
 import { makePerson, teamIdByName } from "@/test/integration/approvals-fixtures";
@@ -112,8 +113,12 @@ for (const width of [375, 320]) {
       await freshProject(tag, `폰PM${randomUUID().slice(0, 4)}`);
       const { fx } = await pnlProject([{ itemName: "계산 줄", unitPrice: 1_000_000, execution: 400_000 }]);
       await db.update(projects).set({ name: `${tag} 계산되는 프로젝트` }).where(eq(projects.id, fx.projectId));
-      await login(page, await makeEvidenceViewer({ hidden: ["pnl.amount", "project.value"] }));
-      await page.goto(`/pnl?q=${tag}`);
+      // cso F-1 — G는 검색 거르개를 못 쓴다(서버가 q를 버린다). 두 행은 새 팀 하나에 가둔 범위로 특정한다.
+      const unit = await createOrgUnit(SYSTEM_VIEWER, { name: `E2E폰손익숨김본부-${tag}` });
+      const team = await createTeam(SYSTEM_VIEWER, { orgUnitId: unit.id, name: `E2E폰손익숨김팀-${tag}` });
+      await db.update(projects).set({ teamId: team.id }).where(like(projects.name, `${tag} %`));
+      await login(page, await makeEvidenceViewer({ viewScope: "team", hidden: ["pnl.amount", "project.value"], teamId: team.id }));
+      await page.goto("/pnl");
 
       const groups = page.locator("main table tbody");
       await expect(groups).toHaveCount(2);

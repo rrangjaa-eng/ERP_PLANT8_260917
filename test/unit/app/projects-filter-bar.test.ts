@@ -68,3 +68,32 @@ describe("ProjectsFilterBar — 추가 칸 거르개", () => {
     expect(summaryParts(html)).toEqual(["2026", "전체 상태", "전체 팀"]);
   });
 });
+
+// cso F-1 — /pnl에서 project.value를 못 보는 계급은 상태 · 팀 · 검색 거르개를 쓸 수 없다(서버가 버린다) — 칸을 숨긴다(할 수 없는 선택지는 숨김).
+describe("ProjectsFilterBar — 프로젝트 속성 거르개 숨김", () => {
+  const render = (props: Partial<Parameters<typeof ProjectsFilterBar>[0]>) =>
+    renderToStaticMarkup(
+      createElement(ProjectsFilterBar, { teams: [], statusOptions: [], yearOptions: [2026], defaultValues: { year: "2026" }, hasFilter: false, ...props }),
+    );
+  const summaryParts = (html: string) => [...html.matchAll(/<span class="[^"]*filterSummaryPart[^"]*">([^<]*)<\/span>/g)].map((match) => match[1]);
+
+  it("projectFields false → 상태 · 팀 select · 검색 칸 · 숨은 q가 없고 연도 · 기간은 그대로, 폰 요약은 연도만", () => {
+    const html = render({ projectFields: false });
+    expect(html).not.toMatch(/name="status"/);
+    expect(html).not.toMatch(/name="teamId"/);
+    expect(html).not.toMatch(/name="q"/);
+    expect(html).not.toMatch(/id="q(-wide)?"/);
+    expect(html).not.toContain(">검색</label>");
+    expect(html).toMatch(/name="year"/);
+    expect(html).toMatch(/id="from"/);
+    expect(html).toMatch(/id="to"/);
+    expect(summaryParts(html)).toEqual(["2026"]);
+  });
+
+  it("기본(projectFields 없음) → 상태 · 팀 · 검색이 그대로 있다", () => {
+    const html = render({});
+    expect(html).toMatch(/name="status"/);
+    expect(html).toMatch(/name="teamId"/);
+    expect(html).toMatch(/name="q"/);
+  });
+});

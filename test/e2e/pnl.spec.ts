@@ -5,6 +5,7 @@ import { db } from "@/db/client";
 import { projects, quoteLines, roles, users } from "@/db/schema";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
+import { createOrgUnit, createTeam } from "@/domain/org";
 import { createProject } from "@/domain/projects";
 import { saveQuoteLines } from "@/domain/quotes/lines";
 import { insertVendor } from "@/repositories/vendors";
@@ -173,12 +174,20 @@ test.describe("손익 목록 S2 (13-07)", () => {
     ["G", ["pnl.amount", "project.value"]],
     ["G+C", ["project.value"]],
   ] as const) {
-    test(`프로젝트 정보 숨김 ${label} — 행 · 수익금 · 굳기는 그대로, 프로젝트명 칸은 \`—\` · 표 안 링크 0 · 응답에 id · 이름 없음`, async ({ page }) => {
+    // cso F-1 — G · G+C는 이름 · 상태 · 팀 거르개를 못 쓴다(서버가 버리고 칸이 없다). 행은 새 팀 하나에 가둔 범위로 특정한다.
+    test(`프로젝트 정보 숨김 ${label} — 행 · 수익금 · 굳기는 그대로, 프로젝트명 칸은 \`—\` · 표 안 링크 0 · 응답에 id · 이름 없음 · 상태 · 팀 · 검색 칸 없음`, async ({ page }) => {
       const tag = `PL${randomUUID().slice(0, 8)}`;
       const project = await taggedProject(tag, "정보숨김");
-      await signIn(page, await makeEvidenceViewer({ viewScope: "team", hidden }));
-      expect((await page.goto(`/pnl?q=${tag}`))?.status()).toBe(200);
+      const unit = await createOrgUnit(SYSTEM_VIEWER, { name: `E2E손익숨김본부-${tag}` });
+      const team = await createTeam(SYSTEM_VIEWER, { orgUnitId: unit.id, name: `E2E손익숨김팀-${tag}` });
+      await db.update(projects).set({ teamId: team.id }).where(eq(projects.id, project.id));
+      await signIn(page, await makeEvidenceViewer({ viewScope: "team", hidden, teamId: team.id }));
+      // 맞는 프로젝트가 없는 검색 · 상태 · 팀 값을 실어도 거르개 없는 결과(행 1개)와 같다.
+      expect((await page.goto(`/pnl?q=없는${tag}&status=completed&teamId=${randomUUID()}`))?.status()).toBe(200);
       await expect(rowsOf(page)).toHaveCount(1);
+      const filters = page.getByRole("form", { name: "프로젝트 필터" });
+      await expect(filters.locator('select[name="status"], select[name="teamId"], input[name="q"], input[type="text"]')).toHaveCount(0);
+      await expect(filters.locator('select[name="year"]')).toHaveCount(1);
       const row = rowsOf(page).first();
       await expect(await cellOf(page, row, "프로젝트명")).toHaveText("—");
       // 13-08 — 열 열 개에서도 프로젝트 칸(담당 PM · 상태)은 키가 없어 `—`(Codex r3 #2).

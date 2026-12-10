@@ -35,14 +35,14 @@ const INFO_ITEMS = [
 export const PRIVATE_EVIDENCE_TYPE = "personal_card_receipt";
 
 /** 근거 보기 계급 C(기획1팀 소속). viewScope "team"이면 전사 범위가 아니라 비공개 증빙을 못 본다(계급 D). hidden은 숨길 정보 항목. */
-export async function makeEvidenceViewer(options: { viewScope?: "company" | "team"; hidden?: readonly string[] } = {}): Promise<Account> {
+export async function makeEvidenceViewer(options: { viewScope?: "company" | "team"; hidden?: readonly string[]; teamId?: string } = {}): Promise<Account> {
   const scope = options.viewScope ?? "company";
   const role = await insertTempRole(SYSTEM_VIEWER, { id: `role-${randomUUID()}`, name: `E2E근거-${randomUUID().slice(0, 8)}`, workScope: scope, viewScope: scope });
   for (const menu of ["projects", "expenses", "pnl"]) await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu, action: "view", allowed: true });
   for (const infoItem of INFO_ITEMS) await upsertVisibility(SYSTEM_VIEWER, { roleId: role.id, infoItem, visible: !(options.hidden ?? []).includes(infoItem) });
   const email = `e2e-pnl-evidence-${randomUUID()}@example.test`;
   const { userId, tempPassword } = await createAccount(SYSTEM_VIEWER, { email, name: "E2E 근거", roleId: role.id });
-  await assignTeam(SYSTEM_VIEWER, { userId, teamId: await teamIdByName("기획1팀"), effectiveFrom: kstToday(new Date()) });
+  await assignTeam(SYSTEM_VIEWER, { userId, teamId: options.teamId ?? (await teamIdByName("기획1팀")), effectiveFrom: kstToday(new Date()) });
   return { userId, email, password: tempPassword };
 }
 

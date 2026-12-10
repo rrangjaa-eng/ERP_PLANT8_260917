@@ -8,7 +8,7 @@ import { getSettingValue } from "@/domain/settings/registry";
 import { PROJECT_PROFIT_RATE_THRESHOLD } from "@/domain/settings/keys";
 import { diffKrw, sumKrw } from "@/domain/money";
 import type { PnlDocTrace, PnlLineTrace, PnlResult, PnlTier } from "@/domain/pnl/cost";
-import { pnlAccess, pnlDocVisibility, toPnlSummaryDto, type PnlDocRef, type PnlSummaryDto } from "@/domain/pnl/access";
+import { PNL_EVIDENCE_ITEMS, pnlAccess, pnlDocVisibility, toPnlSummaryDto, type PnlDocRef, type PnlSummaryDto } from "@/domain/pnl/access";
 import { changedSinceFrozenOf, frozenMarkOf, PNL_READ_CHUNK, resolvePnl, type ResolvedPnl } from "@/domain/pnl/load";
 import { chunked } from "@/lib/chunked";
 import type { PnlSnapshotDoc } from "@/domain/pnl/trace";
@@ -27,8 +27,6 @@ import { findProjectInScope } from "@/repositories/projects";
 // 숨긴 문서는 건수만, 숨긴 문서가 있는 줄은 줄 비용 · 남은 실행가 키가 없다(역산 방지 — 결정 Q9 · R4), 계산 불가 그룹 합계는 모두 보일 때만(결정 R8).
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const PNL_EVIDENCE_ITEMS = ["quote.amount", "revenue.issued_amount", "pnl.amount"] as const;
 
 export const PNL_TIERS: readonly PnlTier[] = ["proven", "approved", "estimated"];
 

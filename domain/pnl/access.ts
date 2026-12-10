@@ -19,7 +19,8 @@ import type { ProjectListRow } from "@/repositories/projects";
 export type PnlAccess = { view: boolean; evidence: boolean };
 
 const PNL_NUMBER_ITEMS = ["quote.amount", "revenue.issued_amount"] as const;
-const PNL_EVIDENCE_ITEMS = ["quote.amount", "revenue.issued_amount", "pnl.amount"] as const;
+/** 근거 보기(C) all-of 항목 — 근거 화면 DTO 투영(domain/pnl/evidence.ts)도 이것 하나를 쓴다. */
+export const PNL_EVIDENCE_ITEMS = ["quote.amount", "revenue.issued_amount", "pnl.amount"] as const;
 
 export async function pnlAccess(viewer: Viewer): Promise<PnlAccess> {
   if (!(await can(viewer, "pnl", "view"))) return { view: false, evidence: false };

@@ -1,4 +1,4 @@
-import { profitRatePctOf, type PnlDocTrace, type PnlLineKind, type PnlLineTrace, type PnlResult, type PnlTier, type PnlUncomputable } from "@/domain/pnl/cost";
+import { profitRatePctOf, type PnlDocTrace, type PnlLineKind, type PnlLineTrace, type PnlResult, type PnlTier, type PnlUncomputable, type PnlUncomputableCode } from "@/domain/pnl/cost";
 import type { PnlSnapshotRow } from "@/repositories/pnl-snapshots";
 
 // 13-10(PL-04 · 결정 P16 · U5 · R6 · P17) — 스냅샷 트레이스 모양 · 만들기 · 읽기 가드 · 고정 결과 되살리기. DB를 import하지 않는다(단위 시험).
@@ -70,11 +70,13 @@ export function toSnapshotTrace(result: PnlResult, evidence: SnapshotEvidenceIds
 
 // ── 읽기 가드 ────────────────────────────────────────────────────────────────────────────────
 
-const TIERS: ReadonlySet<string> = new Set(["proven", "approved", "estimated"]);
-const LINE_KINDS: ReadonlySet<string> = new Set(["quote", "out_of_quote", "adjustment", "commission"]);
-const DOC_KINDS: ReadonlySet<string> = new Set(["expense", "card", "line"]);
-const UNCOMPUTABLE_CODES: ReadonlySet<string> = new Set(["NO_BASIS", "ORPHAN_DOC", "MISSING_AMOUNT", "NO_CURRENT_REVISION"]);
-const REASONS: ReadonlySet<string> = new Set(["견적 없음", "발행액 없음"]);
+// 가드 집합은 유니온 전부를 키로 가진 Record에서 만든다 — cost.ts 유니온에 값이 늘거나 줄면 여기서 컴파일 오류(/review R10).
+const keysOf = (record: Record<string, true>): ReadonlySet<string> => new Set(Object.keys(record));
+const TIERS = keysOf({ proven: true, approved: true, estimated: true } satisfies Record<PnlTier, true>);
+const LINE_KINDS = keysOf({ quote: true, out_of_quote: true, adjustment: true, commission: true } satisfies Record<PnlLineKind, true>);
+const DOC_KINDS = keysOf({ expense: true, card: true, line: true } satisfies Record<PnlSnapshotDoc["kind"], true>);
+const UNCOMPUTABLE_CODES = keysOf({ NO_BASIS: true, ORPHAN_DOC: true, MISSING_AMOUNT: true, NO_CURRENT_REVISION: true } satisfies Record<PnlUncomputableCode, true>);
+const REASONS = keysOf({ "견적 없음": true, "발행액 없음": true } satisfies Record<NonNullable<PnlUncomputable["reason"]>, true>);
 
 type Shape = Record<string, unknown>;
 

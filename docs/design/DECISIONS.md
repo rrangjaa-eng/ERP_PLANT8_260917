@@ -2827,3 +2827,13 @@ rev 9 보강 네 문장: (DR-7) 행 선택의 뜻은 체크박스 `checked` 하�
 **결정자**: 계획자 재량(페이즈 게이트 /review 지적 반영).
 **범위**: `app/print/settlements/[id]/profit-cells.ts`(`profitMarkLines`) · `page.tsx`. 새 색 · 서체 · radius · 토큰 0.
 **바뀐 규칙**: SYSTEM.md §6-2 손익 블록 S1 줄(13 보강)에 「정산서 인쇄도 같은 두 줄」 한 구절.
+
+---
+
+## 2026-12-10 — 손익 목록(`/pnl`)은 프로젝트 정보를 못 보는 계급에게 검색 · 상태 · 팀 칸을 숨긴다 (cso F-1)
+**결정**: 손익 목록 거르개 줄에서 프로젝트 정보를 못 보는 계급(G · G+C — `project.value` 없음)에게는 검색 칸 · 상태 · 팀 칸을 그리지 않고 연도 · 기간만 둔다(폰 요약 줄의 상태 · 팀 조각 포함). 서버는 그 계급의 상태 · 팀 · 검색(`q`)을 이미 버린다. SYSTEM.md §6-1에 한 항목을 더한다. `/projects`의 같은 문제는 이 결정 밖이고 후속이다.
+**이유**: 검색 · 상태 · 팀으로 걸러 보면 숨겨진 프로젝트 이름 · 상태 · 팀이 결과 수로 새는 길이 된다(cso F-1, `13-review/phase-gates/cso.md`). 서버가 버린 뒤에는 고를 수 있어 보이지만 효과 없는 선택지가 되므로 「할 수 없는 선택지는 숨긴다」(frontend.md 화면 사용성 원칙)에 따라 칸도 없앤다.
+**결정자**: 사용자 카드 「/pnl에서 막기」 2026-12-10 (`/projects`는 후속).
+**버린 대안**: 칸을 비활성화로 둠(고민할 거리가 남음) · `/projects`까지 같은 PR에서 막음(범위 밖, 후속).
+**범위**: `app/(app)/pnl/(list)/page.tsx` · `app/(app)/projects/filter-bar.tsx`(`projectFields`, 기본 true) · `domain/projects/list-view.ts`(a1b85c71 · ab15877e). 새 문구 · 색 · 서체 · radius · 토큰 0.
+**바뀐 규칙**: SYSTEM.md §6-1 「(13 보강) 손익 목록 거르개 줄」 한 항목.

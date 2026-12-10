@@ -342,13 +342,23 @@ describe("스냅샷 규칙 — 되돌리기 · 재승인 · 범위 · 롤백 · 
     }
   }, 120_000);
 
-  it("롤백 — 같은 (문서, 차수) 행이 이미 있으면 승인 전체가 롤백 · 정산 상태 · 인스턴스 승인 전 · 행 추가 없음, 경고 로그 reason PnlSnapshotError", async () => {
+  it("롤백 — 같은 (문서, 차수) 행이 이미 있으면 승인 전체가 롤백 · 정산 상태 · 인스턴스 승인 전 · 행 추가 없음, 경고 로그 reason PnlSnapshotError · 원인 code · 제약 이름", async () => {
     const world = await settlementWorld();
     await db.insert(projectPnlSnapshots).values({ projectId: world.projectId, settlementApprovalId: world.documentId, round: 1, resultKind: "no_revision", uncomputableCount: 1, excludedKrw: 0, trace: {}, formulaVersion: 1, takenBy: world.ceo.id });
     const warn = vi.spyOn(log, "warn");
     try {
       await expect(approve(world)).rejects.toBeInstanceOf(PnlSnapshotError);
-      expect(warn).toHaveBeenCalledWith("settlement.final_approval_rolled_back", expect.objectContaining({ documentId: world.documentId, reason: "PnlSnapshotError" }));
+      expect(warn).toHaveBeenCalledWith(
+        "settlement.final_approval_rolled_back",
+        expect.objectContaining({
+          documentId: world.documentId,
+          reason: "PnlSnapshotError",
+          // /review R3 — 원인 사슬의 SQLSTATE · 제약 이름(질의 · 매개변수 글자 없음).
+          causeCode: "23505",
+          causeConstraint: "project_pnl_snapshots_settlement_round_key",
+        }),
+      );
+      expect(JSON.stringify(warn.mock.calls)).not.toContain("Failed query");
     } finally {
       warn.mockRestore();
     }

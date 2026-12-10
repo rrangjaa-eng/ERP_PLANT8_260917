@@ -14,7 +14,7 @@ export { parseSnapshotTrace, toSnapshotTrace, type PnlSnapshotDoc, type PnlSnaps
 // 계산은 승인자의 보기 범위와 무관하다(리포지토리에는 SYSTEM_VIEWER — Pitfall 1). 실패는 PnlSnapshotError로 던져 승인 전체를 롤백한다
 // (fail-closed — 숫자 없는 완료를 만들지 않는다). 같은 (정산 문서, 차수) 행이 이미 있으면 유일 위반 → 롤백(플랜 13-10 truth — ON CONFLICT 없음).
 
-/** 스냅샷 계산 · 쓰기 실패. 이름만 승인 롤백 로그 reason용(/plan-ceo-review CEO-8) — 사용자 문구는 기존 일반 문구 그대로(UserFacingError 아님). */
+/** 스냅샷 계산 · 쓰기 실패. 이름은 승인 롤백 로그 reason, 원인은 cause(로그 causeCode · causeConstraint — /plan-ceo-review CEO-8 · 페이즈 게이트 /review R3) — 사용자 문구는 기존 일반 문구 그대로(UserFacingError 아님). */
 export class PnlSnapshotError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
     super(message, options);

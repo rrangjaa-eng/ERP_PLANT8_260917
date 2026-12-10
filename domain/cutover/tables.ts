@@ -17,6 +17,7 @@ export const DELETE_ORDER = [
   "revenue_issue_requests",
   "revenue_entries",
   "reserve_entries",
+  "project_pnl_snapshots",
   "settlement_approvals",
   "quote_lines",
   "quote_revisions",
@@ -27,6 +28,9 @@ export const DELETE_ORDER = [
   "leave_requests",
   "notification_log",
 ] as const;
+
+// 불변 트리거가 DELETE를 같은 tx 설정이 켜졌을 때만 받는 삭제 표 — 표 이름 → 설정 이름(0054). 켜는 곳은 전환 apply · 견본 purge 둘뿐이다.
+export const PURGE_FLAG_TABLES = { project_pnl_snapshots: "app.pnl_snapshot_purge" } as const;
 
 // 소유 종류별 삭제 — FK가 없어 DELETE_ORDER보다 먼저, 아래 지울 종류의 행만 비운다.
 export const FILE_TABLES = ["files", "upload_intents"] as const;

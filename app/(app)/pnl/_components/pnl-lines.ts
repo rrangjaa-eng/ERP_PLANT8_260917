@@ -3,14 +3,10 @@ import { isProfitRateBelowThreshold } from "@/domain/projects/list-view";
 import { formatCount, formatKrw } from "@/lib/format-number";
 
 // 13-03 S1 — 손익 블록 줄 글자(순수 함수, UI-SPEC §S1 · Copywriting). 수익금 = 매출 기준 − 확정 비용(결정 U2)은 DTO 값 그대로 —
-// 여기서 다시 계산하지 않는다. frozen · changedSinceFrozen은 13-10이 채울 모양을 미리 받는다(지금 DTO는 늘 null).
+// 여기서 다시 계산하지 않는다. 고정 표지(frozen · notFrozen) · 고정 뒤 변경(changedSinceFrozen)은 13-10 로더가 채운다.
+// 정산서 인쇄(app/print/settlements)도 기준 · 고정 줄과 변경 줄을 이 함수들로 쓴다.
 
-export type PnlFrozenMark = { approvedOn: string };
-export type PnlChangeSinceFrozen = { confirmedCostKrw?: number };
-export type PnlLineInput = Omit<PnlSummaryDto, "frozen" | "changedSinceFrozen"> & {
-  frozen: PnlFrozenMark | null;
-  changedSinceFrozen: PnlChangeSinceFrozen | null;
-};
+export type PnlLineInput = PnlSummaryDto;
 
 export type PnlCellKey = "quote" | "confirmed" | "profit" | "expected";
 export type PnlCell = { key: PnlCellKey; label: string; valueKrw: number | null; ratePct?: number | null };

@@ -67,7 +67,7 @@ const EVIDENCE_MENU_INDEX = 2;
 // 2026-12-08 결정 U4 — 손익 보기 계급(`/pnl` 404 문턱과 같은 판정 pnlAccess.view)에게만 결재 다음 · 리저브 앞에 끼는 1차 메뉴. 폰 하단 탭은 바꾸지 않는다(더보기 시트로만).
 const PNL_MENU: MenuLink = { label: "손익", href: "/pnl" };
 
-// 2026-11-04 사용자 결정 — 「손익」 메뉴 대신 리저브 대장(/pnl/reserves)의 진입점. 04-42 B-13 게이트(reserves/layout.tsx)와 같은 판정으로 열리는 계급에게만 맨 끝에 붙는다.
+// 2026-11-04 사용자 결정 — 리저브 대장(/pnl/reserves)의 진입점. 04-42 B-13 게이트(reserves/layout.tsx)와 같은 판정으로 열리는 계급에게만 맨 끝(「손익」 다음)에 붙는다.
 const RESERVES_MENU: MenuLink = { label: "리저브", href: "/pnl/reserves" };
 
 // D-17 → 「관리」 한 줄로 접기(2026-09-22, quick/260922-i3k, 사용자 결정 옵션 B):

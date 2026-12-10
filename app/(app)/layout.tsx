@@ -52,9 +52,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   const canIntakeEvidence = await can(viewer, "evidence.intake", "write");
   // /pnl/reserves 404 게이트(reserves/layout.tsx)와 같은 두 판정 — 어긋나면 404로 가는 링크가 대장의 존재를 알린다(04-42 B-13).
-  // 손익 보기는 위 allowedMenus가 이미 can(viewer, "pnl", "view")로 판정했다 — 같은 조회를 두 번 하지 않는다.
+  // 리저브 줄은 손익 메뉴 보기를 위 allowedMenus(can(viewer, "pnl", "view"))로 본다 — 그 조회를 다시 하지 않는다.
   const canViewReserves = allowedMenus.includes("pnl") && (await visible(viewer, "reserve.amount"));
-  // 13-09(결정 U4): `/pnl` 404 문턱((list)/layout.tsx)과 같은 함수 — 어긋나면 404로 가는 메뉴가 생긴다. pnl 메뉴 보기가 없으면 pnlAccess가 어차피 거짓이라 조회를 건너뛴다.
+  // 13-09(결정 U4): `/pnl` 404 문턱((list)/layout.tsx)과 같은 함수 — 어긋나면 404로 가는 메뉴가 생긴다. pnl 메뉴 보기가 없으면 pnlAccess가 어차피 거짓이라 조회를 건너뛴다(있으면 pnlAccess가 can(pnl, view)를 한 번 더 본다).
   const canViewPnl = allowedMenus.includes("pnl") && (await pnlAccess(viewer)).view;
   const menu = roleMenu({ roleId: viewer.roleId ?? "", allowedMenus: gatedMenus, canIntakeEvidence, canViewReserves, canViewPnl });
 

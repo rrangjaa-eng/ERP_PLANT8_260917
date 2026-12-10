@@ -47,14 +47,15 @@ import {
   type ProjectSort,
 } from "@/repositories/projects";
 import { listTeams } from "@/repositories/teams";
-import { chunked, PNL_READ_CHUNK, readPnlBatch, type PnlBatch } from "@/repositories/pnl-reads";
+import { chunked } from "@/lib/chunked";
+import { PNL_READ_CHUNK, readPnlBatch, type PnlBatch } from "@/repositories/pnl-reads";
 import { findSettlementRoundsByProjects, listLatestPnlSnapshotsByProjects } from "@/repositories/pnl-snapshots";
 import { frozenResultOf, parseSnapshotTrace, type PnlSnapshotTrace } from "@/domain/pnl/trace";
 
 // 13-01(PL-01 · PL-02 · PL-03) — 손익 로더. 목록 · 상세 · 근거 화면 · 스냅샷이 resolvePnl 하나로 재료를 읽고 computeProjectPnl 하나로 센다.
 // resolvePnl은 viewer와 무관하다(범위를 걸지 않는다 — 호출자가 pnlAccess · 행 범위 판정 뒤에만 부른다, RESEARCH Pitfall 1).
 
-export { chunked, PNL_READ_CHUNK };
+export { PNL_READ_CHUNK };
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

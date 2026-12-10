@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { approvalInstances, corpCardUsages, expenses, projectPnlSnapshots, purchaseRequests, quoteLines, quoteRevisions, settlementApprovals } from "@/db/schema";
 import type { Viewer } from "@/domain/viewer";
 import type { DbOrTx } from "@/repositories/document-counters";
+import { PNL_READ_CHUNK } from "@/repositories/pnl-reads";
 
 const latestSnapshots = alias(projectPnlSnapshots, "latest_snapshots");
 
@@ -76,19 +77,14 @@ export async function listLatestPnlSnapshotsByProjects(viewer: Viewer, projectId
 }
 
 /**
- * 스냅샷 읽기 전 원천 행 공유 잠금(/plan-eng-review E2 · R2-a, /plan-ceo-review R2-2). 프로젝트 행은 훅이 이미 FOR UPDATE로 잡았다.
- * 표마다 질의 하나 · id 순 FOR SHARE — 지출결의(삭제 안 됨) → 견적 줄(모든 차수) → 그 줄의 카드 사용(보관 안 됨) → 그 카드의 원 구매 요청.
- * 한 질의로 묶지 않는다(표 사이 잠금 순서가 정해지지 않는다). 붙이기 · 떼기(견적 줄 → 카드 사용 → 증빙, 요청 → 증빙)와 같은 방향이다.
- * 돌려주는 값 = 카드 사용 id → 원 구매 요청 id(구매 요청에서 생긴 카드만).
+ * 스냅샷 읽기 전 원천 행 공유 잠금(/plan-eng-review E2 · R2-a, /plan-ceo-review R2-2, 페이즈 게이트 /review R2). 프로젝트 행은 훅이 이미 FOR UPDATE로 잡았다.
+ * 순서(전역 프로젝트 → 견적 줄 → 문서와 같은 방향): 견적 줄(모든 차수) → 그 줄의 지출결의(삭제 안 됨) → 그 줄의 카드 사용(보관 안 됨) →
+ * 그 카드의 원 구매 요청. 표마다 id 순 FOR SHARE, 한 질의로 묶지 않는다(표 사이 잠금 순서가 정해지지 않는다).
+ * 지출결의는 expenses.project_id(비어 있을 수 있다)가 아니라 견적 줄로 잡는다 — 손익 읽기(readPnlBatch: 견적 줄 → 차수 → 프로젝트)와 같은 집합.
+ * IN 목록은 chunkSize(기본 PNL_READ_CHUNK — 시험만 바꾼다)씩 나눠 잡는다(id 순은 조각 안에서). 돌려주는 값 = 카드 사용 id → 원 구매 요청 id.
  */
-export async function lockPnlSourcesForShare(viewer: Viewer, projectId: string, tx: DbOrTx): Promise<Map<string, string>> {
+export async function lockPnlSourcesForShare(viewer: Viewer, projectId: string, tx: DbOrTx, chunkSize: number = PNL_READ_CHUNK): Promise<Map<string, string>> {
   void viewer;
-  await tx
-    .select({ id: expenses.id })
-    .from(expenses)
-    .where(and(eq(expenses.projectId, projectId), isNull(expenses.deletedAt)))
-    .orderBy(asc(expenses.id))
-    .for("share");
   const lines = await tx
     .select({ id: quoteLines.id })
     .from(quoteLines)
@@ -96,22 +92,29 @@ export async function lockPnlSourcesForShare(viewer: Viewer, projectId: string, 
     .where(eq(quoteRevisions.projectId, projectId))
     .orderBy(asc(quoteLines.id))
     .for("share", { of: quoteLines });
-  if (lines.length === 0) return new Map();
-  const cards = await tx
-    .select({ id: corpCardUsages.id, purchaseRequestId: corpCardUsages.purchaseRequestId })
-    .from(corpCardUsages)
-    .where(and(inArray(corpCardUsages.quoteLineId, lines.map((line) => line.id)), isNull(corpCardUsages.archivedAt)))
-    .orderBy(asc(corpCardUsages.id))
-    .for("share");
-  const requestOf = new Map(cards.flatMap((card) => (card.purchaseRequestId ? [[card.id, card.purchaseRequestId] as const] : [])));
-  const requestIds = [...new Set(requestOf.values())];
-  if (requestIds.length > 0) {
+  // repositories는 lib를 import하지 않는다(boundaries) — 조각은 여기서 자른다.
+  const slices = (ids: readonly string[]): string[][] => Array.from({ length: Math.ceil(ids.length / chunkSize) }, (_, index) => ids.slice(index * chunkSize, (index + 1) * chunkSize));
+  const lineChunks = slices(lines.map((line) => line.id));
+  for (const chunk of lineChunks) {
     await tx
-      .select({ id: purchaseRequests.id })
-      .from(purchaseRequests)
-      .where(inArray(purchaseRequests.id, requestIds))
-      .orderBy(asc(purchaseRequests.id))
+      .select({ id: expenses.id })
+      .from(expenses)
+      .where(and(inArray(expenses.quoteLineId, chunk), isNull(expenses.deletedAt)))
+      .orderBy(asc(expenses.id))
       .for("share");
+  }
+  const requestOf = new Map<string, string>();
+  for (const chunk of lineChunks) {
+    const cards = await tx
+      .select({ id: corpCardUsages.id, purchaseRequestId: corpCardUsages.purchaseRequestId })
+      .from(corpCardUsages)
+      .where(and(inArray(corpCardUsages.quoteLineId, chunk), isNull(corpCardUsages.archivedAt)))
+      .orderBy(asc(corpCardUsages.id))
+      .for("share");
+    for (const card of cards) if (card.purchaseRequestId) requestOf.set(card.id, card.purchaseRequestId);
+  }
+  for (const chunk of slices([...new Set(requestOf.values())].sort())) {
+    await tx.select({ id: purchaseRequests.id }).from(purchaseRequests).where(inArray(purchaseRequests.id, chunk)).orderBy(asc(purchaseRequests.id)).for("share");
   }
   return requestOf;
 }

@@ -1,6 +1,7 @@
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { uncomputableCount, type PnlResult } from "@/domain/pnl/cost";
-import { chunked, PNL_READ_CHUNK, resolvePnlLive, SETTLEMENT_KIND } from "@/domain/pnl/load";
+import { PNL_READ_CHUNK, resolvePnlLive, SETTLEMENT_KIND } from "@/domain/pnl/load";
+import { chunked } from "@/lib/chunked";
 import { toSnapshotTrace, type SnapshotEvidenceIds } from "@/domain/pnl/trace";
 import type { DbOrTx } from "@/repositories/document-counters";
 import { listLiveLinksWithRecords } from "@/repositories/evidence-record-links";

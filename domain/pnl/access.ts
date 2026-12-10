@@ -7,7 +7,8 @@ import { canSeeExpense } from "@/domain/expenses/access";
 import { cardUsageReadScope } from "@/domain/corp-card-usages";
 import type { PnlResult, PnlTier, PnlTotals, PnlUncomputableCode } from "@/domain/pnl/cost";
 import { isCardUsageInListScope } from "@/repositories/corp-card-usages";
-import { chunked, listPnlExpenseRefs, PNL_READ_CHUNK } from "@/repositories/pnl-reads";
+import { chunked } from "@/lib/chunked";
+import { listPnlExpenseRefs, PNL_READ_CHUNK } from "@/repositories/pnl-reads";
 import type { DbOrTx } from "@/repositories/document-counters";
 import type { ProjectListRow } from "@/repositories/projects";
 

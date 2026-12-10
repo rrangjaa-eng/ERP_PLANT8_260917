@@ -159,6 +159,8 @@ export const ROW_SCOPE_DISPOSITION: readonly DomainDisposition[] = [
   { file: "domain/settlements/index.ts", fn: "totalsOf", primitive: "findLatestQuoteRevision", kind: "post-gate", reason: "문서 보임(canSeeSettlement · 결재 엔진의 결재 관련자) 뒤 두 합 — 범위 밖 결재자 · 기안자도 오류 없이(D-6205 ② · 검토 I-1), 금액은 quote.amount 투영" },
   { file: "domain/settlements/index.ts", fn: "totalsOf", primitive: "listQuoteLinesByRevision", kind: "post-gate", reason: "문서 보임(canSeeSettlement · 결재 엔진의 결재 관련자) 뒤 두 합 — 범위 밖 결재자 · 기안자도 오류 없이(D-6205 ② · 검토 I-1), 금액은 quote.amount 투영" },
   { file: "domain/settlements/index.ts", fn: "withdrawSettlement", primitive: "findSettlementByProjectId", kind: "post-gate", reason: "기안자 본인(drafterId = viewer) 판정 뒤" },
+  { file: "domain/pnl/load.ts", fn: "frozenOf", primitive: "findSettlementRoundsByProjects", kind: "exempt", reason: "손익 고정 판정(13-10 PL-04) — 정산 인스턴스 상태 · 차수만 읽고 프로젝트 열을 내보내지 않는다. resolvePnl은 viewer 무관 배치이고 사용자 길(loadProjectPnl · loadPnlList)은 pnlAccess · projectRowScope 뒤에만 부른다" },
+  { file: "domain/pnl/load.ts", fn: "frozenOf", primitive: "listLatestPnlSnapshotsByProjects", kind: "exempt", reason: "손익 고정 값(13-10 PL-04) — 이미 걸러진 프로젝트 id의 스냅샷 행. resolvePnl은 viewer 무관 배치이고 사용자 길(loadProjectPnl · loadPnlList)은 pnlAccess · projectRowScope 뒤에만 부른다" },
 ];
 
 // ⓓ 리포지토리 projects 읽기 처분표 — (파일, 최상위 선언, 이유).

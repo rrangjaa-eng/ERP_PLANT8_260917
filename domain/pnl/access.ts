@@ -44,12 +44,12 @@ export type PnlSummaryDto = {
   /** 백분율(25%면 25, 버리지 않음 — 결정 P12). 기준 ≤ 0이면 null. */
   profitRatePct: number | null;
   uncomputable: PnlUncomputableDto[];
-  /** 13-10이 채운다 — 지금은 늘 null. */
-  frozen: null;
-  /** 완료인데 스냅샷이 없음(13-10 전에는 완료 프로젝트 모두). */
+  /** 정산 승인 때 고정된 값이면 그 승인 날짜(KST). 숫자 칸은 고정 값이다. */
+  frozen: { approvedOn: string } | null;
+  /** 완료인데 고정 값이 없음. */
   notFrozen: boolean;
-  /** 13-10이 채운다 — 지금은 늘 null. */
-  changedSinceFrozen: null;
+  /** 고정 뒤 지금 값이 달라짐. 금액 키는 C이고 지금 확정 비용 ≠ 고정 확정 비용일 때만(결정 P8). */
+  changedSinceFrozen: { confirmedCostKrw?: number } | null;
   /** 근거 보기(C)만 — 근거 화면 링크를 그릴 수 있다. */
   drillable?: true;
   /** 근거 보기(C)이고 줄 없는 문서를 모두 볼 수 있을 때만(결정 R8). */
@@ -89,7 +89,9 @@ function uncomputableDto(result: PnlResult): PnlUncomputableDto[] {
 
 type PnlNumberFields = Omit<PnlSummaryDto, "drillable" | "orphanAmountKrw">;
 
-function numberFields(result: PnlResult, notFrozen: boolean): PnlNumberFields {
+export type PnlFrozenMarks = { frozen: { approvedOn: string } | null; notFrozen: boolean };
+
+function numberFields(result: PnlResult, marks: PnlFrozenMarks): PnlNumberFields {
   return {
     kind: result.kind,
     formulaVersion: result.formulaVersion,
@@ -103,8 +105,8 @@ function numberFields(result: PnlResult, notFrozen: boolean): PnlNumberFields {
     profitKrw: result.profitKrw,
     profitRatePct: result.profitRatePct,
     uncomputable: uncomputableDto(result),
-    frozen: null,
-    notFrozen,
+    frozen: marks.frozen,
+    notFrozen: marks.notFrozen,
     changedSinceFrozen: null,
   };
 }
@@ -116,10 +118,10 @@ function numberFields(result: PnlResult, notFrozen: boolean): PnlNumberFields {
 export function toPnlSummaryDto(
   result: PnlResult,
   access: PnlAccess,
-  extra: { notFrozen: boolean; orphanAmountKrw?: number },
+  extra: PnlFrozenMarks & { orphanAmountKrw?: number },
 ): PnlSummaryDto | null {
   if (!access.view) return null;
-  const dto: PnlSummaryDto = numberFields(result, extra.notFrozen);
+  const dto: PnlSummaryDto = numberFields(result, extra);
   if (!access.evidence) return dto;
   return { ...dto, drillable: true, ...(extra.orphanAmountKrw !== undefined ? { orphanAmountKrw: extra.orphanAmountKrw } : {}) };
 }
@@ -183,16 +185,20 @@ const PNL_LIST_ROW_DTO_SPEC: DtoSpec<PnlListSource, PnlListRowDto> = {
 /** 손익 보기(B)인 호출자만 부른다(목록 로더가 pnlAccess로 먼저 거른다). 키 투영은 projectMany 한 번 — 정보 항목 수만큼만 판정한다. */
 export async function toPnlListRowDto(
   viewer: Viewer,
-  rows: readonly { project: Pick<ProjectListRow, "id" | "number" | "name" | "status" | "clientName" | "pmUserName">; result: PnlResult }[],
+  rows: readonly {
+    project: Pick<ProjectListRow, "id" | "number" | "name" | "status" | "clientName" | "pmUserName">;
+    result: PnlResult;
+    frozen: { approvedOn: string } | null;
+  }[],
 ): Promise<PnlListRowDto[]> {
-  const sources: PnlListSource[] = rows.map(({ project, result }) => ({
+  const sources: PnlListSource[] = rows.map(({ project, result, frozen }) => ({
     id: project.id,
     number: project.number,
     name: project.name,
     status: project.status,
     clientName: project.clientName,
     pmUserName: project.pmUserName,
-    ...numberFields(result, project.status === "completed"),
+    ...numberFields(result, { frozen, notFrozen: project.status === "completed" && frozen === null }),
     drillable: true,
   }));
   return (await projectMany(viewer, sources, PNL_LIST_ROW_DTO_SPEC)) as PnlListRowDto[];

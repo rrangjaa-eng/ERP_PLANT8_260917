@@ -34,7 +34,7 @@ import {
   type PnlSummaryDto,
   type PnlTotalsDto,
 } from "@/domain/pnl/access";
-import { kstYear } from "@/lib/kst-date";
+import { kstDateOf, kstYear } from "@/lib/kst-date";
 import type { DbOrTx } from "@/repositories/document-counters";
 import {
   aggregateProjects,
@@ -47,6 +47,8 @@ import {
 } from "@/repositories/projects";
 import { listTeams } from "@/repositories/teams";
 import { PNL_READ_CHUNK, readPnlBatch, type PnlBatch } from "@/repositories/pnl-reads";
+import { findSettlementRoundsByProjects, listLatestPnlSnapshotsByProjects } from "@/repositories/pnl-snapshots";
+import { frozenResultOf, parseSnapshotTrace, type PnlSnapshotTrace } from "@/domain/pnl/trace";
 
 // 13-01(PL-01 · PL-02 · PL-03) — 손익 로더. 목록 · 상세 · 근거 화면 · 스냅샷이 resolvePnl 하나로 재료를 읽고 computeProjectPnl 하나로 센다.
 // resolvePnl은 viewer와 무관하다(범위를 걸지 않는다 — 호출자가 pnlAccess · 행 범위 판정 뒤에만 부른다, RESEARCH Pitfall 1).
@@ -55,8 +57,17 @@ export { PNL_READ_CHUNK };
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** orphanDocs = 결과의 줄 없는 문서를 보임 판정(pnlDocVisibility)에 넘길 모양 — id · 종류뿐. */
-export type ResolvedPnl = { result: PnlResult; frozen: null; orphanDocs: PnlDocRef[] };
+/**
+ * 정산 승인 스냅샷(13-10 PL-04). result = 저장 칸 그대로(수익률만 profitRatePctOf), trace = 가드를 지난 트레이스(모양이 틀리면 null —
+ * 숫자는 칸 그대로 보이고 근거 화면만 오류 상태), orphanDocs = 트레이스의 줄 없는 문서(보임 판정 재료).
+ */
+export type FrozenPnl = { takenAt: Date; round: number; result: PnlResult; trace: PnlSnapshotTrace | null; orphanDocs: PnlDocRef[] };
+
+/** result = 지금(라이브) 계산, frozen = 완료 ∧ 정산 인스턴스 approved ∧ 최신 스냅샷 차수 = 인스턴스 차수일 때만. orphanDocs = 라이브 줄 없는 문서(id · 종류). */
+export type ResolvedPnl = { result: PnlResult; frozen: FrozenPnl | null; orphanDocs: PnlDocRef[] };
+
+// 정산 결재 종류 이름 — domain/settlements SETTLEMENT_DOCUMENT_KIND와 같은 값(그 모듈이 손익 스냅샷을 부르므로 import하면 순환이 된다).
+const SETTLEMENT_KIND = "settlement";
 
 function chunked<T>(items: readonly T[], size: number): T[][] {
   const chunks: T[][] = [];
@@ -83,7 +94,7 @@ async function ownersWithEvidenceChunked(ownerKind: string, ownerIds: readonly s
   return found;
 }
 
-async function resolveChunk(projectIds: readonly string[], tx?: DbOrTx): Promise<Map<string, ResolvedPnl>> {
+async function resolveChunk(projectIds: readonly string[], tx?: DbOrTx): Promise<Map<string, ResolvedPnl & { status: string }>> {
   const batch: PnlBatch = await readPnlBatch(SYSTEM_VIEWER, projectIds, tx);
   const expenseIds = [
     ...batch.docs.flatMap((doc) => (doc.kind === "expense" ? [doc.id] : [])),
@@ -98,7 +109,7 @@ async function resolveChunk(projectIds: readonly string[], tx?: DbOrTx): Promise
 
   const linesOf = groupByProject(batch.lines);
   const docsOf = groupByProject(batch.docs);
-  const resolved = new Map<string, ResolvedPnl>();
+  const resolved = new Map<string, ResolvedPnl & { status: string }>();
   for (const facts of batch.projects) {
     const result = computeProjectPnl({
       project: {
@@ -133,30 +144,66 @@ async function resolveChunk(projectIds: readonly string[], tx?: DbOrTx): Promise
     const orphanDocs = (docsOf.get(facts.projectId) ?? [])
       .filter((doc) => orphanIds.has(doc.id))
       .map((doc) => ({ id: doc.id, kind: doc.kind }));
-    resolved.set(facts.projectId, { result, frozen: null, orphanDocs });
+    resolved.set(facts.projectId, { result, frozen: null, orphanDocs, status: facts.status });
   }
   return resolved;
 }
 
+function docRefsOfTrace(trace: PnlSnapshotTrace | null): PnlDocRef[] {
+  return (trace?.orphanDocs ?? []).flatMap((doc) => (doc.docId && doc.kind !== "line" ? [{ id: doc.docId, kind: doc.kind }] : []));
+}
+
+// 고정 판정(RESEARCH Pitfall 6) — 완료 ∧ 정산 인스턴스 approved ∧ 최신 스냅샷 차수 = 인스턴스 차수. 되돌린 뒤(초안 · 결재 중)와 재승인 전 낡은 행은 고정이 아니다.
+// 질의 둘(인스턴스 차수 · 최신 스냅샷) — 프로젝트 수와 무관하다.
+async function frozenOf(chunk: readonly string[], live: ReadonlyMap<string, ResolvedPnl & { status: string }>, tx?: DbOrTx): Promise<Map<string, FrozenPnl>> {
+  const rounds = await findSettlementRoundsByProjects(SYSTEM_VIEWER, { projectIds: chunk, documentKind: SETTLEMENT_KIND }, tx);
+  const latest = await listLatestPnlSnapshotsByProjects(SYSTEM_VIEWER, chunk, tx);
+  const frozen = new Map<string, FrozenPnl>();
+  for (const [projectId, row] of latest) {
+    const instance = rounds.get(projectId);
+    if (live.get(projectId)?.status !== "completed" || instance?.status !== "approved" || instance.round !== row.round) continue;
+    const trace = parseSnapshotTrace(row.trace);
+    frozen.set(projectId, { takenAt: row.takenAt, round: row.round, result: frozenResultOf(row, trace), trace, orphanDocs: docRefsOfTrace(trace) });
+  }
+  return frozen;
+}
+
 /**
  * viewer 무관 배치 — 범위를 걸지 않는다(호출자가 건 뒤 부른다). id가 PNL_READ_CHUNK보다 많으면 그 크기로 잘라 차례로 읽는다.
- * 없는 프로젝트 id는 결과 맵에 없다. frozen 칸은 13-10이 채운다.
+ * 없는 프로젝트 id는 결과 맵에 없다. frozen은 고정 판정을 지난 프로젝트만 채운다(13-10) — 상세 · 목록 · 인쇄 · 근거 화면이 함께 쓴다.
  */
 export async function resolvePnl(projectIds: readonly string[], tx?: DbOrTx): Promise<Map<string, ResolvedPnl>> {
   const resolved = new Map<string, ResolvedPnl>();
   for (const chunk of chunked([...new Set(projectIds)], PNL_READ_CHUNK)) {
-    for (const [id, value] of await resolveChunk(chunk, tx)) resolved.set(id, value);
+    const live = await resolveChunk(chunk, tx);
+    const frozen = await frozenOf(chunk, live, tx);
+    for (const [id, { result, orphanDocs }] of live) resolved.set(id, { result, frozen: frozen.get(id) ?? null, orphanDocs });
+  }
+  return resolved;
+}
+
+/** 라이브 전용 입구 — 고정 갈래를 읽지 않는다. 스냅샷 쓰기(domain/pnl/snapshot.ts)가 옛 차수 값을 베끼지 않게 이것만 부른다. */
+export async function resolvePnlLive(projectIds: readonly string[], tx?: DbOrTx): Promise<Map<string, ResolvedPnl>> {
+  const resolved = new Map<string, ResolvedPnl>();
+  for (const chunk of chunked([...new Set(projectIds)], PNL_READ_CHUNK)) {
+    for (const [id, { result, orphanDocs }] of await resolveChunk(chunk, tx)) resolved.set(id, { result, frozen: null, orphanDocs });
   }
   return resolved;
 }
 
 // 줄 없는 문서 금액 — 근거 보기(C)이고 줄 없는 문서를 모두 볼 수 있을 때만(결정 R8 · P15). 하나라도 못 보면 undefined(키 없음 · 건수만).
-async function visibleOrphanAmount(viewer: Viewer, access: PnlAccess, resolved: ResolvedPnl): Promise<number | undefined> {
-  if (!access.evidence || resolved.orphanDocs.length === 0) return undefined;
-  const amount = resolved.result.uncomputable.find((entry) => entry.code === "ORPHAN_DOC")?.amountKrw;
+// 고정 프로젝트는 고정 결과 · 트레이스의 줄 없는 문서로 같은 규칙을 본다.
+async function visibleOrphanAmount(viewer: Viewer, access: PnlAccess, shown: { result: PnlResult; orphanDocs: PnlDocRef[] }): Promise<number | undefined> {
+  if (!access.evidence || shown.orphanDocs.length === 0) return undefined;
+  const amount = shown.result.uncomputable.find((entry) => entry.code === "ORPHAN_DOC")?.amountKrw;
   if (amount === null || amount === undefined) return undefined;
-  const seen = await pnlDocVisibility(viewer, resolved.orphanDocs);
-  return resolved.orphanDocs.every((doc) => seen.has(doc.id)) ? amount : undefined;
+  const seen = await pnlDocVisibility(viewer, shown.orphanDocs);
+  return shown.orphanDocs.every((doc) => seen.has(doc.id)) ? amount : undefined;
+}
+
+/** 고정 표지 — 정산 승인 날짜(KST). */
+export function frozenMarkOf(frozen: FrozenPnl | null): { approvedOn: string } | null {
+  return frozen ? { approvedOn: kstDateOf(frozen.takenAt) } : null;
 }
 
 /**
@@ -174,8 +221,13 @@ export async function loadProjectPnl(viewer: Viewer, projectId: string): Promise
   if (row.archivedAt !== null && !scope.includeArchived) return null;
   const resolved = (await resolvePnl([projectId])).get(projectId);
   if (!resolved) return null;
-  const orphanAmountKrw = await visibleOrphanAmount(viewer, access, resolved);
-  return toPnlSummaryDto(resolved.result, access, { notFrozen: row.status === "completed", ...(orphanAmountKrw !== undefined ? { orphanAmountKrw } : {}) });
+  const shown = resolved.frozen ?? resolved;
+  const orphanAmountKrw = await visibleOrphanAmount(viewer, access, shown);
+  return toPnlSummaryDto(shown.result, access, {
+    notFrozen: row.status === "completed" && resolved.frozen === null,
+    frozen: frozenMarkOf(resolved.frozen),
+    ...(orphanAmountKrw !== undefined ? { orphanAmountKrw } : {}),
+  });
 }
 
 export type PnlListParams = { status?: ListParam; teamId?: ListParam; year?: ListParam; q?: ListParam; from?: ListParam; to?: ListParam; page?: ListParam };
@@ -239,19 +291,20 @@ export async function loadPnlList(viewer: Viewer, rawParams: PnlListParams, deps
   const visibleCount = paging.total > 0 ? 0 : bucketTotal(await aggregateProjects(viewer, { scope, filter: {} }));
 
   const pageIds = new Set(pageRows.map((row) => row.id));
-  const pageResults = new Map<string, PnlResult>();
+  const pageResults = new Map<string, { result: PnlResult; frozen: FrozenPnl | null }>();
   let totals = emptyPnlTotals();
   for (const chunk of chunked(ids, deps?.chunkSize ?? PNL_READ_CHUNK)) {
     const resolved = await resolvePnl(chunk);
-    totals = accumulatePnlTotals(totals, [...resolved.values()].map((value) => value.result));
-    for (const [id, value] of resolved) if (pageIds.has(id)) pageResults.set(id, value.result);
+    // 합계는 행에 보이는 값과 같은 값을 더한다 — 고정 프로젝트는 고정 값(Codex r3 참고).
+    totals = accumulatePnlTotals(totals, [...resolved.values()].map((value) => (value.frozen ?? value).result));
+    for (const [id, value] of resolved) if (pageIds.has(id)) pageResults.set(id, { result: (value.frozen ?? value).result, frozen: value.frozen });
   }
 
   const rows = await toPnlListRowDto(
     viewer,
     pageRows.flatMap((project) => {
-      const result = pageResults.get(project.id);
-      return result ? [{ project, result }] : [];
+      const shown = pageResults.get(project.id);
+      return shown ? [{ project, result: shown.result, frozen: frozenMarkOf(shown.frozen) }] : [];
     }),
   );
   const hasFilter = isUserFiltered(params, thisYear);

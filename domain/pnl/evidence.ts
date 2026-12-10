@@ -333,6 +333,7 @@ export async function loadPnlEvidence(viewer: Viewer, projectId: string, opts: {
   const orphanAmountKrw = result.orphanDocs.length > 0 && orphanHidden === 0 ? result.uncomputable.find((entry) => entry.code === "ORPHAN_DOC")?.amountKrw : undefined;
   const summary = toPnlSummaryDto(result, access, {
     notFrozen: row.status === "completed",
+    frozen: null,
     ...(orphanAmountKrw !== undefined && orphanAmountKrw !== null ? { orphanAmountKrw } : {}),
   });
   if (!summary) return null;

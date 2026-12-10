@@ -9,7 +9,7 @@ import { PROJECT_PROFIT_RATE_THRESHOLD } from "@/domain/settings/keys";
 import { diffKrw, sumKrw } from "@/domain/money";
 import type { PnlDocTrace, PnlLineTrace, PnlResult, PnlTier } from "@/domain/pnl/cost";
 import { pnlAccess, pnlDocVisibility, toPnlSummaryDto, type PnlDocRef, type PnlSummaryDto } from "@/domain/pnl/access";
-import { changedSinceFrozenOf, frozenMarkOf, PNL_READ_CHUNK, resolvePnl, type ResolvedPnl } from "@/domain/pnl/load";
+import { changedSinceFrozenOf, chunked, frozenMarkOf, PNL_READ_CHUNK, resolvePnl, type ResolvedPnl } from "@/domain/pnl/load";
 import type { PnlSnapshotDoc } from "@/domain/pnl/trace";
 import { clampPage, LIST_PAGE_SIZE, pageCountFrom } from "@/lib/paging";
 import { fileVisibilityFor } from "@/domain/evidence/private-files";
@@ -161,8 +161,7 @@ type SupplyEvidence = LinkedSupplyEvidence & { missing?: 0 | 1 };
 async function supplyEvidence(viewer: Viewer, kind: OwnerKind, ids: readonly string[], recordIdsOf: ((id: string) => readonly string[]) | null): Promise<Record<string, SupplyEvidence>> {
   if (!recordIdsOf) return listLinkedEvidenceByOwners(viewer, { kind, ids });
   const out: Record<string, SupplyEvidence> = {};
-  for (let start = 0; start < ids.length; start += PNL_READ_CHUNK) {
-    const chunk = ids.slice(start, start + PNL_READ_CHUNK);
+  for (const chunk of chunked(ids, PNL_READ_CHUNK)) {
     Object.assign(out, await listFrozenEvidenceByOwners(viewer, { kind, recordIdsByOwner: Object.fromEntries(chunk.map((id) => [id, recordIdsOf(id)])) }));
   }
   return out;

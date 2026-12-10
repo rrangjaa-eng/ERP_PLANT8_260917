@@ -84,6 +84,29 @@ export type LiveLinkWithRecord = {
   needsCheck: string | null;
 };
 
+// 붙임 칸 + 기록 칸 — LiveLinkWithRecord를 돌려주는 두 읽기가 같은 칸을 고른다.
+const LINK_WITH_RECORD_COLUMNS = {
+  linkId: evidenceRecordLinks.id,
+  ownerId: evidenceRecordLinks.ownerId,
+  attachMode: evidenceRecordLinks.attachMode,
+  attachedBy: evidenceRecordLinks.attachedBy,
+  attachedAt: evidenceRecordLinks.attachedAt,
+  recordId: evidenceRecords.id,
+  format: evidenceRecords.format,
+  evidenceType: evidenceRecords.evidenceType,
+  issuedOn: evidenceRecords.issuedOn,
+  supplyKrw: evidenceRecords.supplyKrw,
+  vatKrw: evidenceRecords.vatKrw,
+  totalKrw: evidenceRecords.totalKrw,
+  vendorId: evidenceRecords.vendorId,
+  nameOnDocument: evidenceRecords.nameOnDocument,
+  merchant: evidenceRecords.merchant,
+  corpCardId: evidenceRecords.corpCardId,
+  cardLast4: evidenceRecords.cardLast4,
+  approvalNo: evidenceRecords.approvalNo,
+  needsCheck: evidenceRecords.needsCheck,
+};
+
 // 살아 있는 붙임 행마다 붙임 칸 + 기록 칸, 붙인 순. 주인 범위(누가 이 주인을 보나) 판정은 부르는 domain 몫이다.
 export async function listLiveLinksWithRecords(
   viewer: Viewer,
@@ -93,27 +116,7 @@ export async function listLiveLinksWithRecords(
   void viewer;
   if (input.ownerIds.length === 0 || !LINK_OWNER_KINDS.has(input.ownerKind)) return [];
   return tx
-    .select({
-      linkId: evidenceRecordLinks.id,
-      ownerId: evidenceRecordLinks.ownerId,
-      attachMode: evidenceRecordLinks.attachMode,
-      attachedBy: evidenceRecordLinks.attachedBy,
-      attachedAt: evidenceRecordLinks.attachedAt,
-      recordId: evidenceRecords.id,
-      format: evidenceRecords.format,
-      evidenceType: evidenceRecords.evidenceType,
-      issuedOn: evidenceRecords.issuedOn,
-      supplyKrw: evidenceRecords.supplyKrw,
-      vatKrw: evidenceRecords.vatKrw,
-      totalKrw: evidenceRecords.totalKrw,
-      vendorId: evidenceRecords.vendorId,
-      nameOnDocument: evidenceRecords.nameOnDocument,
-      merchant: evidenceRecords.merchant,
-      corpCardId: evidenceRecords.corpCardId,
-      cardLast4: evidenceRecords.cardLast4,
-      approvalNo: evidenceRecords.approvalNo,
-      needsCheck: evidenceRecords.needsCheck,
-    })
+    .select(LINK_WITH_RECORD_COLUMNS)
     .from(evidenceRecordLinks)
     .innerJoin(evidenceRecords, eq(evidenceRecords.id, evidenceRecordLinks.evidenceRecordId))
     .where(and(eq(evidenceRecordLinks.ownerKind, input.ownerKind), inArray(evidenceRecordLinks.ownerId, [...input.ownerIds]), live()))
@@ -131,27 +134,7 @@ export async function listLinksWithRecordsByOwnerRecords(
   if (input.pairs.length === 0 || !LINK_OWNER_KINDS.has(input.ownerKind)) return [];
   const wanted = new Set(input.pairs.map((pair) => `${pair.ownerId}:${pair.recordId}`));
   const rows = await tx
-    .select({
-      linkId: evidenceRecordLinks.id,
-      ownerId: evidenceRecordLinks.ownerId,
-      attachMode: evidenceRecordLinks.attachMode,
-      attachedBy: evidenceRecordLinks.attachedBy,
-      attachedAt: evidenceRecordLinks.attachedAt,
-      recordId: evidenceRecords.id,
-      format: evidenceRecords.format,
-      evidenceType: evidenceRecords.evidenceType,
-      issuedOn: evidenceRecords.issuedOn,
-      supplyKrw: evidenceRecords.supplyKrw,
-      vatKrw: evidenceRecords.vatKrw,
-      totalKrw: evidenceRecords.totalKrw,
-      vendorId: evidenceRecords.vendorId,
-      nameOnDocument: evidenceRecords.nameOnDocument,
-      merchant: evidenceRecords.merchant,
-      corpCardId: evidenceRecords.corpCardId,
-      cardLast4: evidenceRecords.cardLast4,
-      approvalNo: evidenceRecords.approvalNo,
-      needsCheck: evidenceRecords.needsCheck,
-    })
+    .select(LINK_WITH_RECORD_COLUMNS)
     .from(evidenceRecordLinks)
     .innerJoin(evidenceRecords, eq(evidenceRecords.id, evidenceRecordLinks.evidenceRecordId))
     .where(

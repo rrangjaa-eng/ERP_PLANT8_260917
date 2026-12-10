@@ -47,14 +47,14 @@ import {
   type ProjectSort,
 } from "@/repositories/projects";
 import { listTeams } from "@/repositories/teams";
-import { PNL_READ_CHUNK, readPnlBatch, type PnlBatch } from "@/repositories/pnl-reads";
+import { chunked, PNL_READ_CHUNK, readPnlBatch, type PnlBatch } from "@/repositories/pnl-reads";
 import { findSettlementRoundsByProjects, listLatestPnlSnapshotsByProjects } from "@/repositories/pnl-snapshots";
 import { frozenResultOf, parseSnapshotTrace, type PnlSnapshotTrace } from "@/domain/pnl/trace";
 
 // 13-01(PL-01 · PL-02 · PL-03) — 손익 로더. 목록 · 상세 · 근거 화면 · 스냅샷이 resolvePnl 하나로 재료를 읽고 computeProjectPnl 하나로 센다.
 // resolvePnl은 viewer와 무관하다(범위를 걸지 않는다 — 호출자가 pnlAccess · 행 범위 판정 뒤에만 부른다, RESEARCH Pitfall 1).
 
-export { PNL_READ_CHUNK };
+export { chunked, PNL_READ_CHUNK };
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -67,14 +67,8 @@ export type FrozenPnl = { takenAt: Date; round: number; result: PnlResult; trace
 /** result = 지금(라이브) 계산, frozen = 완료 ∧ 정산 인스턴스 approved ∧ 최신 스냅샷 차수 = 인스턴스 차수일 때만. orphanDocs = 라이브 줄 없는 문서(id · 종류). */
 export type ResolvedPnl = { result: PnlResult; frozen: FrozenPnl | null; orphanDocs: PnlDocRef[] };
 
-// 정산 결재 종류 이름 — domain/settlements SETTLEMENT_DOCUMENT_KIND와 같은 값(그 모듈이 손익 스냅샷을 부르므로 import하면 순환이 된다).
-const SETTLEMENT_KIND = "settlement";
-
-function chunked<T>(items: readonly T[], size: number): T[][] {
-  const chunks: T[][] = [];
-  for (let start = 0; start < items.length; start += size) chunks.push(items.slice(start, start + size));
-  return chunks;
-}
+// 정산 결재 종류 이름 — domain/settlements SETTLEMENT_DOCUMENT_KIND와 같은 값(그 모듈이 손익 스냅샷을 부르므로 import하면 순환이 된다). 스냅샷 쓰기도 이것을 쓴다.
+export const SETTLEMENT_KIND = "settlement";
 
 function groupByProject<Row extends { projectId: string }>(rows: readonly Row[]): Map<string, Row[]> {
   const grouped = new Map<string, Row[]>();

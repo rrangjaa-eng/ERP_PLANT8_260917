@@ -7,7 +7,7 @@ import { canSeeExpense } from "@/domain/expenses/access";
 import { cardUsageReadScope } from "@/domain/corp-card-usages";
 import type { PnlResult, PnlTier, PnlTotals, PnlUncomputableCode } from "@/domain/pnl/cost";
 import { isCardUsageInListScope } from "@/repositories/corp-card-usages";
-import { listPnlExpenseRefs, PNL_READ_CHUNK } from "@/repositories/pnl-reads";
+import { chunked, listPnlExpenseRefs, PNL_READ_CHUNK } from "@/repositories/pnl-reads";
 import type { DbOrTx } from "@/repositories/document-counters";
 import type { ProjectListRow } from "@/repositories/projects";
 
@@ -162,8 +162,8 @@ export async function pnlDocVisibility(viewer: Viewer, docs: readonly PnlDocRef[
   const expenseIds = [...new Set(docs.flatMap((doc) => (doc.kind === "expense" ? [doc.id] : [])))];
   const cardDocs = docs.filter((doc) => doc.kind === "card");
   if (expenseIds.length > 0 && (await visible(viewer, "expense.amount"))) {
-    for (let start = 0; start < expenseIds.length; start += PNL_READ_CHUNK) {
-      for (const ref of await listPnlExpenseRefs(viewer, expenseIds.slice(start, start + PNL_READ_CHUNK), tx)) {
+    for (const chunk of chunked(expenseIds, PNL_READ_CHUNK)) {
+      for (const ref of await listPnlExpenseRefs(viewer, chunk, tx)) {
         if (await canSeeExpense(viewer, ref)) seen.add(ref.id);
       }
     }

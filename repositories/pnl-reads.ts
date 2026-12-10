@@ -13,6 +13,13 @@ import { lineChains, type LineChain } from "@/repositories/quote-line-links";
 /** 한 번의 배치 읽기에 싣는 프로젝트 id 상한(질의 매개변수 상한 65,535 · 메모리, 결정 P11). 자르는 것은 domain/pnl/load.ts resolvePnl. */
 export const PNL_READ_CHUNK = 1000;
 
+/** id 묶음을 size씩 자른다(손익 읽기 · 잠금이 PNL_READ_CHUNK 상한을 넘지 않게 — 호출자가 자른다). */
+export function chunked<T>(items: readonly T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let start = 0; start < items.length; start += size) chunks.push(items.slice(start, start + size));
+  return chunks;
+}
+
 const EXPENSE_DOCUMENT_KIND = "expense";
 
 // 상한을 넘는 묶음은 조용히 넘기지 않고 막는다(자르는 쪽은 호출자).

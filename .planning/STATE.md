@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: 개인 ERP로 전환
-current_phase: 13
-current_phase_name: 프로젝트 손익
-status: verifying
-stopped_at: Completed 13-10-PLAN.md
-last_updated: "2026-12-10T04:58:15.083Z"
-last_activity: 2026-12-08
-last_activity_desc: Phase 13 execution started
-state_head: 394509d7f8c9e6580f9fa2bb0158aaee2025d521
+current_phase: 12
+current_phase_name: 기준 정리
+status: planning
+stopped_at: Phase 13 complete, ready to plan Phase 12
+last_updated: "2026-12-11T02:13:28.035Z"
+last_activity: 2026-12-11
+last_activity_desc: Phase 13 complete, transitioned to Phase 12
+state_head: 97aa0a66af9b9745735d8a3dde12058890e79d04
 progress:
   total_phases: 7
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 12
   completed_plans: 12
-  percent: 0
+  percent: 14
 ---
 
 # Project State
@@ -29,16 +29,16 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 
 ## Current Position
 
-Phase: 13 (프로젝트 손익) — EXECUTING
-Plan: 10 of 10
-Status: Phase complete — ready for verification
-Last activity: 2026-12-08 — Phase 13 execution started
+Phase: 12 — 기준 정리
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-11 — Phase 13 complete, transitioned to Phase 12
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 95
+- Total plans completed: 105
 - Average duration: -
 - Total execution time: 0 hours
 
@@ -53,6 +53,7 @@ Last activity: 2026-12-08 — Phase 13 execution started
 | 04.1 | 7 | - | - |
 | 04.2 | 15 | - | - |
 | 04.4 | 6 | - | - |
+| 13 | 10 | - | - |
 
 **Recent Trend:**
 
@@ -552,5 +553,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-10T04:58:15.044Z
-Stopped at: Completed 13-10-PLAN.md
+Stopped at: Phase 13 complete, ready to plan Phase 12
 Resume file: None

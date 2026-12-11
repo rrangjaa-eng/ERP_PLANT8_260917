@@ -19,7 +19,7 @@ import { insertRole } from "@/repositories/roles";
 import { createExpenseFromLines } from "@/domain/expenses";
 import { firstSelectableSubcategory } from "@/test/support/quote-subcategory";
 import { makePerson, teamIdByName } from "./approvals-fixtures";
-import { setupExpenseProject, submitReadyDraft } from "./fixtures/expenses";
+import { FIXTURE_AFTER_END, setupExpenseProject, submitReadyDraft } from "./fixtures/expenses";
 
 // 05-14 Task 1 — 줄에서 지출결의를 만드는 가장자리(EXP-01). 작성 중 문서 하나는 부분 UNIQUE
 // (quote_line_id, drafter_id) WHERE number IS NULL AND deleted_at IS NULL + ON CONFLICT DO NOTHING이 최종 판정한다.
@@ -143,7 +143,7 @@ describe("여러 줄", () => {
 
     const again = await createExpenseFromLines(fx.otherPm, { lineIds: [fx.lines.withVendor] });
     expect(again.created).toEqual([]);
-    expect(again.blocked).toEqual([{ lineId: fx.lines.withVendor, reason: "이 줄에 지출결의 26001-0001 있음 · 지출결의 열기" }]);
+    expect(again.blocked).toEqual([{ lineId: fx.lines.withVendor, reason: `이 줄에 지출결의 ${fx.projectNumber}-0001 있음 · 지출결의 열기` }]);
     expect(await draftsOn(fx.lines.withVendor)).toHaveLength(0);
   });
 });
@@ -182,8 +182,8 @@ describe("표 전체 게이트", () => {
 
   it("완료 프로젝트는 `완료 프로젝트 · 새 지출결의 없음`으로 막히고 작성 중 행은 0이다", async () => {
     const fx = await setupExpenseProject();
-    // 진행 → 정산은 종료일(2026-12-31) 다음 날 자동 — 그 뒤 시계로 정산 → 완료(잠금 안 선판정).
-    await completeViaApproval(fx.ceo, fx.projectId, { now: () => new Date("2027-01-02T03:00:00Z") });
+    // 진행 → 정산은 종료일 다음 날 자동 — 그 뒤 시계로 정산 → 완료(잠금 안 선판정).
+    await completeViaApproval(fx.ceo, fx.projectId, { now: () => FIXTURE_AFTER_END });
 
     const result = await createExpenseFromLines(fx.pm, { lineIds: [fx.lines.withVendor] });
     expect(result.blocked).toEqual([{ lineId: fx.lines.withVendor, reason: "완료 프로젝트 · 새 지출결의 없음" }]);

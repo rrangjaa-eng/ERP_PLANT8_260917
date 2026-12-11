@@ -45,6 +45,15 @@ describe("ProjectsLoading — 목록 로딩 뼈대", () => {
     expect(table).not.toMatch(/header: "/);
   });
 
+  // 13-04(E2 · 결정 U3 · U3a) — 목록 수익 두 열은 실행가 식이라 상세 S1(확정 비용 식)의 같은 낱말과 머리글로 갈린다. 값 · 정렬 키는 그대로.
+  it("수익 두 열 머리글은 `수익금(실행가)` · `수익률(실행가)`이고 표가 같은 낱말을 쓴다", () => {
+    expect(PROJECT_COLUMN_LABELS.profitKrw).toBe("수익금(실행가)");
+    expect(PROJECT_COLUMN_LABELS.profitRate).toBe("수익률(실행가)");
+    const table = source("projects-table.tsx");
+    expect(table).toContain("header: PROJECT_COLUMN_LABELS.profitKrw");
+    expect(table).toContain("header: PROJECT_COLUMN_LABELS.profitRate");
+  });
+
   it("동작하지 않는 1차를 그리지 않는다(D10) — primaryAction도 1차 버튼도 없다", () => {
     expect(source("loading.tsx")).not.toContain("primaryAction");
     expect(html).not.toContain('data-ui="primary-button"');

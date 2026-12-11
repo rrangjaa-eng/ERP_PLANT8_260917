@@ -189,7 +189,8 @@ function projectFilterConditions(viewer: Viewer, filter: ProjectListFilter, scop
   if (filter.teamId) conditions.push(eq(projects.teamId, filter.teamId));
   if (filter.range) conditions.push(rangeCondition(filter.range));
   if (filter.search) {
-    const pattern = `%${filter.search}%`;
+    // cso F-1 — 이름 · 번호 · 고객사 패턴도 `%` · `_` · `\` 이스케이프(글자 그대로 찾는다).
+    const pattern = likeContains(filter.search);
     // 07.5-04(D-7522) — 추가 칸 절은 키 · 패턴 매개변수 바인딩 + `%` · `_` 이스케이프. JSON 전체를 글자로 바꿔 찾지 않는다(키 이름 · 숨은 칸 값까지 맞는다).
     const byCustom = (filter.customTextKeys ?? []).map((key) => sql`${projects.customFields} ->> ${key} ILIKE ${likeContains(filter.search ?? "")}`);
     conditions.push(or(ilike(projects.name, pattern), ilike(projects.number, pattern), ilike(vendors.name, pattern), ...byCustom));
@@ -333,6 +334,19 @@ export async function listProjectsPage(
   }));
 }
 
+// 13-01(PL-02 · 결정 P11) — /pnl 합계용: 목록과 같은 필터 · 범위 조건(projectFilterConditions)의 전체 id를 listProjectsPage 기본 정렬
+// (종료일 월 묶음 → 종료일 오름 → id) 순서로. 금액은 읽지 않는다 — 손익은 호출자가 id 조각마다 따로 센다.
+export async function listFilteredProjectIds(viewer: Viewer, opts: { scope: RowScope; filter: ProjectListFilter }): Promise<string[]> {
+  if (opts.scope.rows === "none") return [];
+  const rows = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .leftJoin(vendors, eq(vendors.id, projects.clientId))
+    .where(and(...projectFilterConditions(viewer, opts.filter, opts.scope)))
+    .orderBy(sql`(${projects.endDate} is null)`, sql`date_trunc('month', ${projects.endDate})`, sql`${projects.endDate} asc`, projects.id);
+  return rows.map((row) => row.id);
+}
+
 // 04-05 Task 1 ① · 04-17(D-88 · D-90) — 집계. **쿼리 한 번**으로 귀속 구간마다 건수·매출·견적·실행가·수익금·기준
 // 합과 수익률을 돌려준다(화면에 불러온 페이지와 무관 — 이 함수는 페이지 인자를 받지 않는다). `projectFilterConditions`를
 // 그대로 재사용해 목록과 같은 행만 더하고, 귀속은 그 위에 구간 식으로만 나눈다.
@@ -369,32 +383,6 @@ export async function aggregateProjects(
     .leftJoinLateral(issued, sql`true`)
     .where(and(...conditions))
     .groupBy(sql`1`);
-}
-
-// 07-18 사후 고침 — 상세 정보 면 `손익`용 한 프로젝트의 기준 · 수익금 · 수익률. 목록과 같은 조인 · 같은 행 식(rowMoneyExpressions)이다.
-// 목록과 같은 보기 범위 조건을 건다(rowScopeCondition) — 범위 밖이면 null.
-export type ProjectProfitRow = { profitBasis: ProfitBasis; basisKrw: number; profitKrw: number; profitRate: number | null };
-
-export async function getProjectProfitRow(viewer: Viewer, scope: RowScope, projectId: string): Promise<ProjectProfitRow | null> {
-  if (scope.rows === "none") return null;
-  const currentRevisions = currentRevisionsSubquery();
-  const lineSums = lineSumsSubquery(viewer);
-  const issued = issuedSumsLateral();
-  const money = rowMoneyExpressions(lineSums, issued);
-  const [row] = await db
-    .select({
-      profitBasis: sql<ProfitBasis>`${money.profitBasis}`,
-      basisKrw: sql<number>`${money.basis}::bigint`.mapWith(Number),
-      profitKrw: sql<number>`${money.profit}::bigint`.mapWith(Number),
-      profitRate: sql<number | null>`${money.rate}`.mapWith(Number),
-    })
-    .from(projects)
-    .leftJoin(currentRevisions, eq(currentRevisions.projectId, projects.id))
-    .leftJoin(lineSums, eq(lineSums.revisionId, currentRevisions.revisionId))
-    .leftJoinLateral(issued, sql`true`)
-    .where(and(eq(projects.id, projectId), rowScopeCondition(viewer, scope, { projectId: projects.id, teamId: projects.teamId, pmUserId: projects.pmUserId })))
-    .limit(1);
-  return row ?? null;
 }
 
 export async function findProjectById(viewer: Viewer, id: string, tx: DbOrTx = db): Promise<ProjectRow | null> {

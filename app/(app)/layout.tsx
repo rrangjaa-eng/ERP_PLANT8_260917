@@ -9,6 +9,7 @@ import { can } from "@/domain/permissions/can";
 import { visible } from "@/domain/permissions/visible";
 import { MENUS } from "@/domain/permissions/menus";
 import { withCertMenusGated } from "@/domain/certs/feature";
+import { pnlAccess } from "@/domain/pnl/access";
 import { countMyUnread } from "@/domain/notify/inbox";
 import { countNextTurnItemsForRequest } from "@/app/(app)/next-turn-request";
 import { refreshUnreadCountAction } from "@/app/(app)/notifications/actions";
@@ -51,9 +52,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   const canIntakeEvidence = await can(viewer, "evidence.intake", "write");
   // /pnl/reserves 404 게이트(reserves/layout.tsx)와 같은 두 판정 — 어긋나면 404로 가는 링크가 대장의 존재를 알린다(04-42 B-13).
-  // 손익 보기는 위 allowedMenus가 이미 can(viewer, "pnl", "view")로 판정했다 — 같은 조회를 두 번 하지 않는다.
+  // 리저브 줄은 손익 메뉴 보기를 위 allowedMenus(can(viewer, "pnl", "view"))로 본다 — 그 조회를 다시 하지 않는다.
   const canViewReserves = allowedMenus.includes("pnl") && (await visible(viewer, "reserve.amount"));
-  const menu = roleMenu({ roleId: viewer.roleId ?? "", allowedMenus: gatedMenus, canIntakeEvidence, canViewReserves });
+  // 13-09(결정 U4): `/pnl` 404 문턱((list)/layout.tsx)과 같은 함수 — 어긋나면 404로 가는 메뉴가 생긴다. pnl 메뉴 보기가 없으면 pnlAccess가 어차피 거짓이라 조회를 건너뛴다(있으면 pnlAccess가 can(pnl, view)를 한 번 더 본다).
+  const canViewPnl = allowedMenus.includes("pnl") && (await pnlAccess(viewer)).view;
+  const menu = roleMenu({ roleId: viewer.roleId ?? "", allowedMenus: gatedMenus, canIntakeEvidence, canViewReserves, canViewPnl });
 
   // D-4219: 첫 값은 레이아웃의 서버 조회 하나뿐이다 — 실패해도 셸 자체는 정상
   // 렌더된다(S1-badge/error, 배지만 없다). 이후 경로 변경마다 다시 받는 일은

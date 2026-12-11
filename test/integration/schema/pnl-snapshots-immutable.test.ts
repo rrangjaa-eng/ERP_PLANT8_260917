@@ -122,6 +122,16 @@ describe("project_pnl_snapshots — 삽입 · 유일 · CHECK", () => {
     expect(await countSnapshots(f.settlementId)).toBe(0);
   });
 
+  // #414 /review 후속 5 — ok 행의 금액 칸 여덟 개가 각각 NULL이면 거부된다.
+  it.each(["basisKrw", "quoteKrw", "expectedCostKrw", "confirmedCostKrw", "costProvenKrw", "costApprovedKrw", "costEstimatedKrw", "profitKrw"] as const)(
+    "ok인데 %s가 NULL → CHECK 위반(23514)",
+    async (column) => {
+      const f = await fixture();
+      expect((await pgError(() => db.insert(projectPnlSnapshots).values({ ...okRow(f), [column]: null }))).code).toBe("23514");
+      expect(await countSnapshots(f.settlementId)).toBe(0);
+    },
+  );
+
   it("result_kind no_revision 행은 금액 칸 · basis_kind 없이 들어간다", async () => {
     const f = await fixture();
     await db.insert(projectPnlSnapshots).values(noRevisionRow(f));
@@ -180,6 +190,23 @@ describe("project_pnl_snapshots 불변 트리거 — 앱 밖 문장", () => {
       ),
     ).toEqual(APPEND_ONLY);
     expect(await countSnapshots(f.settlementId)).toBe(1);
+  });
+
+  // #414 /review 후속 5 — 부모 표 TRUNCATE … CASCADE도 스냅샷 표 TRUNCATE 트리거에 걸린다. 혹시 통과하면 되돌림 예외로 표를 지킨다.
+  it("TRUNCATE settlement_approvals CASCADE는 append-only로 거부되고 스냅샷 행이 남는다", async () => {
+    const f = await fixture();
+    await db.insert(projectPnlSnapshots).values(okRow(f));
+    const passed = new Error("TRUNCATE가 통과함 — 되돌림");
+    expect(
+      await pgError(() =>
+        db.transaction(async (tx) => {
+          await tx.execute(sql`TRUNCATE settlement_approvals CASCADE`);
+          throw passed;
+        }),
+      ),
+    ).toEqual(APPEND_ONLY);
+    expect(await countSnapshots(f.settlementId)).toBe(1);
+    expect((await db.select({ id: settlementApprovals.id }).from(settlementApprovals).where(eq(settlementApprovals.id, f.settlementId))).length).toBe(1);
   });
 
   it("삭제 허용 설정을 켠 tx에서 DELETE는 통과하고 같은 tx의 UPDATE는 여전히 거부 · 다음 tx의 설정 없는 DELETE는 다시 거부", async () => {

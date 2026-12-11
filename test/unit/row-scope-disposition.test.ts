@@ -159,6 +159,8 @@ export const ROW_SCOPE_DISPOSITION: readonly DomainDisposition[] = [
   { file: "domain/settlements/index.ts", fn: "totalsOf", primitive: "findLatestQuoteRevision", kind: "post-gate", reason: "문서 보임(canSeeSettlement · 결재 엔진의 결재 관련자) 뒤 두 합 — 범위 밖 결재자 · 기안자도 오류 없이(D-6205 ② · 검토 I-1), 금액은 quote.amount 투영" },
   { file: "domain/settlements/index.ts", fn: "totalsOf", primitive: "listQuoteLinesByRevision", kind: "post-gate", reason: "문서 보임(canSeeSettlement · 결재 엔진의 결재 관련자) 뒤 두 합 — 범위 밖 결재자 · 기안자도 오류 없이(D-6205 ② · 검토 I-1), 금액은 quote.amount 투영" },
   { file: "domain/settlements/index.ts", fn: "withdrawSettlement", primitive: "findSettlementByProjectId", kind: "post-gate", reason: "기안자 본인(drafterId = viewer) 판정 뒤" },
+  { file: "domain/pnl/load.ts", fn: "frozenOf", primitive: "findSettlementRoundsByProjects", kind: "exempt", reason: "손익 고정 판정(13-10 PL-04) — 정산 인스턴스 상태 · 차수만 읽고 프로젝트 열을 내보내지 않는다. resolvePnl은 viewer 무관 배치이고 사용자 길(loadProjectPnl · loadPnlList)은 pnlAccess · projectRowScope 뒤에만 부른다" },
+  { file: "domain/pnl/load.ts", fn: "frozenOf", primitive: "listLatestPnlSnapshotsByProjects", kind: "exempt", reason: "손익 고정 값(13-10 PL-04) — 이미 걸러진 프로젝트 id의 스냅샷 행. resolvePnl은 viewer 무관 배치이고 사용자 길(loadProjectPnl · loadPnlList)은 pnlAccess · projectRowScope 뒤에만 부른다" },
 ];
 
 // ⓓ 리포지토리 projects 읽기 처분표 — (파일, 최상위 선언, 이유).
@@ -202,6 +204,7 @@ export const PROJECT_READ_DISPOSITION: readonly ProjectReadDisposition[] = [
   { file: "repositories/purchase-requests.ts", fn: "isPurchaseRequestInScope", reason: "구매 요청 하나 읽기(canSeePurchaseRequest) — 목록과 같은 listAccess 범위(06.1-06)" },
   { file: "repositories/purchase-requests.ts", fn: "hasPurchaseRequestAttachTarget", reason: "증빙 붙이기 대상 있음 — 목록과 같은 listAccess 범위(06.1-06)" },
   { file: "repositories/purchase-requests.ts", fn: "filterPurchaseRequestIdsInScope", reason: "구매 요청 목록 쪽의 증빙 읽기 행 — 목록과 같은 listAccess 범위(scopeCondition)로 범위 밖 id를 버린다(06.1-08)" },
+  { file: "repositories/pnl-reads.ts", fn: "listPnlProjectFacts", reason: "손익 재료(13-01 PL-02) — 상태 · 최신 차수 순번만 읽고 프로젝트 열을 내보내지 않는다. 호출자 domain/pnl/load.ts resolvePnl은 viewer 무관 배치이고 사용자 길(loadProjectPnl · loadPnlList)은 pnlAccess · projectRowScope(findProjectInScope · listFilteredProjectIds) 뒤에만 부른다(Pitfall 1 — 스냅샷이 승인자 범위와 무관)" },
   { file: "repositories/reserve-entries.ts", fn: "findProjectClientIds", reason: "리저브 저장 트랜잭션 안 클라이언트 대조 — 트랜잭션 전 listProjectIdsInScope 판정 뒤, 이름 노출 없음" },
   { file: "repositories/settlement-approvals.ts", fn: "listSettlementSummaries", reason: "정산 결재 문서(M9) — 도메인 canSeeSettlement · 결재 엔진이 거른다(ⓒ 처분표 줄)" },
 ];

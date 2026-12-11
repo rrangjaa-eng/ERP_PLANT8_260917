@@ -80,6 +80,8 @@ import "@/domain/leave/dto";
 import "@/domain/pre-settle-check";
 import "@/domain/people/seat-rules";
 import "@/domain/settlements/dto";
+import "@/domain/pnl/access";
+import "@/domain/pnl/evidence";
 import {
   createFieldDefinition,
   FIELD_DEFINITION_ADMIN_DTO_FIELDS,
@@ -826,6 +828,7 @@ const DTO_TYPE_TO_REGISTRY_NAME: Record<string, string> = {
   MoneyDto: "QuoteLineDto", // 금액 값 객체 — QuoteLineDto · RevenueDto 안에서 실려 나간다
   MoneyInputDto: "QuoteLineDto", // MoneyDto의 입력 쪽 부분(MoneyDto = MoneyInputDto & { amountKrw })
   SeatHolderDto: "SeatDuplicatesDto", // SeatDuplicatesDto.teams · orgUnits의 원소
+  PnlUncomputableDto: "PnlSummaryDto", // PnlSummaryDto.uncomputable의 원소(건수 · 사유만 — 금액 없음)
 };
 
 // 레지스트리에 올리지 않는 타입 → 이유(화면 내부 조립용 · 다른 DTO의 부분 타입 등). 이유 없는 면제는 허용하지 않는다.

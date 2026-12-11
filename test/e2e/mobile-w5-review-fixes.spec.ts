@@ -95,20 +95,6 @@ for (const width of [375, 320]) {
       expect(gap).toBe(await tokenNumber(page, "--s-4"));
     });
 
-    // D-8 — /pnl
-    test(`D-8 /pnl 「리저브 대장」 줄과 빈 화면 사이가 --s-3이다 (${width})`, async ({ page }) => {
-      await loginAsSysadmin(page);
-      await page.goto("/pnl");
-      await expect(page.getByRole("link", { name: "리저브 대장", exact: true })).toBeVisible();
-      const gap = await page.evaluate(() => {
-        const anchor = Array.from(document.querySelectorAll("a")).find((a) => a.textContent?.trim() === "리저브 대장");
-        const empty = document.querySelector('[data-ui="empty-state"]');
-        if (!anchor || !empty) return null;
-        return empty.getBoundingClientRect().top - anchor.getBoundingClientRect().bottom;
-      });
-      expect(gap).toBe(await tokenNumber(page, "--s-3"));
-    });
-
     // D-10 — 권한 · 노출표 폰 계급 select radius가 입력 토큰이다.
     for (const path of ["/admin/permissions", "/admin/visibility"]) {
       test(`D-10 ${path} 계급 select radius가 입력 토큰이다 (${width})`, async ({ page }) => {

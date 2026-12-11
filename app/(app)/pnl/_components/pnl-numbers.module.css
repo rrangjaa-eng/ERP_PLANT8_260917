@@ -1,0 +1,110 @@
+/* 13-03 S1 손익 블록(UI-SPEC §S1 · SYSTEM §6-2 네 숫자 줄) — 큰 숫자 타일이 아니라 한 줄 텍스트. tokens.css 역할 이름만. */
+.block {
+  display: grid;
+  row-gap: var(--s-2);
+}
+
+/* 줄 1 — 묶음(라벨 + 값)은 꺾이지 않고, 묶음 사이에서만 줄이 바뀐다. */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--s-6);
+  row-gap: var(--s-2);
+  margin: 0;
+  font-size: var(--text-body);
+}
+
+.item {
+  white-space: nowrap;
+}
+
+.label {
+  color: var(--text-muted);
+}
+
+.value {
+  color: var(--text-strong);
+  font-weight: var(--fw-bold);
+}
+
+@media (max-width: 699.98px) {
+  .line {
+    column-gap: var(--s-4);
+    /* 줄이 꺾이면 줄 간격(줄 높이 20.8 + 줄 사이 24 = 44.8)이 44 이상이다 — 아래 줄 링크의 투명 히트 영역이 위 줄 링크를 덮지 않아
+       각 링크가 실제로 눌리는 높이도 44(13 디자인 검토 D1). 보이는 글자 · 줄 높이는 그대로. */
+    row-gap: var(--s-6);
+    font-size: var(--text-aux);
+  }
+}
+
+/* 13-06 숫자 링크 · `문서 보기`(근거 보기 C만) — §7-19 행동 링크와 같은 밑줄 규칙(1px → hover 2px · 오프셋). 굵기는 값 묶음 그대로. */
+.numLink {
+  color: var(--text-link);
+  text-decoration: underline;
+  text-decoration-thickness: var(--line-w);
+  text-underline-offset: var(--underline-offset);
+}
+
+.numLink:hover {
+  text-decoration-thickness: var(--underline-w-hover);
+}
+
+@media (max-width: 699.98px) {
+  /* §3 글 속 링크 — 폰 누르는 영역 44×44는 투명 ::after로 넓힌다(보이는 크기 · 줄 높이 불변 — DECISIONS 2026-10-29, KvList 값 칸 링크 결).
+     보이는 상자를 44로 키우면 줄 1이 부풀고(13-06 감사 D2), 한 글자 `0`은 폭이 9px이었다(D3). */
+  .numLink {
+    position: relative;
+  }
+
+  /* 인라인 링크의 ::after 기준 상자는 줄 높이(1lh 20.8)가 아니라 글자 상자(약 15)다 — 1lh 식이면 히트 영역이 38에 그쳐(실측)
+     세로도 가로와 같은 100% 식으로 44를 채운다. */
+  .numLink::after {
+    content: "";
+    position: absolute;
+    inset-block: min(0%, calc((100% - var(--touch-min)) / 2));
+    inset-inline: min(0%, calc((100% - var(--touch-min)) / 2));
+  }
+}
+
+/* 수익률 기준선 미만 — 수익률 글자만(결정 Q11). 음수 수익금은 색을 바꾸지 않는다. */
+.danger {
+  color: var(--status-danger);
+}
+
+/* 줄 2~4 · 이유 줄 — 보조 글자. 굳기 낱말 색은 StatusTag(text 변형)가 정한다. */
+.aux {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-aux);
+}
+
+.reason {
+  margin: 0;
+}
+
+/* 줄 4 낱말 `승인 이후 변경 있음`만 — 글자 형태, 면 채움 없음. */
+.warn {
+  color: var(--status-warning);
+}
+
+/* 줄 1 끝 `계산 불가 N건` — 옛 정보 면 infoReasonButton 모양(버튼 겉모양 없이 태그만). */
+.reasonButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (max-width: 699.98px) {
+  /* §3 폰 터치 목표 44×44 — PC와 같은 토글이고 탭으로 연다. */
+  .reasonButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+}

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db, type DbOrTx } from "@/db/client";
@@ -84,6 +84,29 @@ export type LiveLinkWithRecord = {
   needsCheck: string | null;
 };
 
+// 붙임 칸 + 기록 칸 — LiveLinkWithRecord를 돌려주는 두 읽기가 같은 칸을 고른다.
+const LINK_WITH_RECORD_COLUMNS = {
+  linkId: evidenceRecordLinks.id,
+  ownerId: evidenceRecordLinks.ownerId,
+  attachMode: evidenceRecordLinks.attachMode,
+  attachedBy: evidenceRecordLinks.attachedBy,
+  attachedAt: evidenceRecordLinks.attachedAt,
+  recordId: evidenceRecords.id,
+  format: evidenceRecords.format,
+  evidenceType: evidenceRecords.evidenceType,
+  issuedOn: evidenceRecords.issuedOn,
+  supplyKrw: evidenceRecords.supplyKrw,
+  vatKrw: evidenceRecords.vatKrw,
+  totalKrw: evidenceRecords.totalKrw,
+  vendorId: evidenceRecords.vendorId,
+  nameOnDocument: evidenceRecords.nameOnDocument,
+  merchant: evidenceRecords.merchant,
+  corpCardId: evidenceRecords.corpCardId,
+  cardLast4: evidenceRecords.cardLast4,
+  approvalNo: evidenceRecords.approvalNo,
+  needsCheck: evidenceRecords.needsCheck,
+};
+
 // 살아 있는 붙임 행마다 붙임 칸 + 기록 칸, 붙인 순. 주인 범위(누가 이 주인을 보나) 판정은 부르는 domain 몫이다.
 export async function listLiveLinksWithRecords(
   viewer: Viewer,
@@ -93,31 +116,42 @@ export async function listLiveLinksWithRecords(
   void viewer;
   if (input.ownerIds.length === 0 || !LINK_OWNER_KINDS.has(input.ownerKind)) return [];
   return tx
-    .select({
-      linkId: evidenceRecordLinks.id,
-      ownerId: evidenceRecordLinks.ownerId,
-      attachMode: evidenceRecordLinks.attachMode,
-      attachedBy: evidenceRecordLinks.attachedBy,
-      attachedAt: evidenceRecordLinks.attachedAt,
-      recordId: evidenceRecords.id,
-      format: evidenceRecords.format,
-      evidenceType: evidenceRecords.evidenceType,
-      issuedOn: evidenceRecords.issuedOn,
-      supplyKrw: evidenceRecords.supplyKrw,
-      vatKrw: evidenceRecords.vatKrw,
-      totalKrw: evidenceRecords.totalKrw,
-      vendorId: evidenceRecords.vendorId,
-      nameOnDocument: evidenceRecords.nameOnDocument,
-      merchant: evidenceRecords.merchant,
-      corpCardId: evidenceRecords.corpCardId,
-      cardLast4: evidenceRecords.cardLast4,
-      approvalNo: evidenceRecords.approvalNo,
-      needsCheck: evidenceRecords.needsCheck,
-    })
+    .select(LINK_WITH_RECORD_COLUMNS)
     .from(evidenceRecordLinks)
     .innerJoin(evidenceRecords, eq(evidenceRecords.id, evidenceRecordLinks.evidenceRecordId))
     .where(and(eq(evidenceRecordLinks.ownerKind, input.ownerKind), inArray(evidenceRecordLinks.ownerId, [...input.ownerIds]), live()))
     .orderBy(asc(evidenceRecordLinks.attachedAt), asc(evidenceRecordLinks.id));
+}
+
+// 13-10(결정 U5) — 고정 근거 화면의 승인 당시 증빙. (주인 id, 기록 id) 쌍마다 가장 최근 붙임 행 하나(뗀 붙임도 — 살아 있는 조건 없음)를
+// LiveLinkWithRecord와 같은 칸으로. 기록 행이 없는 쌍은 결과에 없다. 질의 하나(주인 id · 기록 id 묶음으로 읽고 쌍은 여기서 고른다).
+export async function listLinksWithRecordsByOwnerRecords(
+  viewer: Viewer,
+  input: { ownerKind: string; pairs: readonly { ownerId: string; recordId: string }[] },
+  tx: DbOrTx = db,
+): Promise<LiveLinkWithRecord[]> {
+  void viewer;
+  if (input.pairs.length === 0 || !LINK_OWNER_KINDS.has(input.ownerKind)) return [];
+  const wanted = new Set(input.pairs.map((pair) => `${pair.ownerId}:${pair.recordId}`));
+  const rows = await tx
+    .select(LINK_WITH_RECORD_COLUMNS)
+    .from(evidenceRecordLinks)
+    .innerJoin(evidenceRecords, eq(evidenceRecords.id, evidenceRecordLinks.evidenceRecordId))
+    .where(
+      and(
+        eq(evidenceRecordLinks.ownerKind, input.ownerKind),
+        inArray(evidenceRecordLinks.ownerId, [...new Set(input.pairs.map((pair) => pair.ownerId))]),
+        inArray(evidenceRecordLinks.evidenceRecordId, [...new Set(input.pairs.map((pair) => pair.recordId))]),
+      ),
+    )
+    .orderBy(desc(evidenceRecordLinks.attachedAt), desc(evidenceRecordLinks.id));
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const key = `${row.ownerId}:${row.recordId}`;
+    if (!wanted.has(key) || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 // 그 주인 id 열을 가진 행에 거는 「살아 있는 붙임 1개 이상」 한 조건 — repositories/files.ts aliveFileExists와 같은 꼴(카드 사용 목록 `증빙` 열).

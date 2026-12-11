@@ -251,6 +251,24 @@ describe("TableSkeleton — 불러오는 중 뼈대", () => {
     expect(markup).not.toMatch(/<th [^>]*class="[^"]*_prio-[^"]*"[^>]*>메모<\/th>/);
   });
 
+  // 13-09 독립 DOM 감사 D2: 700~1279에서 표는 collapseBelow · foldBelow 열을 숨기는데 뼈대는 그 값을 못 받아 768 머리글이 10개(로드 뒤 5개)였다.
+  it("collapseBelow · foldBelow를 받으면 머리 칸에 표와 같은 collapse-* · fold-1024 클래스 · 안 받으면 없다", () => {
+    const markup = html(
+      createElement(TableSkeleton, {
+        columns: [
+          { key: "quote", label: "견적", collapseBelow: 1024 },
+          { key: "basis", label: "기준", collapseBelow: 1280 },
+          { key: "pm", label: "담당", foldBelow: 1024 },
+          { key: "name", label: "이름" },
+        ],
+      }),
+    );
+    expect(markup).toMatch(/<th [^>]*class="[^"]*_collapse-1024_[^"]*"[^>]*>견적<\/th>/);
+    expect(markup).toMatch(/<th [^>]*class="[^"]*_collapse-1280_[^"]*"[^>]*>기준<\/th>/);
+    expect(markup).toMatch(/<th [^>]*class="[^"]*_fold-1024_[^"]*"[^>]*>담당<\/th>/);
+    expect(markup).not.toMatch(/<th [^>]*class="[^"]*_(collapse|fold)-[^"]*"[^>]*>이름<\/th>/);
+  });
+
   it("withFooter면 합계 줄 뼈대가 하나 더 있다", () => {
     expect(html(createElement(TableSkeleton, { columns, withFooter: true }))).toContain("<tfoot");
   });

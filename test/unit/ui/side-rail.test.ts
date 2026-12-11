@@ -15,6 +15,7 @@ describe("RailNav — 주 메뉴", () => {
     allowedMenus: ["projects", "expenses"],
     canIntakeEvidence: true,
     canViewReserves: false,
+    canViewPnl: false,
   });
 
   it("nav 「주 메뉴」에 topBarMenu 항목을 순서대로 그린다(증빙은 3번째)", () => {
@@ -42,6 +43,7 @@ describe("RailNav — 주 메뉴", () => {
       allowedMenus: ["projects", "expenses"],
       canIntakeEvidence: false,
       canViewReserves: true,
+      canViewPnl: false,
     });
     const out = renderToStaticMarkup(createElement(RailNav, { items: reservesMenu.topBarMenu, current: "/pnl/reserves" }));
     const labels = [...out.matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map((m) => m[1]);

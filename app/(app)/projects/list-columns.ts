@@ -11,8 +11,8 @@ export const PROJECT_COLUMN_LABELS = {
   quoteAmountKrw: "견적",
   executionAmountKrw: "실행가",
   profitBasis: "기준",
-  profitKrw: "수익금",
-  profitRate: "수익률",
+  profitKrw: "수익금(실행가)",
+  profitRate: "수익률(실행가)",
   status: "상태",
 } as const;
 

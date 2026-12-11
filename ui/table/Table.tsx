@@ -347,9 +347,22 @@ export function Table<Row>({
   const groups = pageIds ? groupRows(displayRows.filter((row) => pageIds.has(getRowId(row))), groupBy, groupHeader) : allGroups;
   // phoneRowLink — 그룹 하나 = <tbody> 하나 대신, 그룹 머리글과 행(주 행 + 접힌 줄)마다 제 <tbody>다.
   // 폰 말줄임 감싸개는 폰에서 보이는 P1 글자 칸(접힌 줄 포함)에만 서버 HTML부터 그린다(수화 전후 DOM이 같고 행 수 · 폭에 따라 달라지지 않는다). PC 감싸개는 `display: inline`이라 상자가 줄 수를 바꾸지 않는다.
-  const foldedBody = (values: ReactNode[]) => (
+  // 13-08 — 접는 열이 있는 표는 항목을 StaticTable과 같은 클래스로 싼다(700~1023에서 접는 열 항목만 보인다 — Table.module.css `.foldTablet`).
+  const hasFold = columns.some((column) => column.foldBelow);
+  const foldedBody = (values: ReactNode[], tabletFlags: boolean[]) => (
     <div data-cell-text="">
-      <div>{values.map((value, index) => <span key={index}>{index > 0 ? " · " : ""}{value}</span>)}</div>
+      <div>
+        {values.map((value, index) =>
+          hasFold ? (
+            <span key={index} className={tabletFlags[index] ? `${styles.foldItem} ${styles.foldTablet}` : styles.foldItem}>
+              {index > 0 ? <span className={styles.foldSep}> · </span> : null}
+              {value}
+            </span>
+          ) : (
+            <span key={index}>{index > 0 ? " · " : ""}{value}</span>
+          ),
+        )}
+      </div>
     </div>
   );
   const GroupBody: ElementType = phoneRowLink ? Fragment : "tbody";
@@ -833,10 +846,15 @@ export function Table<Row>({
     // 07.5-01(D-7524): `field` 열은 읽기 칸 내용을 폭 상한 span 하나로 감싼다(편집 중 입력 칸은 위에서 이미 돌아갔다).
     const fieldWidth = (node: ReactNode) => (column.cellWidth === "field" ? <span className={styles.cellWidthField}>{node}</span> : node);
     if (secondary === null || secondary === undefined || secondary === "") return fieldWidth(wrapped);
+    // 폰에서 같은 글자가 접힌 줄 맨 앞(secondaryText — P1 열)에 실리는 행이면 아래 줄은 폰에서 빠진다 — 행 링크 · 행 시트가 없는 표에서도(DECISIONS 2026-12-10).
+    const folded = column.priority === "p1" ? column.secondaryText?.(row) : undefined;
+    const foldedOnPhone = folded !== null && folded !== undefined && folded !== false && folded !== "";
     return fieldWidth(
       <>
         {wrapped === primary ? <div>{primary}</div> : wrapped}
-        <div className={styles.cellSecondary}>{secondary}</div>
+        <div className={styles.cellSecondary} data-secondary-folded={foldedOnPhone ? "" : undefined}>
+          {secondary}
+        </div>
       </>,
     );
   }
@@ -927,6 +945,7 @@ export function Table<Row>({
                   styles.headerCell,
                   styles[`prio-${column.priority}`],
                   collapseClass(column),
+                  column.foldBelow ? styles["fold-1024"] : "",
                   column.align === "right" ? styles.alignRight : "",
                   column.cellWidth === "number" ? styles.cellWidthNumber : "",
                   column.headerClassName,
@@ -970,17 +989,21 @@ export function Table<Row>({
               // 편집 가능 열은 summary가 있을 때만 접힌 줄에 낀다 — 그러지
               // 않으면 같은 입력 요소가 주 행·접힌 줄 두 곳에 동시에
               // 마운트된다(중복 aria-label, 상태 불일치).
-              const p2Values = columns
+              const p2Items = columns
                 .filter((column) => column.priority === "p2")
                 .filter((column) => cellEditability(column, row) !== "edit" || column.summary)
-                .map((column) => numericNode(column, column.summary ? column.summary(row) : column.cell(row)))
-                .filter((value): value is ReactNode => value !== null && value !== undefined && value !== "");
+                .map((column) => ({ column, value: numericNode(column, column.summary ? column.summary(row) : column.cell(row)) }))
+                .filter((item) => item.value !== null && item.value !== undefined && item.value !== "");
+              const p2Values = p2Items.map((item) => item.value);
               // 07.1-18 (U-1 option-a) — 폰에서 주 행 셀 아래 줄이 숨는 표의 P1 열이 주는 글자: 접힌 줄 맨 앞(열 순서) → P2 값. 글자만 싣는다(링크 · 버튼 없음).
               const secondaryTexts = columns
                 .filter((column) => column.priority === "p1")
                 .map((column) => column.secondaryText?.(row))
                 .filter((value): value is NonNullable<ReactNode> => value !== null && value !== undefined && value !== false && value !== "");
               const foldedValues: ReactNode[] = [...secondaryTexts, ...p2Values];
+              // 13-08 — 접는 열(foldBelow)이 있는 표만: 항목마다 접는 열인지(태블릿에서 그 항목만 보인다), 접는 열 값이 있는 행만 태블릿에서 줄이 선다.
+              const foldTabletFlags = [...secondaryTexts.map(() => false), ...p2Items.map((item) => item.column.foldBelow !== undefined)];
+              const foldTabletRow = hasFold && foldTabletFlags.some(Boolean);
 
               // 06-29(SP-1) — 고른 행 = selectedIds에 있고 지금 고를 수 있는 행. 막힌 행은 배경 칠 없이 이유 글자만.
               const gate = selection?.selectable(row);
@@ -1058,6 +1081,7 @@ export function Table<Row>({
                             styles.cell,
                             styles[`prio-${column.priority}`],
                             collapseClass(column),
+                            column.foldBelow ? styles["fold-1024"] : "",
                             column.align === "right" ? styles.alignRight : "",
                             ...(column.cellWidth === "number" ? [styles.cellWidthNumber] : []),
                             isEditableColumn ? styles.editableCell : "",
@@ -1192,8 +1216,9 @@ export function Table<Row>({
                   ) : null}
                   {foldedValues.length > 0 ? (
                     <tr
-                      className={styles.collapsedRow}
-                      aria-hidden={onRowTap || secondaryTexts.length > 0 ? undefined : "true"}
+                      className={foldTabletRow ? `${styles.collapsedRow} ${styles.collapsedRowTablet}` : styles.collapsedRow}
+                      // 접는 열이 있는 표의 접힌 줄은 700~1023에서 그 값의 유일한 자리라 숨기지 않는다(StaticTable과 같다).
+                      aria-hidden={onRowTap || secondaryTexts.length > 0 || hasFold ? undefined : "true"}
                     >
                       {onRowTap ? (
                         <td
@@ -1214,11 +1239,11 @@ export function Table<Row>({
                             }
                           }}
                         >
-                          {foldedBody(foldedValues)}
+                          {foldedBody(foldedValues, foldTabletFlags)}
                         </td>
                       ) : (
                         <td colSpan={columns.length + (selection ? 1 : 0)} className={styles.collapsedCell}>
-                          {foldedBody(foldedValues)}
+                          {foldedBody(foldedValues, foldTabletFlags)}
                         </td>
                       )}
                     </tr>

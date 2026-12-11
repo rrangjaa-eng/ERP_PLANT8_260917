@@ -241,8 +241,11 @@ export function reconcileListYear(input: { year: string | number; from?: string;
 }
 
 // 04-48(DR-26) — 폰 필터 요약: 지금 필터 값만(라벨 없음), 화면이 ` · `로 잇는다. 기간은 적힌 값 그대로 끝에.
-export function filterSummary(input: { year: number | "all"; statusLabel: string; teamLabel: string; from?: string; to?: string }): string[] {
-  const parts = [input.year === "all" ? "전체 연도" : String(input.year), input.statusLabel, input.teamLabel];
+export function filterSummary(input: { year: number | "all"; statusLabel?: string; teamLabel?: string; from?: string; to?: string }): string[] {
+  // 상태 · 팀 라벨이 없으면 그 칸을 숨긴 화면이다(/pnl의 project.value 숨김 계급 — cso F-1) — 조각을 싣지 않는다.
+  const parts = [input.year === "all" ? "전체 연도" : String(input.year)];
+  if (input.statusLabel !== undefined) parts.push(input.statusLabel);
+  if (input.teamLabel !== undefined) parts.push(input.teamLabel);
   if (input.from || input.to) parts.push(`${input.from || "—"} ~ ${input.to || "—"}`);
   return parts;
 }

@@ -22,7 +22,7 @@ import { usePhoneWidth } from "@/app/(app)/leave/use-phone-width";
 import { applyPaste, type PasteColumn } from "@/ui/table/use-clipboard-paste";
 import { savedNoticeText, type FooterNoticeItem } from "@/ui/table/footer-notice";
 import { normalizeNumericPaste } from "@/ui/table/parse-tsv";
-import { DAYS_PRECISION_REASON, formatKrw, formatForeignLine, formatPercent, formatQuantity, numberInputRejectionReason, parseNumberInput, type NumberInputKind } from "@/lib/format-number";
+import { DAYS_PRECISION_REASON, formatKrw, formatForeignLine, formatQuantity, numberInputRejectionReason, parseNumberInput, type NumberInputKind } from "@/lib/format-number";
 import { kstToday } from "@/lib/kst-date";
 import { QUOTE_TABLE_PAGE_SIZE } from "@/lib/paging";
 import { useCommaInput } from "@/ui/input/use-comma-input";
@@ -82,7 +82,6 @@ import {
   type QuoteLineCustomColumn,
 } from "./custom-field-cells";
 import { CUSTOMER_APPROVAL_TRIGGER_ID, CustomerApprovalItems, NewRevisionDialog, type CustomerApprovalProps, type NewRevisionProps } from "./revision-dialogs";
-import type { ProjectProfitSummary } from "@/domain/projects/profit-summary";
 import { PreSettleLedgerContext } from "./pre-settle-check";
 import { PeriodField, periodRangeText, periodShortText, type PeriodDraft, type PeriodFieldError } from "./period-field";
 import type { PeriodRights } from "@/domain/projects/period";
@@ -1279,7 +1278,7 @@ export function QuoteLedger({
   copyProjectHref,
   memberAdd,
   customerApproval,
-  profit,
+  pnlNumbers,
   approvedSeq,
   revisions,
   endDateNote,
@@ -1339,8 +1338,8 @@ export function QuoteLedger({
   memberAdd?: ReactNode;
   /** 04-24(D-56 · CEO-D19) — 부제 옆 고객 승인 줄(글자·버튼 모두 서버 판정). */
   customerApproval: CustomerApprovalProps;
-  /** 07-18(SC-19 · U16) — 정보 면 `손익` 섹션의 숫자. 손익 권한이 없으면 null(섹션 없음). */
-  profit: ProjectProfitSummary | null;
+  /** 13-03(S1) — 제목 · 메타 아래 손익 블록(서버가 그린 노드). 손익 보기가 아니면 null(블록 없음 — 결정 Q5, 정보 면 손익 섹션 대체). */
+  pnlNumbers: ReactNode;
   /** 04-24(ENG-D7) — 현재 차수가 고객 승인됐으면 그 순번(표 위 잠김 줄 — tableLockLine). */
   approvedSeq: number | null;
   /** 04-24(DR-4) — 이 프로젝트의 차수 id·순번(서버 요약) — 다른 차수 보관본을 `{n}차`로 읽는다. */
@@ -1490,8 +1489,6 @@ export function QuoteLedger({
   const [preEstimateDraft, setPreEstimateDraft] = useState<PreEstimateDraft | null>(null);
   const [preEstimateErrors, setPreEstimateErrors] = useState<PreEstimateFieldError[]>([]);
   // 07-18(SC-19 · N1) — 정보 면. 펼침은 이 화면 안에서만 유지한다(저장하지 않음). `고치기` 묶음은 draft가 있으면 열린 것이다.
-  // 07-18(U16) — 폰은 hover가 없어 `계산 불가` 배지를 탭하면 이유 한 줄이 열린다.
-  const [profitReasonOpen, setProfitReasonOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [poNumberBase, setPoNumberBase] = useState(poNumber ?? "");
   const [poNumberDraft, setPoNumberDraft] = useState<string | null>(null);
@@ -3674,6 +3671,7 @@ export function QuoteLedger({
         </span>
       }
       meta={frame.meta}
+      numbers={pnlNumbers}
       actions={{
         // 폰(<700)은 수화 뒤 DOM 순서 = 보이는 순서 — SYSTEM §10, DR-104-05. 서버 · 수화 중에는 PC 순서다 — 연차 화면 usePhoneWidth 선례(DECISIONS 2026-09-29).
         // key 덕에 순서가 바뀌어도 다시 마운트되지 않는다. 1차 「일괄 저장」은 채운 버튼 중 마지막(오른쪽 끝, D4). PC의 「프로젝트 삭제」만 그 뒤 --s-8 떼어 맨 끝(DECISIONS 2026-11-12).
@@ -3825,38 +3823,6 @@ export function QuoteLedger({
                 </p>
                 <CustomerApprovalItems {...customerApproval} dirtyCount={dirtyCount} />
               </div>
-              {profit ? (
-                <div role="group" aria-labelledby={`${INFO_BODY_ID}-profit`} className={styles.infoSection}>
-                  <p id={`${INFO_BODY_ID}-profit`} className={styles.infoSectionTitle}>
-                    손익
-                  </p>
-                  <p className={styles.infoItem}>
-                    <span className={styles.infoLabel}>수익</span>
-                    {profit.kind === "ok" ? (
-                      <span className={styles.infoValue}>
-                        <Num value={`${formatKrw(profit.profitKrw)} · ${formatPercent(profit.ratePct)}`} />
-                      </span>
-                    ) : (
-                      <>
-                        <span className={styles.infoNone}>—</span>
-                        <button
-                          type="button"
-                          className={styles.infoReasonButton}
-                          title={`계산 불가 · ${profit.reason}`}
-                          aria-expanded={profitReasonOpen}
-                          aria-controls={`${INFO_BODY_ID}-profit-reason`}
-                          onClick={() => setProfitReasonOpen((open) => !open)}
-                        >
-                          <StatusTag status="계산 불가" />
-                        </button>
-                      </>
-                    )}
-                  </p>
-                  {profit.kind === "unavailable" ? (
-                    <p id={`${INFO_BODY_ID}-profit-reason`} className={styles.infoAux} hidden={!profitReasonOpen}>{`계산 불가 · ${profit.reason}`}</p>
-                  ) : null}
-                </div>
-              ) : null}
             </div>
           ) : null}
         </div>

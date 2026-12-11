@@ -333,21 +333,46 @@ test.describe("프로젝트 목록 — 행 매출 · 기준 · 수익금 · 수�
         await expect(await cellOf(page, name, header), `${name} ${header}`).toHaveText(text);
       }
     };
-    await expectRow(`${marker}-정산`, { 매출: "9,000,000", 기준: "발행", 수익금: "2,000,000", 수익률: "22.2%" });
-    await expectRow(`${marker}-진행`, { 매출: "9,000,000", 기준: "견적", 수익금: "5,000,000" });
-    await expectRow(`${marker}-무발행`, { 매출: "—", 기준: "견적", 수익률: "41.6%" });
+    await expectRow(`${marker}-정산`, { 매출: "9,000,000", 기준: "발행", "수익금(실행가)": "2,000,000", "수익률(실행가)": "22.2%" });
+    await expectRow(`${marker}-진행`, { 매출: "9,000,000", 기준: "견적", "수익금(실행가)": "5,000,000" });
+    await expectRow(`${marker}-무발행`, { 매출: "—", 기준: "견적", "수익률(실행가)": "41.6%" });
     await expectRow(`${marker}-영발행`, { 매출: "0" });
 
-    // 「차익」 열은 없고 「기준」이 「수익금」 바로 앞이다.
+    // 「차익」 열은 없고 「기준」이 「수익금(실행가)」 바로 앞이다(13-04 결정 U3 · U3a — 머리글만 바뀜).
     const headers = (await page.locator(`${LIST_TABLE} thead th`).allTextContents()).map((text) => text.trim());
     expect(headers).not.toContain("차익");
-    expect(headers.indexOf("수익금") - headers.indexOf("기준")).toBe(1);
+    expect(headers.indexOf("수익금(실행가)") - headers.indexOf("기준")).toBe(1);
   });
 });
 
 // 04-18 Task 2(S1 열 · 좁은 PC 접기 · 폰 우선순위 · DR-32 · DR-34 · D-81)
 async function visibleHeaders(page: Page): Promise<string[]> {
   return (await page.locator(`${LIST_TABLE} thead th`).filter({ visible: true }).allTextContents()).map((text) => text.trim());
+}
+
+// 13-04(E2) — 머리글이 `(실행가)`로 길어져도 두 열 머리글이 꺾이지 않고(글자 줄 하나) 표가 문서를 가로로 밀지 않는다(DEC:2758 1280 · 13열).
+async function expectProfitHeadersOneLine(page: Page, width: number) {
+  for (const label of ["수익금(실행가)", "수익률(실행가)"]) {
+    const lines = await page
+      .locator(`${LIST_TABLE} thead th`, { hasText: label })
+      .evaluate((th) => {
+        // 글자 노드의 줄 상자만 센다 — 요소 상자(정렬 링크 inline-flex)는 글자 상자와 윗변이 반 행간만큼 달라 줄로 세면 안 된다.
+        const tops = new Set<number>();
+        const walker = document.createTreeWalker(th, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const rect of Array.from(range.getClientRects())) if (rect.width > 0) tops.add(Math.round(rect.top));
+        }
+        return tops.size;
+      });
+    expect(lines, `${width} ${label} 머리글 줄 수`).toBe(1);
+  }
+  const overflow = await page.evaluate(() => {
+    const root = document.scrollingElement ?? document.documentElement;
+    return root.scrollWidth - root.clientWidth;
+  });
+  expect(overflow, `${width} 문서 가로 넘침`).toBeLessThanOrEqual(0);
 }
 
 test.describe("프로젝트 목록 — 열 · 폭별 접기 · 종료일 지남 (04-18)", () => {
@@ -362,11 +387,13 @@ test.describe("프로젝트 목록 — 열 · 폭별 접기 · 종료일 지남 
     await page.goto(`/projects?q=${encodeURIComponent(marker)}&year=all`);
     await expect(page.locator(`${LIST_TABLE} tbody a`)).toHaveCount(1);
     expect(await visibleHeaders(page)).toEqual([
-      "번호", "클라이언트", "프로젝트명", "담당 PM", "팀", "기간", "매출", "견적", "실행가", "기준", "수익금", "수익률", "상태",
+      "번호", "클라이언트", "프로젝트명", "담당 PM", "팀", "기간", "매출", "견적", "실행가", "기준", "수익금(실행가)", "수익률(실행가)", "상태",
     ]);
+    await expectProfitHeadersOneLine(page, 1280);
 
     await page.setViewportSize({ width: 1100, height: 900 });
-    await expect.poll(() => visibleHeaders(page)).toEqual(["클라이언트", "프로젝트명", "담당 PM", "기간", "견적", "기준", "수익금", "수익률", "상태"]);
+    await expect.poll(() => visibleHeaders(page)).toEqual(["클라이언트", "프로젝트명", "담당 PM", "기간", "견적", "기준", "수익금(실행가)", "수익률(실행가)", "상태"]);
+    await expectProfitHeadersOneLine(page, 1100);
 
     await page.setViewportSize({ width: 800, height: 900 });
     await expect.poll(() => visibleHeaders(page)).toEqual(["클라이언트", "프로젝트명", "담당 PM", "기간", "견적", "상태"]);
@@ -473,27 +500,27 @@ test.describe("프로젝트 목록 — 머리글 정렬 (04-18)", () => {
     await login(page, pm);
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`/projects?q=${encodeURIComponent(marker)}&year=all&page=2`);
-    const header = page.locator(`${LIST_TABLE} thead th`, { hasText: "수익금" });
+    const header = page.locator(`${LIST_TABLE} thead th`, { hasText: "수익금(실행가)" });
     const firstRowLink = page.locator(`${LIST_TABLE} tbody a`).first();
     await expect(firstRowLink).toHaveText(`${marker}-큰수익`);
     // 기본 정렬(종료일 오름차순)도 현재 정렬이라 기간 머리글 하나만 aria-sort를 지닌다.
     await expect(page.locator(`${LIST_TABLE} thead th[aria-sort]`)).toHaveCount(1);
     await expect(page.locator(`${LIST_TABLE} thead th`, { hasText: "기간" })).toHaveAttribute("aria-sort", "ascending");
 
-    await header.getByRole("link", { name: "수익금" }).click();
+    await header.getByRole("link", { name: "수익금(실행가)", exact: true }).click();
     await expect(page).toHaveURL(/sort=profitKrw/);
     expect(page.url()).not.toContain("page=");
     await expect(header).toHaveAttribute("aria-sort", "ascending");
     await expect(page.locator(`${LIST_TABLE} thead th[aria-sort]`)).toHaveCount(1);
     await expect(firstRowLink).toHaveText(`${marker}-작은수익`);
 
-    await header.getByRole("link", { name: "수익금" }).click();
+    await header.getByRole("link", { name: "수익금(실행가)", exact: true }).click();
     await expect(page).toHaveURL(/dir=desc/);
     await expect(header).toHaveAttribute("aria-sort", "descending");
     await expect(firstRowLink).toHaveText(`${marker}-큰수익`);
 
     // 세 번째 클릭 = 정렬 초기화: sort·dir가 주소에서 빠지고(필터는 유지) 기본 정렬(기간 오름차순)로 돌아온다.
-    await header.getByRole("link", { name: "수익금" }).click();
+    await header.getByRole("link", { name: "수익금(실행가)", exact: true }).click();
     await expect(page).not.toHaveURL(/[?&](sort|dir)=/);
     expect(page.url()).toContain(`q=${encodeURIComponent(marker)}`);
     await expect(page.locator(`${LIST_TABLE} thead th`, { hasText: "기간" })).toHaveAttribute("aria-sort", "ascending");
@@ -1293,7 +1320,7 @@ test.describe("프로젝트 목록 — 수익률 기준선 미만은 위험 색 
         return color;
       });
       const colorOf = async (name: string, text: string) =>
-        (await cellOf(page, name, "수익률")).getByText(text, { exact: true }).evaluate((el) => getComputedStyle(el).color);
+        (await cellOf(page, name, "수익률(실행가)")).getByText(text, { exact: true }).evaluate((el) => getComputedStyle(el).color);
 
       expect(await colorOf(low, "10.0%"), "기준선 미만").toBe(danger);
       expect(await colorOf(same, "15.0%"), "기준선과 같음").not.toBe(danger);

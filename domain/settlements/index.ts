@@ -61,6 +61,8 @@ import "@/domain/rules/register";
 import { computePreSettleCheck, loadPreSettleInputs, preSettleLogDetail, type PreSettleInputs } from "@/domain/pre-settle-check";
 import type { TxLogDeps } from "@/domain/approvals/tx-log";
 import { appendActionLog } from "@/repositories/action-log";
+import { takePnlSnapshot } from "@/domain/pnl/snapshot";
+import { causeLogFields } from "@/lib/pg-errors";
 import { SETTLEMENT_DOCUMENT_DTO_SPEC, type SettlementDocumentDto, type SettlementDocumentSource } from "@/domain/settlements/dto";
 import { findApprovalGraphByDocument, type ApprovalGraph } from "@/repositories/approvals";
 import { countInReviewByProjects } from "@/repositories/expenses";
@@ -575,8 +577,16 @@ async function onSettlementFinalApprovalInTx(viewer: Viewer, documentId: string,
       { from: SETTLING, to: "completed", trigger: "approval" },
       { tx, facts: before.facts, approvalAuthority: grantApprovalAuthority(found.projectId, documentId) },
     );
+    // 13-10(PL-04) ⓔ 완료 뒤 같은 tx로 손익 스냅샷 — 못 쓰면(같은 차수 두 번 · 계산 오류) PnlSnapshotError로 승인 전체가 롤백된다.
+    await takePnlSnapshot(tx, { documentId, takenBy: viewer.id });
   } catch (error) {
-    log.warn("settlement.final_approval_rolled_back", { documentId, projectId: before.projectId, reason: error instanceof Error ? error.constructor.name : "unknown" });
+    // /review R3 — 감싼 이름(PnlSnapshotError)만으로는 원인이 사라진다. 원인 사슬의 이름 · SQLSTATE · 제약 이름(우리 오류면 메시지)을 함께 남긴다.
+    log.warn("settlement.final_approval_rolled_back", {
+      documentId,
+      projectId: before.projectId,
+      reason: error instanceof Error ? error.constructor.name : "unknown",
+      ...causeLogFields(error),
+    });
     throw error;
   }
 }

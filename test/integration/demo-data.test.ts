@@ -6,6 +6,7 @@ import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { corpCards, evidenceRecordLinks, evidenceRecords, expenseDateChangeRequests, expenses, files, orgUnits, projectMembers, projectPnlSnapshots, projects, quoteLines, quoteRevisions, revenueEntries, settlementApprovals, teamMemberships, teams, users, vendors } from "@/db/schema";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
+import { PURGE_FLAG_TABLES } from "@/domain/cutover/tables";
 import { createVendor } from "@/domain/vendors";
 import { createProject } from "@/domain/projects";
 import { createCorpCard } from "@/domain/corp-cards";
@@ -147,6 +148,26 @@ describe("scripts/demo-data purge", () => {
     expect(purged.counts.projectPnlSnapshots).toBe(1);
     expect((await db.select().from(projectPnlSnapshots)).length).toBe(0);
     expect((await db.select().from(settlementApprovals).where(eq(settlementApprovals.projectId, project.id))).length).toBe(0);
+  }, 180_000);
+
+  it("purge는 스냅샷을 지운 직후 같은 tx의 삭제 허용 설정을 다시 끈다(#414 /review)", async () => {
+    await seedDemoData();
+    const original = db.transaction.bind(db);
+    const flags: (string | null | undefined)[] = [];
+    const spy = vi.spyOn(db, "transaction").mockImplementation((run, config) =>
+      original(async (tx) => {
+        const out = await run(tx);
+        flags.push((await tx.execute<{ flag: string | null }>(sql`select current_setting(${PURGE_FLAG_TABLES.project_pnl_snapshots}, true) as flag`)).rows[0]?.flag);
+        return out;
+      }, config),
+    );
+    try {
+      expect((await purgeDemoData()).purged).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(flags).toContain("off");
+    expect(flags).not.toContain("on");
   }, 180_000);
 
   it("스냅샷의 project_id가 견본 정산 문서와 어긋나도 purge가 settlement_approval_id로 지워 FK 위반 없이 끝난다(13-02 SF-2)", async () => {

@@ -20,9 +20,12 @@ vi.mock("@/domain/permissions/visible", () => ({ visible: () => Promise.resolve(
 vi.mock("@/domain/projects", () => ({
   findProject: () =>
     Promise.resolve({ id: PROJECT_ID, number: "26001", name: "프로젝트", status: "in_progress", pmUserId: "u1", startDate: "2026-09-01", endDate: "2026-12-31", archivedAt: null, preEstimate: null }),
-  loadProjectProfit: () => Promise.resolve(null),
   listProjectFieldDefinitions: () => Promise.resolve([]),
 }));
+const loadProjectPnl = vi.fn<(...args: unknown[]) => Promise<unknown>>(() => Promise.resolve(null));
+vi.mock("@/domain/pnl/load", () => ({ loadProjectPnl: (...args: unknown[]) => loadProjectPnl(...args) }));
+const pnlAccess = vi.fn<(...args: unknown[]) => Promise<{ view: boolean; evidence: boolean }>>();
+vi.mock("@/domain/pnl/access", () => ({ pnlAccess: (...args: unknown[]) => pnlAccess(...args) }));
 vi.mock("@/domain/projects/references", () => ({
   listProjectFormReferences: () => Promise.resolve({ clients: [], teams: [], pmUsers: [], vendors: [], vendorShown: true, subcategories: [], subcategoryLabels: {} }),
   scopeCreateFormReferences: () => Promise.resolve({ teams: [], pmUsers: [] }),
@@ -84,6 +87,10 @@ beforeEach(() => {
   listQuoteLines.mockClear();
   lineCardSideFacts.mockReset();
   logError.mockReset();
+  loadProjectPnl.mockReset();
+  loadProjectPnl.mockResolvedValue(null);
+  pnlAccess.mockReset();
+  lineCardSideFacts.mockResolvedValue(new Map());
 });
 
 describe("프로젝트 상세 — 카드 쪽 사실 읽기 실패 가두기(P3-5)", () => {
@@ -101,5 +108,27 @@ describe("프로젝트 상세 — 카드 쪽 사실 읽기 실패 가두기(P3-5
     await ProjectDetailPage({ params: Promise.resolve({ id: PROJECT_ID }) });
     expect(listQuoteLines.mock.calls[0]?.[2]).toMatchObject({ cardSideFacts: facts });
     expect(logError).not.toHaveBeenCalled();
+  });
+});
+
+// 13-03 독립 검토 SF-1 — 손익 로더가 던질 때 오류 자리는 「손익 보기」(pnlAccess — pnl 메뉴 ∧ 금액 항목 둘)와 같은 문턱이다.
+// pnl 메뉴만 있고 금액 항목이 숨은 계급(A)은 오류 자리도 받지 않는다.
+describe("프로젝트 상세 — 손익 읽기 실패 자리의 문턱(SF-1)", () => {
+  async function pnlNumbersProp(): Promise<unknown> {
+    const tree = (await ProjectDetailPage({ params: Promise.resolve({ id: PROJECT_ID }) })) as { props: { children: { props: { pnlNumbers: unknown } } } };
+    return tree.props.children.props.pnlNumbers;
+  }
+
+  it("pnl 메뉴는 보지만 금액 항목이 숨은 계급이면 오류 자리 없이 블록이 없다", async () => {
+    loadProjectPnl.mockRejectedValue(new Error("lock timeout"));
+    pnlAccess.mockResolvedValue({ view: false, evidence: false });
+    expect(await pnlNumbersProp()).toBeNull();
+    expect(logError).toHaveBeenCalledWith("project.pnl_failed", expect.objectContaining({ projectId: PROJECT_ID, message: "lock timeout" }));
+  });
+
+  it("손익 보기 계급이면 오류 자리를 받는다", async () => {
+    loadProjectPnl.mockRejectedValue(new Error("lock timeout"));
+    pnlAccess.mockResolvedValue({ view: true, evidence: false });
+    expect(await pnlNumbersProp()).not.toBeNull();
   });
 });

@@ -566,7 +566,7 @@ test.describe("고객 승인 섹션 · 승인 표시 패널 (W6 · SC-19)", () =
     await expect(sheet.getByRole("button", { name: /^승인 표시/ })).toHaveAttribute("aria-disabled", "true");
   });
 
-  test("U14 — quote.amount를 볼 수 없는 계급은 접힌 줄이 `기간 · MM-DD~MM-DD`이고 펼친 면 어디에도 PO 금액 · 손익이 없다", async ({ page }) => {
+  test("U14 — quote.amount를 볼 수 없는 계급은 접힌 줄이 `기간 · MM-DD~MM-DD`이고 펼친 면에 PO 금액이 없으며 손익 블록 · 섹션이 모두 없다", async ({ page }) => {
     const team = await makeTeam();
     const pm = await makePm(team, { amount: false, pnl: true });
     const project = await seedProject({ teamId: team, pmUserId: pm.userId, status: "bidding", lines: [] });
@@ -579,44 +579,40 @@ test.describe("고객 승인 섹션 · 승인 표시 패널 (W6 · SC-19)", () =
     expect(await page.content()).not.toContain("77,777,000");
     await expandProjectInfo(page);
     await expect(panel.getByText("PO 금액")).toHaveCount(0);
-    await expect(panel.getByRole("group", { name: "손익" })).toHaveCount(0);
+    // 13-03 — 손익은 정보 면 섹션이 아니라 제목 아래 S1 블록이다. 금액을 못 보는 계급에겐 페이지 어디에도 없다.
+    await expect(page.getByRole("group", { name: "손익" })).toHaveCount(0);
     await expect(panel.getByRole("group", { name: "기본" })).toBeVisible();
     await expect(panel.getByRole("group", { name: "고객 승인" })).toBeVisible();
   });
 
-  test("손익 — 권한 있는 계급은 수익 · 비율을 보고, 견적이 없으면 `—` + 배지 `계산 불가`(탭하면 이유), 권한 없는 계급에겐 섹션이 없다", async ({ page, browser }) => {
+  // 13-03(결정 Q5) — 손익은 정보 면 섹션에서 제목 아래 S1 블록으로 옮겼다. 그 시드는 문서 없는 줄 하나라 확정 비용 0 → 수익금 = 견적(결정 U2).
+  test("손익 — 권한 있는 계급은 정보 면이 아니라 S1 블록에서 수익금 · 수익률을 보고, 정보 면에는 손익 섹션이 없으며, 권한 없는 계급에겐 블록이 없다", async ({ page, browser }) => {
     const team = await makeTeam();
     const pm = await makePm(team, { amount: true, pnl: true });
     const withLines = await seedProject({ teamId: team, pmUserId: pm.userId, status: "bidding", lines: ONE_LINE });
-    const empty = await seedProject({ teamId: team, pmUserId: pm.userId, status: "bidding", lines: [] });
     await login(page, pm);
 
     await page.goto(`/projects/${withLines.id}`);
+    const block = page.getByRole("group", { name: "손익" });
+    await expect(block.locator('[data-pnl-value="profit"]')).toHaveText("1,000,000");
+    await expect(block.locator('[data-pnl-value="rate"]')).toHaveText("100.0%");
     await expandProjectInfo(page);
-    const profit = projectInfo(page).getByRole("group", { name: "손익" });
-    await expect(profit.getByText("200,000 · 20.0%", { exact: true })).toBeVisible();
-
-    await page.goto(`/projects/${empty.id}`);
-    await expandProjectInfo(page);
-    const emptyProfit = projectInfo(page).getByRole("group", { name: "손익" });
-    await expect(emptyProfit.getByText("—", { exact: true })).toBeVisible();
-    const badge = emptyProfit.getByRole("button", { name: "계산 불가", exact: true });
-    await expect(badge).toBeVisible();
-    await badge.click();
-    await expect(emptyProfit.getByText("계산 불가 · 견적 없음", { exact: true })).toBeVisible();
+    await expect(projectInfo(page).getByText("손익", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "손익" })).toHaveCount(1);
 
     const noPnl = await makePm(team, { amount: true, pnl: false });
     const other = await browser.newPage();
     await login(other, noPnl);
     // 담당 PM이 아니어도 보기 권한과 범위(회사)로 읽을 수 있다.
     await other.goto(`/projects/${withLines.id}`);
-    await expandProjectInfo(other);
-    await expect(projectInfo(other).getByRole("group", { name: "손익" })).toHaveCount(0);
+    await expect(other.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(other.getByRole("group", { name: "손익" })).toHaveCount(0);
     await other.close();
   });
 
-  // /review P1 — 목록이 손익 열을 가리는 계급(견적 금액은 보되 발행 금액은 못 봄)에는 상세도 섹션이 없고 값이 HTML에 없다.
-  test("손익 — 발행 금액을 못 보는 계급에겐 섹션도 값도 없고, 둘 다 보는 계급은 목록과 같은 값을 본다", async ({ page, browser }) => {
+  // /review P1 — 목록이 손익 열을 가리는 계급(견적 금액은 보되 발행 금액은 못 봄)에는 상세도 블록이 없고 값이 HTML에 없다.
+  // 13-03(/plan-eng-review N5) — 섹션이 사라졌으므로 범위를 정보 면이 아니라 페이지 전체로 본다(정보 면 범위 단언은 늘 0인 빈 검사가 된다).
+  test("손익 — 발행 금액을 못 보는 계급에겐 페이지 어디에도 블록도 값도 없고, 둘 다 보는 계급은 견적이 목록과 같은 값을 본다", async ({ page, browser }) => {
     const team = await makeTeam();
     const allowed = await makePm(team, { amount: true, pnl: true });
     const project = await seedProject({ teamId: team, pmUserId: allowed.userId, status: "bidding", lines: ONE_LINE });
@@ -624,48 +620,28 @@ test.describe("고객 승인 섹션 · 승인 표시 패널 (W6 · SC-19)", () =
 
     await login(page, hidden);
     await page.goto(`/projects/${project.id}`);
-    await expandProjectInfo(page);
-    await expect(projectInfo(page).getByRole("group", { name: "손익" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("group", { name: "손익" })).toHaveCount(0);
     const html = await page.content();
-    expect(html).not.toContain("200,000 · 20.0%");
+    expect(html).not.toContain("data-pnl-value");
+    expect(html).not.toContain("100.0%");
     expect(html).not.toContain("권한 없음");
 
     const other = await browser.newPage();
     await login(other, allowed);
     await other.goto(`/projects/${project.id}`);
-    await expandProjectInfo(other);
-    await expect(projectInfo(other).getByRole("group", { name: "손익" }).getByText("200,000 · 20.0%", { exact: true })).toBeVisible();
+    const block = other.getByRole("group", { name: "손익" });
+    await expect(block.locator('[data-pnl-value="quote"]')).toHaveText("1,000,000");
+    await expect(block.locator('[data-pnl-value="profit"]')).toHaveText("1,000,000");
+    await expect(block.locator('[data-pnl-value="rate"]')).toHaveText("100.0%");
     await other.close();
   });
 });
 
-test.describe("정보 면 손익 · 금액 글자 (07-18 사후 고침)", () => {
+test.describe("정보 면 금액 · 손익 블록 글자 (07-18 사후 고침)", () => {
   test.use({ viewport: { width: 375, height: 800 } });
 
-  test("`계산 불가` 배지는 폰에서 44×44 이상이고, aria-controls 대상이 닫혀 있어도 DOM에 있다", async ({ page }) => {
-    const team = await makeTeam();
-    const pm = await makePm(team, { amount: true, pnl: true });
-    const empty = await seedProject({ teamId: team, pmUserId: pm.userId, status: "bidding", lines: [] });
-    await login(page, pm);
-    await page.goto(`/projects/${empty.id}`);
-    await expandProjectInfo(page);
-
-    const badge = projectInfo(page).getByRole("group", { name: "손익" }).getByRole("button", { name: "계산 불가", exact: true });
-    const box = await badge.boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-
-    const controls = await badge.getAttribute("aria-controls");
-    expect(controls).toBeTruthy();
-    const target = page.locator(`[id="${controls}"]`);
-    await expect(target).toHaveCount(1);
-    await expect(target).toBeHidden();
-    await badge.click();
-    await expect(target).toBeVisible();
-    await expect(target).toHaveText("계산 불가 · 견적 없음");
-  });
-
-  test("PO 금액과 손익 값은 공용 Num(고정폭 숫자)이다", async ({ page }) => {
+  test("PO 금액과 손익 블록 값은 공용 Num(고정폭 숫자)이다", async ({ page }) => {
     const team = await makeTeam();
     const pm = await makePm(team, { amount: true, pnl: true });
     const project = await seedProject({ teamId: team, pmUserId: pm.userId, status: "bidding", lines: ONE_LINE });
@@ -674,8 +650,11 @@ test.describe("정보 면 손익 · 금액 글자 (07-18 사후 고침)", () => 
     await page.goto(`/projects/${project.id}`);
     await expandProjectInfo(page);
 
-    for (const text of ["5,000,000", "200,000 · 20.0%"]) {
-      const value = projectInfo(page).getByText(text, { exact: true });
+    const po = projectInfo(page).getByText("5,000,000", { exact: true });
+    await expect(po).toBeVisible();
+    expect(await po.evaluate((node) => getComputedStyle(node).fontVariantNumeric)).toContain("tabular-nums");
+    for (const key of ["profit", "rate"]) {
+      const value = page.getByRole("group", { name: "손익" }).locator(`[data-pnl-value="${key}"] span`).first();
       await expect(value).toBeVisible();
       expect(await value.evaluate((node) => getComputedStyle(node).fontVariantNumeric)).toContain("tabular-nums");
     }

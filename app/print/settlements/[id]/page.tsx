@@ -3,11 +3,10 @@ import "@/app/(app)/document-kinds";
 import { getApprovalView } from "@/domain/approvals";
 import { statusStepLabel } from "@/domain/approvals/route";
 import { listProjectExpenseRows } from "@/domain/expenses/list";
-import { can } from "@/domain/permissions/can";
 import { visible } from "@/domain/permissions/visible";
 import { currentApprovalRound } from "@/domain/print/current-round";
 import { loadPrintCompany } from "@/domain/print/company";
-import { loadProjectProfit } from "@/domain/projects";
+import { loadProjectPnl } from "@/domain/pnl/load";
 import { listProjectPurchaseRequests } from "@/domain/purchase-requests";
 import { periodText, SETTLEMENT_DOCUMENT_KIND } from "@/domain/settlements";
 import { formatKrw } from "@/lib/format-number";
@@ -26,13 +25,14 @@ import { documentStatusText } from "@/app/print/_frame/status-text";
 import styles from "@/app/print/_frame/print-frame.module.css";
 import settlementStyles from "./settlement.module.css";
 import { loadSettlementForPrint } from "./load";
-import { profitCells } from "./profit-cells";
+import { profitCells, profitMarkLines } from "./profit-cells";
 
 export const dynamic = "force-dynamic";
 
 // 07.4-03 D-7414 · D-7402 · D-7410: 프로젝트 정산서 인쇄물(셸 밖 · (app) 레이아웃의 requireSession이 앞서지 않는다). 세션이 없으면 로그인으로 —
 // `next=`는 붙이지 않는다(lib/login-next.ts 허용 목록 밖). 볼 수 없는 id는 layout이 응답 전에 404로 막았다. 라우트 id = 프로젝트 id = 정산 문서 id.
-// 손익 절은 프로젝트 화면과 같은 조건(quote.amount ∧ pnl.view)일 때만 서버가 읽고, 프로젝트 행 범위 밖이면 loadProjectProfit이 null이라 절째 없다.
+// 손익 절은 상세 S1과 같은 로더(loadProjectPnl — 13-04 E4)에서 받는다. 손익 보기 · 행 범위 · 보관 문턱은 로더가 판정하고 null이면 절째 없다.
+// 칸 아래 표지 줄(정산 승인 고정 · 고정 전 · 승인 이후 변경)은 S1 줄 글자 그대로(/review R5) — 칸이 고정 값이고 위 금액 블록이 지금 값일 수 있어서다.
 // 두 목록은 각 목록 화면과 같은 범위 · 같은 낱말 · 같은 투영이고(지출결의는 보기 권한이 없으면 절째 없다), 금액 열은 표마다 한 번 정한다. 합계 행 없음(다시 세지 않음).
 export default async function SettlementPrintPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -41,9 +41,8 @@ export default async function SettlementPrintPage({ params }: { params: Promise<
   const doc = await loadSettlementForPrint(id);
   if (!doc) notFound();
 
-  const canSeeAmount = await visible(viewer, "quote.amount");
-  const [profit, view, company, round, expenseRows, purchaseRows, expenseAmount, purchaseAmount] = await Promise.all([
-    canSeeAmount && (await can(viewer, "pnl", "view")) ? loadProjectProfit(viewer, id) : null,
+  const [pnl, view, company, round, expenseRows, purchaseRows, expenseAmount, purchaseAmount] = await Promise.all([
+    loadProjectPnl(viewer, id),
     getApprovalView(viewer, { kind: SETTLEMENT_DOCUMENT_KIND, documentId: id, readOnlyVisible: true }),
     loadPrintCompany(),
     currentApprovalRound(viewer, { kind: SETTLEMENT_DOCUMENT_KIND, documentId: id }),
@@ -146,17 +145,22 @@ export default async function SettlementPrintPage({ params }: { params: Promise<
           <PrintFields rows={amountRows} />
         </div>
       ) : null}
-      {profit && doc.executionTotalKrw !== undefined ? (
+      {pnl ? (
         <>
           <h2 className={styles.section}>손익</h2>
           <div className={styles.metricRow}>
-            {profitCells(profit, doc.executionTotalKrw).map((cell) => (
+            {profitCells(pnl).map((cell) => (
               <div key={cell.label} className={styles.metricCell}>
                 <span className={styles.metricLabel}>{cell.label}</span>
                 <span className={cell.note ? styles.metricNote : styles.metricValue}>{cell.text}</span>
               </div>
             ))}
           </div>
+          {profitMarkLines(pnl).map((line) => (
+            <p key={line} className={styles.metricNote} data-pnl-mark="">
+              {line}
+            </p>
+          ))}
         </>
       ) : null}
       <div className={settlementStyles.lists}>

@@ -577,8 +577,10 @@ thead .selectLabel {
     text-overflow: ellipsis;
   }
 
-  /* 주 행 셀 아래 줄은 폰에서 접힌 줄 맨 앞 글자(`secondaryText`) · 행 시트 · 상세 화면으로 간다. */
-  .table:is([data-row-sheet], :has([data-row-link])) .cellSecondary {
+  /* 주 행 셀 아래 줄은 폰에서 접힌 줄 맨 앞 글자(`secondaryText`) · 행 시트 · 상세 화면으로 간다.
+     행 시트 · 행 링크가 없는 표도 그 행의 P1 열이 `secondaryText`를 주면(`data-secondary-folded`) 아래 줄이 빠진다 — 같은 글자를 두 번 보이지 않는다(DECISIONS 2026-12-10). */
+  .table:is([data-row-sheet], :has([data-row-link])) .cellSecondary,
+  .cellSecondary[data-secondary-folded] {
     display: none;
   }
 

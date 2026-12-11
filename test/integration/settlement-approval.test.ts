@@ -47,7 +47,7 @@ import { extendToInProgress, issueRevenue, linkCardUsage, makeSettlementPeople, 
 import { deferred, waitForLockWaiter } from "./lock-race";
 import { createExpenseFromLines, saveExpenseDraft, withdrawExpense } from "@/domain/expenses";
 import { applyAutoSettlement } from "@/domain/projects/auto-transition";
-import { setupExpenseProject, submitReadyDraft, type ExpenseFixture } from "./fixtures/expenses";
+import { FIXTURE_AFTER_END, setupExpenseProject, submitReadyDraft, type ExpenseFixture } from "./fixtures/expenses";
 import { approvedExpenseWithEvidence } from "./fixtures/payments";
 
 // D-80 ② 승인 먼저 — 승인 트랜잭션이 프로젝트 행을 잡은 직후에 멈출 자리. 엔진 → 정산 훅 → changeProjectStatus 사슬에는 주입 지점이
@@ -433,8 +433,8 @@ describe("정산 결재 — 결재 중 지출결의가 남은 프로젝트 (A8)"
     await approvedInstallment(fx, fx.lines.split, 6_000_000);
     await linkCardUsage(fx.pm, fx.lines.noVendor);
     await issueRevenue(fx.projectId);
-    // 종료일(2026-12-31) 다음 날 자동 정산.
-    expect(await applyAutoSettlement({ projectIds: [fx.projectId] }, { now: () => new Date("2027-01-02T03:00:00Z") })).toEqual([fx.projectId]);
+    // 종료일 다음 날 자동 정산.
+    expect(await applyAutoSettlement({ projectIds: [fx.projectId] }, { now: () => FIXTURE_AFTER_END })).toEqual([fx.projectId]);
     const { documentId, instanceId, version } = await submitted(fx.pm, fx.projectId);
     // 정산 기안 뒤 분할 2회차를 제출해 결재 중으로 남긴다.
     const expenseId = (await createExpenseFromLines(fx.pm, { lineIds: [fx.lines.split] })).created[0]?.expenseId ?? "";
@@ -461,7 +461,7 @@ describe("정산 결재 — 결재 중 지출결의가 남은 프로젝트 (A8)"
     await approvedExpenseWithEvidence(fx, fx.lines.split);
     await linkCardUsage(fx.pm, fx.lines.noVendor);
     await issueRevenue(fx.projectId);
-    expect(await applyAutoSettlement({ projectIds: [fx.projectId] }, { now: () => new Date("2027-01-02T03:00:00Z") })).toEqual([fx.projectId]);
+    expect(await applyAutoSettlement({ projectIds: [fx.projectId] }, { now: () => FIXTURE_AFTER_END })).toEqual([fx.projectId]);
 
     const refused = await submitSettlement(fx.pm, { projectId: fx.projectId }).catch((e: unknown) => e);
     expect(refused).toBeInstanceOf(GateBlockedError);

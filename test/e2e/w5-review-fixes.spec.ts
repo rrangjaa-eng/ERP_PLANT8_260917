@@ -137,24 +137,6 @@ for (const width of [768, 1280]) {
   });
 }
 
-// D-8 — /pnl 「리저브 대장」 줄 아래 간격이 척도 12(--s-3)다.
-for (const width of [1280, 768]) {
-  test(`D-8 /pnl 「리저브 대장」 줄과 빈 화면 사이가 --s-3이다 (${width})`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await loginAsSysadmin(page);
-    await page.goto("/pnl");
-    const link = page.getByRole("link", { name: "리저브 대장", exact: true });
-    await expect(link).toBeVisible();
-    const gap = await page.evaluate(() => {
-      const anchor = Array.from(document.querySelectorAll("a")).find((a) => a.textContent?.trim() === "리저브 대장");
-      const empty = document.querySelector('[data-ui="empty-state"]');
-      if (!anchor || !empty) return null;
-      return empty.getBoundingClientRect().top - anchor.getBoundingClientRect().bottom;
-    });
-    expect(gap).toBe(await tokenNumber(page, "--s-3"));
-  });
-}
-
 // 연차 잔고 — 면(테두리·radius·바탕)을 걷고 텍스트 한 줄(SYSTEM:435 · §6-2 「네 숫자 한 줄」).
 async function balanceSurface(page: Page): Promise<{ border: string; radius: string; bg: string; text: boolean }> {
   return page.getByTestId("leave-balance").evaluate((element) => {

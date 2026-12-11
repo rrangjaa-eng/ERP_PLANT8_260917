@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUniqueViolation } from "@/lib/pg-errors";
+import { causeLogFields, isUniqueViolation } from "@/lib/pg-errors";
 
 // defect 1 특정 사례: 같은 발급사·뒤 4자리로 법인카드를 두 번 등록하면 drizzle이
 // DrizzleQueryError(message에 SQL·바인딩 값 포함)를 던지고, 그 .cause가 원본
@@ -46,5 +46,33 @@ describe("isUniqueViolation", () => {
     direct.code = "23505";
     direct.constraint = "corp_cards_issuer_last4_key";
     expect(isUniqueViolation(direct, "corp_cards_issuer_last4_key")).toBe(true);
+  });
+});
+
+// /review R3(Phase 13 페이즈 게이트 · 적대 F5) — 정산 승인 롤백 로그가 감싼 오류 이름(PnlSnapshotError)만 남겨 원인이 사라졌다.
+// 원인 사슬에서 SQLSTATE · 제약 이름은 남기고, 메시지는 pg 오류 · drizzle 질의 오류(SQL · 매개변수 = 금액)가 아닌 우리 오류일 때만 남긴다.
+class FakeDatabaseError extends Error {
+  code = "23505";
+  constraint = "project_pnl_snapshots_settlement_round_key";
+}
+
+function wrapped(cause: unknown): Error {
+  return new Error("손익 스냅샷 실패", { cause });
+}
+
+describe("causeLogFields", () => {
+  it("drizzle 질의 오류 → pg 오류 사슬이면 맨 끝 이름 · code · constraint만, 메시지(SQL · 매개변수)는 없다", () => {
+    const fields = causeLogFields(wrapped(fakeDrizzleQueryError(new FakeDatabaseError("duplicate key value violates unique constraint"))));
+    expect(fields).toEqual({ causeName: "FakeDatabaseError", causeCode: "23505", causeConstraint: "project_pnl_snapshots_settlement_round_key" });
+  });
+
+  it("pg 오류가 아닌 우리 오류면 이름 · 메시지", () => {
+    expect(causeLogFields(wrapped(new Error("알 수 없는 견적 줄 종류: x")))).toEqual({ causeName: "Error", causeMessage: "알 수 없는 견적 줄 종류: x" });
+  });
+
+  it("매개변수를 든 질의 오류가 사슬 끝이면 메시지를 남기지 않는다 · 원인이 없으면 빈 객체", () => {
+    const query = Object.assign(new Error("Failed query: insert ...\nparams: 1000000"), { params: [1_000_000] });
+    expect(causeLogFields(wrapped(query))).toEqual({ causeName: "Error" });
+    expect(causeLogFields(new Error("그냥"))).toEqual({});
   });
 });

@@ -2,19 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: 개인 ERP로 전환
-current_phase: 12
-current_phase_name: 기준 정리
+current_phase: 13
+current_phase_name: 프로젝트 손익
 status: verifying
-stopped_at: "Completed 12-02-PLAN.md (BASE-03 미완료: 추정 기반, B 위임 확인 대기)"
-last_updated: "2026-12-08T00:38:46.108Z"
-last_activity: 2026-12-06
-last_activity_desc: Phase 12 execution started
-state_head: d7d70da600112e18a7188410e867079c9e5de5f4
+stopped_at: Completed 13-10-PLAN.md
+last_updated: "2026-12-10T04:58:15.083Z"
+last_activity: 2026-12-08
+last_activity_desc: Phase 13 execution started
+state_head: 394509d7f8c9e6580f9fa2bb0158aaee2025d521
 progress:
   total_phases: 7
   completed_phases: 0
-  total_plans: 2
-  completed_plans: 2
+  total_plans: 12
+  completed_plans: 12
   percent: 0
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-05)
 
 **Core value:** 코드 수정 없이 설정만 바꿔 어느 회사에서든 그 회사 규칙에 맞춰 바로 쓴다. 기능과 이식성이 부딪히면 이식성을 택한다.
-**Current focus:** Phase 12 — 기준 정리
+**Current focus:** Phase 13 — 프로젝트 손익
 
 ## Current Position
 
-Phase: 12 (기준 정리) — EXECUTING
-Plan: 2 of 2
+Phase: 13 (프로젝트 손익) — EXECUTING
+Plan: 10 of 10
 Status: Phase complete — ready for verification
-Last activity: 2026-12-06 — Phase 12 execution started
+Last activity: 2026-12-08 — Phase 13 execution started
 
 ## Performance Metrics
 
@@ -153,6 +153,16 @@ Last activity: 2026-12-06 — Phase 12 execution started
 | Phase 08 P01 | 40 min | 3 tasks | 7 files |
 | Phase 12 P01 | 6 min | 3 tasks | 7 files |
 | Phase 12 P02 | ~2h(멈춤 포함) | 4 tasks | 3 files |
+| Phase 13 P01 | 24min | 3 tasks | 12 files |
+| Phase 13 P03 | 37m | 2 tasks | 18 files |
+| Phase 13 P04 | 50m | 3 tasks | 19 files |
+| Phase 13 P05 | 68m | 3 tasks | 16 files |
+| Phase 13 P06 | 38m | 3 tasks | 18 files |
+| Phase 13 P07 | 26min | 2 tasks | 12 files |
+| Phase 13 P08 | 41m | 2 tasks | 15 files |
+| Phase 13 P09 | 50m | 2 tasks | 13 files |
+| Phase 13 P02 | 25min | 2 tasks | 13 files |
+| Phase 13 P10 | 61m+ | 3 tasks | 23 files |
 
 ## Accumulated Context
 
@@ -399,6 +409,28 @@ Recent decisions affecting current work:
 - [Phase 12]: BASE-02: 회사 전제 결정 줄은 삭제하지 않고 취소선·대체됨(2026-12-05 PLANT8 미도입) 표시만 덧붙임; 메일 발송 계정은 미정으로 중립 표기 — 역사 줄 보존, 확인 안 된 사실을 적지 않음
 - [Phase 12]: BASE-03 결정 근거는 청구 실측이 아니라 공개 요금표 추정(사용자 지시 2026-12-07 23:26 KST 「추정값으로 해」) — 청구 실측은 TODOS 후속
 - [Phase 12]: BASE-03 운영 서버 B(내리기로 정함, 실행은 따로 지시)는 밤 위임 추천안으로 기록한 뒤 사용자가 결정 카드로 확인(2026-12-08 00:17 KST)
+- [Phase 13]: 13-01: 줄 없는 문서 금액은 C이고 pnlDocVisibility가 모두 보일 때만 — 회사 전체 계급은 카드 범위도 전체(카드 목록과 같은 판정)
+- [Phase 13]: 13-01: PnlTotalsDto는 access.ts에서 registerDto, PnlUncomputableDto는 누수 스캔 대응 표(PnlSummaryDto 원소)
+- [Phase 13]: 13-03: 수익금 = 매출 기준 − 확정 비용(U2), 상세 정보 면 손익 섹션 제거 — S1 블록만(Q5)
+- [Phase 13]: 13-03: PnlNumbers({dto, thresholdPercent, pmName}) — DTO에 기준선 · PM 이름이 없어 page가 넘긴다(13-05 · 13-06 참고)
+- [Phase 13]: 13-04: 인쇄 확정 실행가 칸 = DTO confirmedCostKrw(P1), 인쇄 손익 절 문턱은 loadProjectPnl 하나
+- [Phase 13]: 13-04: /projects 수익 두 열 머리글만 (실행가) — 값·SQL·정렬·합계 줄 라벨 불변(U3·U3a)
+- [Phase 13]: 13-05: 근거 표는 ui/table Table(groupBy) — StaticTable에 그룹 머리글 줄이 없다(768은 5열, 13-06 감사)
+- [Phase 13]: 13-05: 숨긴 증빙은 `비공개 증빙 있음` 0/1 한 줄(건수 없음), 05 파일은 보이는 것만 센다
+- [Phase 13]: 13-05: 선택 링크 밑줄 = SYSTEM §6-1 DC-11 결(1px · hover 2px · 현재 700 + 2px)
+- [Phase 13]: 13-05: 카드 사용 하위 행에는 확인 낱말 없음(확인 기록 표 없음)
+- [Phase 13]: 13-06: 계산 불가 문서는 굳기 밖 — tierCounts · ?tier= 거름에서 빠지고 전체 보기에만 굳기 칸 —
+- [Phase 13]: 13-06: 손익 링크 · 근거 화면 주소는 라우트 id로(G+C는 ProjectDto id 없음), 링크는 서버 drillable일 때만
+- [Phase 13]: 13-07: /pnl 404 문턱은 (list) 라우트 그룹 레이아웃(pnlAccess.view) — 시드 시스템 관리자는 B 계급(플래너 가정 확인)
+- [Phase 13]: 13-08: ui/table Table에 foldBelow(StaticTable과 같은 클래스) — 선언한 표만 마크업이 바뀐다
+- [Phase 13]: 13-08: /pnl 클라이언트 표에는 toPnlTableRow로 그리는 값만 보낸다(RSC 페이로드 축소)
+- [Phase 13]: 13-09: 손익 1차 메뉴 복귀(U4, 2026-11-04 번복) — 노출 = 메뉴 키 pnl ∧ pnlAccess(viewer).view(404 문턱과 같은 함수), 폰은 더보기 시트만
+- [Phase 13]: 13-02: 정산 스냅샷 표 option-b(표 + 불변 트리거) — UPDATE · TRUNCATE 늘 거부, DELETE는 tx 설정 app.pnl_snapshot_purge = on(전환 apply · 견본 purge만, PURGE_FLAG_TABLES)
+- [Phase 13]: 13-02: 스냅샷 ok 행 CHECK에 수익금 = 기준 − 확정 비용 포함, basis_kind는 NULL 허용(ok면 NOT NULL), round >= 1
+- [Phase 13]: 13-10: 같은 (정산 결재, 차수) 재승인은 ON CONFLICT 없이 유일 키 위반으로 승인 전체 롤백
+- [Phase 13]: 13-10: 스냅샷 project_id는 settlement_approvals 행에서 읽고 taken_by는 실제 사람만(SYSTEM_VIEWER 거부)
+- [Phase 13]: 13-10: cutover · demo 삭제 직후 app.pnl_snapshot_purge를 off로 되돌림
+- [Phase 13]: 13-10: 고정 근거 화면 증빙은 승인 당시 기록 id(주인별) · 내용 권한은 지금 값(결정 U5)
 
 ### Pending Todos
 
@@ -414,6 +446,7 @@ Recent decisions affecting current work:
 - [Phase 11]: CERT 활성화 조건은 `/cso` 보안 감사 통과. 개인정보보호법 적용 범위·보존 기간은 감사에서 재확인(리서치 Gap). 감사 뒤 KMS 봉투 승격(Issue 7)
 - [All]: 과잉 설계 재발 방지 — 페이즈마다 "인트라넷보다 못한가"로 검증하고, 실제 사용자 로그인·입력이 있어야 완료로 본다
 - [Phase 2]: `docs/design/`(SYSTEM.md 725줄·tokens.css·DECISIONS.md·BRIEF.md·EXPLORE.md)은 **이미 있다**(2026-09-18 확인). Phase 2는 이 시스템을 앱 셸·임시 화면에 적용하는 일이며, 새 화면은 SYSTEM.md 기준을 따르고 시스템을 벗어나면 DECISIONS.md에 이유를 남긴 뒤 SYSTEM.md를 고친다
+- 13-01 독립 검토 완료(BLOCKING 0 · SHOULD-FIX 3 반영 — 13-01-SUMMARY 「Review fixes」) — 보고서 /mnt/project-files/13-review/exec-01/independent-review.md. 후속 확인: N1(13-08 /pnl에 추가 칸 거르개 그리지 않기) · N4(13-10 스냅샷 tx 안에서 pnlDocVisibility 부르지 않기)
 
 ### Quick Tasks Completed
 
@@ -518,6 +551,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-07T14:42:28.709Z
-Stopped at: Completed 12-02-PLAN.md (BASE-03 미완료: 추정 기반, B 위임 확인 대기)
+Last session: 2026-12-10T04:58:15.044Z
+Stopped at: Completed 13-10-PLAN.md
 Resume file: None

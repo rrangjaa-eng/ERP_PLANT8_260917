@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { createProject } from "@/domain/projects";
-import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID, TEAM_LEAD_ROLE_ID } from "@/domain/permissions/roles";
+import { CEO_ROLE_ID, DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID, TEAM_LEAD_ROLE_ID } from "@/domain/permissions/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { createAccount } from "@/domain/auth/accounts";
 import { assignTeam, createOrgUnit, createTeam } from "@/domain/org";
@@ -41,6 +41,9 @@ test.beforeAll(async () => {
   const lead = await makeAccount(TEAM_LEAD_ROLE_ID);
   const pm = await makeAccount(DEFAULT_ROLE_ID);
   const admin = await makeAccount(SYSADMIN_ROLE_ID);
+  // 팀 없는 대표는 모든 본부의 참여자 후보다(domain/projects/members.ts inCandidateRange) — 같은 DB를 쓰는 다른 스펙이 대표 계정을 만들면 폰 「더보기」 안에 「참여자 더하기」가 서고, 아니면 서지 않는다.
+  // 이 순서 스펙이 DB 상태에 따라 갈리지 않도록 후보를 늘 하나 둔다(DR-104-05).
+  await createAccount(SYSTEM_VIEWER, { email: `e2e-${randomUUID()}@example.test`, name: "E2E CEO", roleId: CEO_ROLE_ID });
   const vendor = await insertVendor(SYSTEM_VIEWER, {
     name: `E2E터치클라이언트-${randomUUID()}`,
     normalizedName: `e2e터치클라이언트-${randomUUID()}`,
@@ -293,7 +296,7 @@ test.describe("PR #104 후속 — 폰 복원 줄 44 (DR-104-01) · 머리 줄 Ta
     }
   });
 
-  test("DR-104-05 — 폰 머리 줄 보이는 순서 = Tab 순서(상태 바꾸기 → 더보기 → 복사해 새 차수 → 프로젝트 복사 → 일괄 저장, 1차는 늘 마지막 · D4), PC 1280 순서는 그대로", async ({ page }) => {
+  test("DR-104-05 — 폰 머리 줄 보이는 순서 = Tab 순서(상태 바꾸기 → 더보기 → 복사해 새 차수 → 프로젝트 복사 → 참여자 더하기 → 프로젝트 삭제 → 일괄 저장, 1차는 늘 마지막 · D4), PC 1280 순서는 그대로", async ({ page }) => {
     await login(page, seed.admin);
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(`/projects/${seed.projectId}`);
@@ -307,12 +310,15 @@ test.describe("PR #104 후속 — 폰 복원 줄 44 (DR-104-01) · 머리 줄 Ta
     await more.click();
     const copyRevision = main.getByRole("button", { name: "복사해 새 차수", exact: true });
     const copyProject = main.getByRole("link", { name: "프로젝트 복사", exact: true });
+    // 06.2-12(S4) — 후보가 있으면 폰 「더보기」 안 `프로젝트 복사`와 `프로젝트 삭제` 사이에 `참여자 더하기`가 선다(DOM 순서 = 보이는 순서 = Tab 순서). PC(≥700)에서는 감싸개가 CSS로 숨는다. 표 아래 3차 같은 이름 버튼이 따로 있어 머리 쪽(문서 순서 첫째)만 집는다.
+    const memberAdd = main.getByRole("button", { name: "참여자 더하기", exact: true }).first();
     // 07.2-14(S10) — `엑셀 올리기`는 PC(≥1024) 전용 2차 입구: 복사 묶음 안에서 `복사해 새 차수`와 `프로젝트 복사` 사이에 그려지므로(보이는 순서 = Tab 순서) PC Tab 순서에만 들어가고 폰에는 없다.
     const xlsxEntry = main.getByRole("button", { name: "엑셀 올리기", exact: true });
     // 07.2-17(S1) — 관리자는 projects.delete가 있어 복사 묶음 맨 끝에 위험 3차 `프로젝트 삭제`가 선다(폰 펼친 줄 끝 · PC 머리 행동 줄 맨 끝 — 1차 일괄 저장 뒤, 카드 11/12).
     const deleteProject = main.getByRole("button", { name: "프로젝트 삭제", exact: true });
     await expect(copyRevision).toBeVisible();
     await expect(copyProject).toBeVisible();
+    await expect(memberAdd).toBeVisible();
 
     for (const width of WIDTHS_PHONE) {
       await page.setViewportSize({ width, height: 800 });
@@ -321,18 +327,19 @@ test.describe("PR #104 후속 — 폰 복원 줄 44 (DR-104-01) · 머리 줄 Ta
         ["더보기", more],
         ["복사해 새 차수", copyRevision],
         ["프로젝트 복사", copyProject],
+        ["참여자 더하기", memberAdd],
         ["일괄 저장", save],
       ] as const;
       const placed = await Promise.all(named.map(async ([name, locator]) => ({ name, b: await box(locator, `${name} @${width}`) })));
       // 보이는 순서 — 위에서 아래, 같은 줄이면 왼쪽에서 오른쪽(반올림한 y, x). RED에서도 통과해야 하는 가드.
       const visual = placed.sort((a, b) => Math.round(a.b.y) - Math.round(b.b.y) || a.b.x - b.b.x).map((item) => item.name);
-      expect(visual, `보이는 순서 @${width}`).toEqual(["상태 바꾸기", "더보기", "복사해 새 차수", "프로젝트 복사", "일괄 저장"]);
+      expect(visual, `보이는 순서 @${width}`).toEqual(["상태 바꾸기", "더보기", "복사해 새 차수", "프로젝트 복사", "참여자 더하기", "일괄 저장"]);
     }
 
     await page.setViewportSize({ width: 375, height: 800 });
     await expect(xlsxEntry).toBeHidden();
     await status.focus();
-    for (const [name, locator] of [["더보기", more], ["복사해 새 차수", copyRevision], ["프로젝트 복사", copyProject], ["프로젝트 삭제", deleteProject], ["일괄 저장", save]] as const) {
+    for (const [name, locator] of [["더보기", more], ["복사해 새 차수", copyRevision], ["프로젝트 복사", copyProject], ["참여자 더하기", memberAdd], ["프로젝트 삭제", deleteProject], ["일괄 저장", save]] as const) {
       await page.keyboard.press("Tab");
       await expect(locator, `폰 Tab → ${name}`).toBeFocused();
     }

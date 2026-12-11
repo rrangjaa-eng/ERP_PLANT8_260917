@@ -229,12 +229,10 @@ test.describe("§6-0 화면 제목·부제 · §6-9 오류 제목 (02-08 Task 2)
     expect(px(lineHeight)).toBeCloseTo(px(titleSize) * 1.3, 1);
   });
 
-  test("자리 화면 둘 — 빈 화면 한 줄 + 첫 행동 버튼 하나, 부제 설명문 없음(04.6-19)", async ({ page }) => {
+  // 13-07 — `/pnl`은 손익 목록이 되어 자리 화면이 아니다(원칙 검사는 pnl.spec이 손익 보기 계급으로 잰다).
+  test("자리 화면 — 빈 화면 한 줄 + 첫 행동 버튼 하나, 부제 설명문 없음(04.6-19)", async ({ page }) => {
     await loginAs(page, DEFAULT_ROLE_ID);
-    const places = [
-      { route: "/pnl", title: "손익", subtitle: "프로젝트·팀 손익 원장", action: "프로젝트 보기" },
-      { route: "/settings", title: "설정", subtitle: "운영 설정", action: "내 정보 보기" },
-    ];
+    const places = [{ route: "/settings", title: "설정", subtitle: "운영 설정", action: "내 정보 보기" }];
     for (const place of places) {
       await page.goto(place.route);
       await expect(page.locator('[data-ui="screen-title"]'), place.route).toHaveText(place.title);
@@ -248,7 +246,7 @@ test.describe("§6-0 화면 제목·부제 · §6-9 오류 제목 (02-08 Task 2)
 
   test("화면 사용성 원칙(막는 모드) — 내 차례·알림함·자리", async ({ page }) => {
     await loginAs(page, DEFAULT_ROLE_ID);
-    const routes = ["/", "/notifications", "/expenses", "/cards", "/pnl", "/settings"];
+    const routes = ["/", "/notifications", "/expenses", "/cards", "/settings"];
     const report = await checkPrinciples(page, routes, { strict: isStrict(process.env.DESIGN_PRINCIPLES_STRICT) });
     expect(report.map((entry) => entry.route)).toEqual(routes);
   });

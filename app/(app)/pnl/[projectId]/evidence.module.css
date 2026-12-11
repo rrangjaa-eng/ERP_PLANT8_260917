@@ -1,0 +1,109 @@
+/* 13-05 S3 근거 화면 — 토큰만(tokens.css). 표 틀은 ui/table, 여기는 선택 링크 줄 · 하위 행 글자 · 폰 하위 행 숨김만. */
+
+.tiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  margin: 0 0 var(--s-3);
+  padding: 0;
+  list-style: none;
+}
+
+/* 선택 링크 줄(SYSTEM §6-1 DC-11 — leave .viewLink와 같은 결): 3차 링크 글자, 현재 항목은 강한 글자 700 + 두꺼운 밑줄(aria-current). */
+.tierLink {
+  font-size: var(--text-aux);
+  color: var(--text-link);
+  text-decoration: underline;
+  text-decoration-thickness: var(--line-w);
+  text-underline-offset: var(--underline-offset);
+}
+
+.tierLink:hover {
+  text-decoration-thickness: var(--underline-w-hover);
+}
+
+.tierLink[aria-current="page"] {
+  color: var(--text-strong);
+  font-weight: var(--fw-bold);
+  text-decoration-thickness: var(--underline-w-hover);
+}
+
+/* 문서 번호 링크 — 선택 링크와 같은 3차 링크 글자(§7-19). 색이 없으면 브라우저 기본 파랑이 둘째 강조색이 된다(13-06 Codex 후보 9 실측). */
+.docLink {
+  color: var(--text-link);
+  text-decoration: underline;
+  text-decoration-thickness: var(--line-w);
+  text-underline-offset: var(--underline-offset);
+}
+
+.docLink:hover {
+  text-decoration-thickness: var(--underline-w-hover);
+}
+
+/* 증빙 하위 행 · 숨김 표시 — 문서 행 바로 아래 들여쓴 보조 글자. */
+.sub {
+  display: inline-block;
+  padding-inline-start: var(--s-4);
+  color: var(--text-muted);
+  font-size: var(--text-aux);
+}
+
+.note {
+  color: var(--text-muted);
+  font-size: var(--text-aux);
+}
+
+/* 13-06 SF-1 — 고른 굳기에 못 보는 문서가 있다는 잠김 한 줄(표 위, 표 안 `열람할 수 없는 문서 N건`과 같은 보조 글자). */
+.hiddenNote {
+  margin: 0 0 var(--s-3);
+  color: var(--text-muted);
+  font-size: var(--text-aux);
+}
+
+.muted {
+  color: var(--text-muted);
+  font-weight: var(--fw-medium);
+}
+
+@media (max-width: 699.98px) {
+  /* 선택 링크 넷 — 2열 격자 44px 두 줄(S:§3). */
+  .tiers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 var(--s-2);
+  }
+
+  .tierLink {
+    display: flex;
+    align-items: center;
+    min-height: var(--touch-min);
+  }
+
+  /* 문서 번호는 주 행 안에서 한 줄(§7-3 폰 주 행 · 13-06 감사 D4 — 320에서 `26003-` / `0001` 두 줄로 꺾였다).
+     칸은 금액 · 굳기 칸이 자기 글자 폭을 지킨 나머지를 받고(width 100%), 번호 감싸개는 제 글자 폭을 열 폭에 내세우지 않아(contain)
+     칸보다 길 때만(13자리 금액 줄 320) 한 줄 말줄임이 된다 — nowrap만 두면 표가 감싸개를 3px 넘었다. 전체 글자는 링크 이름 · 문서 화면. */
+  .table td:has(.docNumber) {
+    width: 100%;
+    position: relative;
+  }
+
+  .table [data-cell-text]:has(> .docNumber) {
+    contain: inline-size;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* 문서 번호 링크의 누르는 영역은 그 칸 전체(투명 ::after — 보이는 크기 · 행 높이 불변, DECISIONS 2026-10-29 · 13-06 감사 D1).
+     말줄임 감싸개(overflow: hidden) 안의 링크를 기준으로 넓히면 잘리므로 기준 상자는 칸(td)이다 — 칸은 행 높이(≥ --row-h 44) × 남은 폭. */
+  .docLink::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  /* 폰에는 증빙 하위 행이 없다 — 문서 행 접힌 줄의 `증빙 N건`만(행 두 줄 규칙). */
+  .table tr:has(.sub) {
+    display: none;
+  }
+}

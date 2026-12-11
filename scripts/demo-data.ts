@@ -544,6 +544,8 @@ export async function purgeDemoData(): Promise<DemoPurgeResult> {
       "projectPnlSnapshots",
       await tx.delete(projectPnlSnapshots).where(or(inArray(projectPnlSnapshots.projectId, projectIds), inArray(projectPnlSnapshots.settlementApprovalId, settlementIds))),
     );
+    // 지운 직후 끈다 — 같은 tx의 뒤 문장이 불변 표를 지울 수 없게(#414 /review).
+    await tx.execute(sql`select set_config(${PURGE_FLAG_TABLES.project_pnl_snapshots}, 'off', true)`);
     record("settlementApprovals", await tx.delete(settlementApprovals).where(inArray(settlementApprovals.projectId, projectIds)));
 
     // 복사 줄 연결을 먼저 끊고(자기 참조 FK) 줄 → 차수 → 프로젝트.

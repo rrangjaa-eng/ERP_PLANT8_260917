@@ -42,8 +42,12 @@ export function ProjectsFilterBar({
   budgetLink = null,
   archiveLink = null,
   customFilters = [],
+  basePath = "/projects",
+  projectFields = true,
 }: {
   teams: { id: string; name: string }[];
+  /** 13-08 — 같은 필터 막대를 쓰는 목록 주소(`필터 지우기`가 가는 곳). /pnl이 넘긴다. */
+  basePath?: string;
   statusOptions: ProjectFilterOption[];
   yearOptions: number[];
   defaultValues: ProjectFilterValues;
@@ -60,6 +64,8 @@ export function ProjectsFilterBar({
   archiveLink?: { label: string; href: string } | null;
   /** 07.5-04(D-7510) — 서버가 정한 추가 칸 거르개(보이는 활성 선택 칸 앞 2개 · 활성 선택지만). */
   customFilters?: ProjectCustomFilter[];
+  /** cso F-1 — false면 상태 · 팀 · 검색 칸을 그리지 않는다(/pnl에서 project.value를 못 보는 계급 — 서버가 그 거르개를 버린다). */
+  projectFields?: boolean;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const fromRef = useRef<HTMLInputElement>(null);
@@ -71,8 +77,12 @@ export function ProjectsFilterBar({
   const [query, setQuery] = useState(defaultValues.q ?? "");
   const summary = filterSummary({
     year: defaultValues.year === "all" ? "all" : Number(defaultValues.year),
-    statusLabel: statusOptions.find((option) => option.value === defaultValues.status)?.label ?? "전체 상태",
-    teamLabel: teams.find((team) => team.id === defaultValues.teamId)?.name ?? "전체 팀",
+    ...(projectFields
+      ? {
+          statusLabel: statusOptions.find((option) => option.value === defaultValues.status)?.label ?? "전체 상태",
+          teamLabel: teams.find((team) => team.id === defaultValues.teamId)?.name ?? "전체 팀",
+        }
+      : {}),
     from: defaultValues.from,
     to: defaultValues.to,
   });
@@ -146,7 +156,7 @@ export function ProjectsFilterBar({
           필터 지우기. 1차 「프로젝트 등록」은 `ListScreen`이 이 폼 뒤에 둔다(04.6-10 — 틀이 정한 자리). 포커스 순서 = 시각 순서
           (SYSTEM.md §10)라 CSS 순서 바꾸기 대신 DOM이 곧 순서다 — 검색은 폰 자리 · PC 자리 둘에 그리고 700 중단점에서 하나만
           보인다(display: none — 탭 순서 · 접근성 트리에서도 빠진다, Pagination 넓은 창 · 폰 창 선례). 「필터」 · 요약 줄은 폰에만 있다. */}
-      {searchField("q", styles.phoneSlot)}
+      {projectFields ? searchField("q", styles.phoneSlot) : null}
       <div className={styles.filterBar}>
         <div>
           <Button
@@ -170,41 +180,45 @@ export function ProjectsFilterBar({
       </div>
 
       <div id={FILTER_FIELDS_ID} className={styles.detailFields} data-open={expanded}>
-        <div className={styles.selectLabel}>
-          <label htmlFor="status">상태</label>
-          <select
-            id="status"
-            name="status"
-            className={styles.select}
-            defaultValue={defaultValues.status ?? ""}
-            onChange={() => formRef.current?.requestSubmit()}
-          >
-            <option value="">전체 상태</option>
-            {statusOptions.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        {projectFields ? (
+          <>
+            <div className={styles.selectLabel}>
+              <label htmlFor="status">상태</label>
+              <select
+                id="status"
+                name="status"
+                className={styles.select}
+                defaultValue={defaultValues.status ?? ""}
+                onChange={() => formRef.current?.requestSubmit()}
+              >
+                <option value="">전체 상태</option>
+                {statusOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-        <div className={styles.selectLabel}>
-          <label htmlFor="teamId">팀</label>
-          <select
-            id="teamId"
-            name="teamId"
-            className={styles.select}
-            defaultValue={defaultValues.teamId ?? ""}
-            onChange={() => formRef.current?.requestSubmit()}
-          >
-            <option value="">전체 팀</option>
-            {teams.map((team) => (
-              <option key={team.id} value={team.id}>
-                {team.name}
-              </option>
-            ))}
-          </select>
-        </div>
+            <div className={styles.selectLabel}>
+              <label htmlFor="teamId">팀</label>
+              <select
+                id="teamId"
+                name="teamId"
+                className={styles.select}
+                defaultValue={defaultValues.teamId ?? ""}
+                onChange={() => formRef.current?.requestSubmit()}
+              >
+                <option value="">전체 팀</option>
+                {teams.map((team) => (
+                  <option key={team.id} value={team.id}>
+                    {team.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </>
+        ) : null}
 
         <div className={styles.selectLabel}>
           <label htmlFor="year">연도</label>
@@ -286,14 +300,18 @@ export function ProjectsFilterBar({
         ))}
       </div>
 
-      {searchField("q-wide", styles.wideSlot)}
-      <input type="hidden" name="q" value={query} />
+      {projectFields ? (
+        <>
+          {searchField("q-wide", styles.wideSlot)}
+          <input type="hidden" name="q" value={query} />
+        </>
+      ) : null}
 
       {sort?.key ? <input type="hidden" name="sort" value={sort.key} /> : null}
       {sort?.dir ? <input type="hidden" name="dir" value={sort.dir} /> : null}
 
       {hasFilter ? (
-        <Link href="/projects" className={styles.toggle}>
+        <Link href={basePath} className={styles.toggle}>
           필터 지우기
         </Link>
       ) : null}

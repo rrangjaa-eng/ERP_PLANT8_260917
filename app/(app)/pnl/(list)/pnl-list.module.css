@@ -1,0 +1,32 @@
+/* 13-07(UI-SPEC S2 열 선언) — 프로젝트명 칸 바닥 12em(≥700) · 폰 5em(SYSTEM §7-3 폰 항목명 최소 폭), PC는 낱말 단위 줄바꿈. 폰 한 줄 말줄임은 행 링크 표 규칙(ui/table)이 맡는다. */
+.nameCell {
+  display: block;
+  min-width: 12em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 699.98px) {
+  .nameCell {
+    min-width: 5em;
+  }
+}
+
+/* 행 링크 — /projects 목록 이름 링크와 같은 글자(§7-19 3차 링크 결). 폰 행 탭 영역은 ui/table `phoneRowLink`의 투명 ::after(행 전체)다. */
+.link {
+  color: var(--text-link);
+  text-decoration: underline;
+  text-decoration-thickness: var(--line-w);
+  text-underline-offset: var(--underline-offset);
+}
+
+.link:hover {
+  text-decoration-thickness: var(--underline-w-hover);
+}
+
+/* 13-08(UI-SPEC S2 폭별) — 폰 합계 줄은 수익금 · 수익률만. 나머지 쌍은 <700에서 숨는다. */
+@media (max-width: 699.98px) {
+  .phoneHidden {
+    display: none;
+  }
+}

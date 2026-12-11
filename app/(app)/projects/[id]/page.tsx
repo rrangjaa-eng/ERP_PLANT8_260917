@@ -3,7 +3,8 @@ import { getSession } from "@/lib/viewer";
 import { log } from "@/lib/log";
 import { can } from "@/domain/permissions/can";
 import { visible } from "@/domain/permissions/visible";
-import { findProject, listProjectFieldDefinitions, loadProjectProfit } from "@/domain/projects";
+import { findProject, listProjectFieldDefinitions } from "@/domain/projects";
+import { loadProjectPnl } from "@/domain/pnl/load";
 import { listProjectFormReferences, scopeCreateFormReferences } from "@/domain/projects/references";
 import { getCurrentQuoteRevision, listQuoteLineFieldDefinitions, listQuoteLines } from "@/domain/quotes/lines";
 import { customFieldListColumns } from "@/domain/custom-fields/access-rules";
@@ -13,7 +14,7 @@ import { listRevenue } from "@/domain/revenue";
 import { listProjectIssueRequests } from "@/domain/issue-requests";
 import { recentFxRate } from "@/domain/money/currency";
 import { getSettingValue } from "@/domain/settings/registry";
-import { QUOTE_LINE_MAX_PER_REVISION } from "@/domain/settings/keys";
+import { PROJECT_PROFIT_RATE_THRESHOLD, QUOTE_LINE_MAX_PER_REVISION } from "@/domain/settings/keys";
 import {
   lineCellEditability,
   quoteLockReason,
@@ -54,9 +55,13 @@ import { deleteRights } from "@/domain/projects/archive";
 import { loadInfoEditView } from "@/domain/projects/info";
 import { countMoneyAttachments, moneyBlockedReason } from "@/domain/projects/money-attachment";
 import { DocumentsSection } from "./documents-section";
+import { PnlNumbers } from "@/app/(app)/pnl/_components/pnl-numbers";
+import { pnlLinks } from "@/app/(app)/pnl/_components/pnl-lines";
+import { PnlLoadError } from "@/app/(app)/pnl/_components/pnl-numbers-client";
+import { pnlAccess, type PnlSummaryDto } from "@/domain/pnl/access";
 
-// SYSTEM.md §6-2 상세 화면 — 이 리포의 첫 목록/상세 분리 화면. 네 숫자 줄
-// (PNL-01)은 아직 없다(Phase 9). 매출 섹션은 04-02가 더한다. WR-07: 인증 검사를
+// SYSTEM.md §6-2 상세 화면 — 이 리포의 첫 목록/상세 분리 화면. 손익 블록(S1)은
+// 13-03이 loadProjectPnl로 받는다(아래). 매출 섹션은 04-02가 더한다. WR-07: 인증 검사를
 // 이 페이지가 직접 한다. `DetailScreen` 틀(제목 · 메타 · 행동)은 QuoteLedger가 그린다 —
 // 머리 행동(「일괄 저장」 · 「상태 바꾸기」)이 저장 전 편집 상태에 달려 있어서다.
 export const dynamic = "force-dynamic";
@@ -168,8 +173,18 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const currentSummary = revisionSummaries.find((row) => row.revisionId === revision.id);
   // 07-22(W3 · W7 · SC-20) — 서류 섹션 목록 · 쓰기 권리, 발행 줄 계산서 링크 재료(둘 다 서버가 권리대로 거른다).
   const [documents, invoiceFiles] = await Promise.all([listProjectDocuments(session.viewer, project.id), listInvoiceFiles(session.viewer, project.id)]);
-  // 07-18(SC-19 · U16) — `손익` 섹션은 손익 메뉴를 볼 수 있는 계급이 금액도 볼 수 있을 때만(서버가 거른다).
-  const profit = canSeeAmount && (await can(session.viewer, "pnl", "view")) ? await loadProjectProfit(session.viewer, project.id) : null;
+  // 13-03(S1 · PL-02) — 손익 블록은 13-01의 한 식(loadProjectPnl)에서 받는다. 손익 보기 · 행 범위 · 보관 문턱은 로더가 판정하고
+  // null이면 블록이 없다(계급 A — 클라이언트에서 숨기지 않는다, T-13-13). 자동 정산은 위 findProject가 이미 돌렸다.
+  // 읽기가 던지면 블록 자리에만 `손익 불러오지 못함`(손익 보기 권한자에게만) — 상세 나머지는 그대로 선다.
+  let pnl: PnlSummaryDto | null | "error";
+  try {
+    pnl = await loadProjectPnl(session.viewer, project.id);
+  } catch (error: unknown) {
+    log.error("project.pnl_failed", { projectId: project.id, message: error instanceof Error ? error.message : String(error) });
+    // 원 실패가 권한 읽기였으면 여기서 다시 던질 수 있다 — 그때는 블록 없이(null) 상세 나머지를 세운다(/review R4).
+    pnl = (await pnlAccess(session.viewer).catch(() => ({ view: false }))).view ? "error" : null;
+  }
+  const pnlThresholdPercent = pnl && pnl !== "error" ? await getSettingValue(PROJECT_PROFIT_RATE_THRESHOLD) : 0;
   // /qa ISSUE-002 · /design-review — 「프로젝트 복사」는 목록 등록 진입점과 같은 규칙(업무 범위로 좁힌 팀 · 담당 PM).
   const scopedCreateReferences =
     canWrite && project.archivedAt === null ? await scopeCreateFormReferences(session.viewer, references, { todayKst }) : null;
@@ -307,6 +322,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   // 미매칭 줄의 다음 한 수는 프로젝트 쓰기 권한자에게만 — 그 밖의 사람에게는 `담당 PM {이름}`(UI-SPEC 「표시 — 점검 행」).
   const preSettleOwnerName =
     preSettle?.status === "ready" && !canWrite && preSettle.dto.unmatchedLines.count > 0 ? ((responsibles ?? (await projectResponsibles(session.viewer, project)))?.pmName ?? "") : null;
+  // 13-03 — 줄 없는 문서 이유 줄이 금액 없이 나갈 때만 `담당 PM {이름}`이 쓰인다(이름은 그때만 조회).
+  const pnlNeedsPmName = pnl !== null && pnl !== "error" && pnl.orphanAmountKrw === undefined && pnl.uncomputable.some((entry) => entry.code === "ORPHAN_DOC");
+  const pnlPmName = pnlNeedsPmName ? ((responsibles ?? (await projectResponsibles(session.viewer, project)))?.pmName ?? null) : null;
   const preSettleBlock = preSettle === null ? null : preSettle.status === "ready" ? preSettle.dto.blockReason : "점검 결과 없음 · 다시 시도";
   const frame = { title: project.name, meta: [project.number, `상세 견적 ${revision.seq}차`].join(" · ") } satisfies Pick<DetailScreenProps, "title" | "meta">;
 
@@ -319,7 +337,14 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       period={{ startDate: project.startDate, endDate: project.endDate, rights: periodRights, todayKst }}
       preEstimate={{ value: project.preEstimate ?? null, canEdit: canEditPreEstimate }}
       poNumber={project.poNumber}
-      profit={profit}
+      pnlNumbers={
+        pnl === "error" ? (
+          <PnlLoadError />
+        ) : pnl ? (
+          // 13-06(PL-06) — 근거 보기(DTO drillable)일 때만 서버가 근거 화면 주소를 넘긴다. 주소는 라우트 id(13-05 SF-1 — project.value를 못 보면 DTO에 id 키가 없다).
+          <PnlNumbers dto={pnl} thresholdPercent={pnlThresholdPercent} pmName={pnlPmName} {...(pnl.drillable ? { links: pnlLinks(id) } : {})} />
+        ) : null
+      }
       canSave={canSave}
       frame={frame}
       statusSinceText={`${statusLabel} ${statusSince}`}

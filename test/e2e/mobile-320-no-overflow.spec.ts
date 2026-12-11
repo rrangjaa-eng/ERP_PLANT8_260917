@@ -13,6 +13,13 @@ import { insertOrgUnit, renameOrgUnit, setOrgUnitArchived } from "@/repositories
 import { insertTeam, renameTeam, setTeamArchived } from "@/repositories/teams";
 import { createAccount } from "@/domain/auth/accounts";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/db/client";
+import { quoteLines } from "@/db/schema";
+import { createRevisionFromCurrent } from "@/domain/quotes/revisions";
+import { approvedExpenseWithEvidence } from "@/test/integration/fixtures/payments";
+import { hitBox, login as loginAccount, pnlBlock, pnlProject, tapReach } from "./project-pnl-helpers";
+import { linkEvidenceRecord, makeEvidenceViewer } from "./pnl-evidence-helpers";
 import {
   PANEL_ROUTES,
   cleanupPanelRouteFixtures,
@@ -310,6 +317,65 @@ test.describe("폭 320 — 어느 화면도 가로로 넘치지 않는다", () =
       expect.soft(box?.height ?? 0, "시트 버튼 높이").toBeGreaterThanOrEqual(44);
     }
     await pm.context().close();
+  });
+
+  test("근거 화면 · 손익 블록 폭 320", async ({ page }) => {
+    test.setTimeout(90_000);
+    // 13-06 — 13자리 금액 줄의 문서 · 증빙 + 현재 견적에 없는 줄의 문서(계산 불가 그룹)를 근거 보기(C)가 본다.
+    const { fx, lineIds } = await pnlProject([
+      { itemName: "큰 금액 줄", unitPrice: 1_234_567_890, execution: 900_000 },
+      { itemName: "끊길 줄", unitPrice: 2_000_000, execution: 1_000_000 },
+    ]);
+    const [big, cut] = lineIds;
+    const approved = await approvedExpenseWithEvidence(fx, big);
+    await linkEvidenceRecord(approved.expenseId, { supplyKrw: 100_000, vatKrw: 10_000 });
+    await approvedExpenseWithEvidence(fx, cut);
+    const second = await createRevisionFromCurrent(fx.pm, { projectId: fx.projectId, fromRevisionId: fx.revisionId });
+    await db
+      .update(quoteLines)
+      .set({ copiedFromLineId: null })
+      .where(and(eq(quoteLines.revisionId, second.revisionId), eq(quoteLines.copiedFromLineId, cut ?? "")));
+    await loginAccount(page, await makeEvidenceViewer());
+
+    for (const url of [`/pnl/${fx.projectId}`, `/projects/${fx.projectId}`]) {
+      await expectNoOverflow(page, url);
+      const block = pnlBlock(page);
+      // 견적 = 두 줄 합(1,234,567,890 + 2,000,000) — 13자리 글자.
+      await expect(block.locator("[data-pnl-value='quote']")).toHaveText("1,236,567,890");
+      // 금액 묶음은 꺾이지 않고(nowrap) 블록 · 화면 오른쪽 끝 안에 든다(inline 묶음은 scrollWidth가 0이라 상자 끝으로 잰다).
+      const blockRight = await block.evaluate((node) => Math.min(node.getBoundingClientRect().right, window.innerWidth));
+      const groups = await block.locator("[data-pnl-item]").evaluateAll(
+        (nodes, limit) => nodes.map((node) => ({ text: node.textContent ?? "", whiteSpace: getComputedStyle(node).whiteSpace, fits: node.getBoundingClientRect().right <= limit + 0.5 })),
+        blockRight,
+      );
+      for (const group of groups) {
+        expect.soft(group.whiteSpace, `${url} ${group.text}`).toBe("nowrap");
+        expect.soft(group.fits, `${url} ${group.text}`).toBe(true);
+      }
+      // 숫자 링크 넷 · `문서 보기` 누르는 영역 ≥ 44×44(§3 글 속 링크 — 투명 히트 영역, 보이는 크기 불변 · 13-06 감사 D2 · D3).
+      const numberLinks = block.locator("[data-pnl-line='numbers'] a");
+      await expect(numberLinks).toHaveCount(4);
+      for (const link of await numberLinks.all()) {
+        const box = await hitBox(link);
+        expect.soft(box.height, `${url} 숫자 링크 히트 영역 높이`).toBeGreaterThanOrEqual(44);
+        expect.soft(box.width, `${url} 숫자 링크 히트 영역 폭`).toBeGreaterThanOrEqual(44);
+        expect.soft((await tapReach(link)).width, `${url} 숫자 링크 누르는 폭`).toBeGreaterThanOrEqual(44);
+      }
+      await block.getByRole("button", { name: /^계산 불가 \d+건$/ }).click();
+      const docs = block.getByRole("link", { name: "문서 보기", exact: true });
+      await expect(docs).toBeVisible();
+      const docsBox = await hitBox(docs);
+      expect.soft(docsBox.height, `${url} 문서 보기 히트 영역 높이`).toBeGreaterThanOrEqual(44);
+      expect.soft(docsBox.width, `${url} 문서 보기 히트 영역 폭`).toBeGreaterThanOrEqual(44);
+      expectMeasured(`320px ${url} 이유 줄 펼침`, await measure(page));
+    }
+    // 근거 표의 금액 칸도 칸 안(넘침 없음).
+    await page.goto(`/pnl/${fx.projectId}`);
+    const amountCells = await page.locator("tbody td").evaluateAll((cells) =>
+      cells.filter((cell) => getComputedStyle(cell).display !== "none" && /\d{1,3}(,\d{3})+/.test(cell.textContent ?? "")).map((cell) => ({ text: cell.textContent ?? "", over: cell.scrollWidth - cell.clientWidth })),
+    );
+    expect(amountCells.length).toBeGreaterThan(0);
+    for (const cell of amountCells) expect.soft(cell.over, `근거 표 금액 칸 ${cell.text}`).toBeLessThanOrEqual(0);
   });
 
   test("PM이 여는 프로젝트 등록·상세(견적 줄 포함)", async ({ page }) => {

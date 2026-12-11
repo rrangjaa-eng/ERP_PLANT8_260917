@@ -25,3 +25,27 @@ export function isCheckViolation(error: unknown, constraint: string): boolean {
   const candidates = [asPgErrorShape(error), asPgErrorShape(error.cause)];
   return candidates.some((candidate) => candidate?.code === "23514" && candidate?.constraint === constraint);
 }
+
+// Phase 13 /review R3 — 감싼 오류(예: PnlSnapshotError)의 원인 사슬(.cause)을 로그 칸으로. 이름은 사슬 맨 끝 오류의 클래스 이름,
+// code · constraint는 사슬에서 처음 나오는 pg 오류 것. 메시지는 pg 오류 · drizzle 질의 오류(SQL · 매개변수 — 금액이 든다)가 아닌
+// 우리 오류일 때만 싣는다(값 글자를 로그에 남기지 않는다). 원인이 없으면 빈 객체.
+export type CauseLogFields = { causeName?: string; causeCode?: string; causeConstraint?: string; causeMessage?: string };
+
+export function causeLogFields(error: unknown): CauseLogFields {
+  const chain: object[] = [];
+  for (let current = asPgErrorShape(error) ? (error as { cause?: unknown }).cause : undefined; ; current = (current as { cause?: unknown }).cause) {
+    const shape = asPgErrorShape(current);
+    if (!shape || chain.includes(shape) || chain.length >= 10) break;
+    chain.push(shape);
+  }
+  const root = chain.at(-1);
+  if (!root) return {};
+  const pg = chain.find((item): item is { code: string; constraint?: unknown } => typeof (item as PgErrorShape).code === "string");
+  const carriesQuery = chain.some((item) => "params" in item || "query" in item);
+  return {
+    causeName: root.constructor.name,
+    ...(pg ? { causeCode: pg.code } : {}),
+    ...(pg && typeof pg.constraint === "string" ? { causeConstraint: pg.constraint } : {}),
+    ...(!pg && !carriesQuery && root instanceof Error ? { causeMessage: root.message } : {}),
+  };
+}

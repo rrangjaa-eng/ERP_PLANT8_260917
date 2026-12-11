@@ -48,6 +48,11 @@ export type TableColumn<Row> = {
    * 건너뛰고, 붙여넣기의 논리 열 순서에는 남는다. 폰(<700)은 priority 규칙이 따로 접는다.
    */
   collapseBelow?: 1280 | 1024;
+  /**
+   * 13-08 — 좁은 PC 열 접기(`StaticTableColumn.foldBelow`와 같은 규칙 · 같은 클래스): 이 폭 **미만**(700 이상)에서 열을 숨기지 않고
+   * 접힌 줄(폰과 같은 줄)로 접는다. 접는 열은 `p2`로 선언한다. 폰(<700)은 priority 규칙이 따로 접는다.
+   */
+  foldBelow?: 1024;
   /** 04-19 — 격자 Ctrl+C(네이티브 copy 이벤트)가 이 열에 싣는 글자. 없으면 빈 칸. */
   copyText?: (row: Row) => string;
   /**

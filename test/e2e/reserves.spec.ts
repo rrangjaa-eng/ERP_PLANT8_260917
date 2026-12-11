@@ -216,16 +216,15 @@ test.beforeEach(async () => {
 });
 
 test.describe("리저브 대장 트레이서", () => {
-  test("경영관리가 /pnl 링크로 대장을 열어 클라이언트를 고른 줄을 저장하고 잔액을 본다 — 저장 뒤 클라이언트 칸은 잠김", async ({ page }) => {
+  test("경영관리가 대장을 열어 클라이언트를 고른 줄을 저장하고 잔액을 본다 — 저장 뒤 클라이언트 칸은 잠김", async ({ page }) => {
     const roles = await createRoles();
     const clientA = await createClient("E2E리저브A");
     await createClient("E2E리저브B");
     await page.setViewportSize({ width: 1280, height: 900 });
     await login(page, roles.finance);
 
-    await page.goto("/pnl");
-    await page.getByRole("link", { name: "리저브 대장" }).click();
-    await expect(page).toHaveURL(/\/pnl\/reserves$/);
+    // 13-07(결정 Q10) — `/pnl`은 손익 목록이 되어 리저브 대장 링크가 없다. 대장은 1차 메뉴 「리저브」 · 직접 주소로 연다.
+    await page.goto("/pnl/reserves");
     await expect(page.getByText("리저브 기록이 없습니다", { exact: true })).toBeVisible();
 
     await addReserveRow(page);
@@ -721,19 +720,16 @@ test.describe("리저브 대장 — 읽기 · 좁은 PC · 저장 중 잠금 · 
     expect(actionPosts).toBe(1);
   });
 
-  test("기획 PM · 노출 꺼진 계급 — /pnl에 링크가 없고 대장은 404(B-13 · B-15)", async ({ page }) => {
+  // 13-07 — 두 계급 모두 손익 보기(A)가 아니라 `/pnl`도 404다(손익 목록 문턱 — 리저브 대장 링크 단언은 결정 Q10으로 뺐다).
+  test("기획 PM · 노출 꺼진 계급 — 대장은 404 · /pnl도 404(B-13 · B-15)", async ({ page }) => {
     const roles = await createRoles();
     await login(page, DEFAULT_ROLE_ID);
-    await page.goto("/pnl");
-    await expect(page.getByRole("heading", { name: "손익" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "리저브 대장" })).toHaveCount(0);
+    expect((await page.goto("/pnl"))?.status()).toBe(404);
     expect((await page.goto("/pnl/reserves"))?.status()).toBe(404);
 
     await page.context().clearCookies();
     await login(page, roles.hidden);
-    await page.goto("/pnl");
-    await expect(page.getByRole("heading", { name: "손익" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "리저브 대장" })).toHaveCount(0);
+    expect((await page.goto("/pnl"))?.status()).toBe(404);
     expect((await page.goto("/pnl/reserves"))?.status()).toBe(404);
   });
 

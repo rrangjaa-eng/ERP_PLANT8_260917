@@ -157,13 +157,32 @@ Plans:
 *웨이브마다 플랜 하나 — 테스트 DB 하나라 직렬(Phase 13 선례). PR 넷을 A → B → C → D 순서로 하나씩 머지: A = 01, B = 02 + 03, C = 04, D = 05 + 06 + 07. 13.1-06은 A안(열 너비 · 말줄임)으로 1280 넘침 0이 안 되면 사용자 결정 카드.*
 
 Plans:
+**Wave 1**
 
 - [ ] 13.1-01-PLAN.md — 정수 분수 공용 끝처리 · 세율 bp · 시드 고정 속성 시험 1만 건+ · 큰 금액 자리수 정수 비교 (FIX-02 · 04 · 10, wave 1, PR-A, risk: money)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 13.1-02-PLAN.md — 증빙 종류 규칙의 절사 단위 · 최소 징수액을 계산에 반영, 전역 3키 계산 읽기 제거 (FIX-01, wave 2, PR-B, risk: money)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
 - [ ] 13.1-03-PLAN.md — 전역 3키를 처음 과세 전환 기본값으로 · 공개 범위 체크박스 저장 실패 되돌림 (FIX-01 · 07, wave 3, PR-B 끝, risk: money)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
 - [ ] 13.1-04-PLAN.md — 견적 화면 원화 환산 `toKrw` · 엑셀 수량 · 일수 공용 함수 · 큰 외화 소수 화면 끝까지 (FIX-03 · 04, wave 4, PR-C, risk: money)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
 - [ ] 13.1-05-PLAN.md — 「설정」 메뉴 항목 · 빈 페이지 제거, `/settings` → `/account` (FIX-05, wave 5, PR-D)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
 - [ ] 13.1-06-PLAN.md — `/projects` 1280 · 1440 넘침 재현 · 열 너비 · 말줄임으로 0, 안 되면 사용자 결정 (FIX-06, wave 6, PR-D)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
 - [ ] 13.1-07-PLAN.md — 입력 → 계산 추적표 분모 전체 · 잠금 시험, 「모든 페이지 인증」 시험 AST 호출식 (FIX-08 · 09, wave 7, PR-D 끝)
 
 **입력**: `/mnt/project-files/slop-audit/FIX-PLAN.md` §5 S0·§6.1·§6.2(r3), `REPORT.md`, `staging-check-2.md`. 사용자 카드 2026-12-16 16:15 KST: B-X1 「계산에 반영」, 전체 길 안 C(S0 먼저 → 재채점 → S1·S2는 써 보기와 나란히), 재발 방지 규칙은 이 페이즈에 넣지 않음(채팅 승인 뒤).

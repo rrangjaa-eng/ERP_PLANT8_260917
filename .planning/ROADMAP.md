@@ -168,7 +168,7 @@ Plans:
 
 **입력**: `/mnt/project-files/slop-audit/FIX-PLAN.md` §5 S0·§6.1·§6.2(r3), `REPORT.md`, `staging-check-2.md`. 사용자 카드 2026-12-16 16:15 KST: B-X1 「계산에 반영」, 전체 길 안 C(S0 먼저 → 재채점 → S1·S2는 써 보기와 나란히), 재발 방지 규칙은 이 페이즈에 넣지 않음(채팅 승인 뒤).
 **위험**: 돈 — `risk:` 플랜(Opus 실행자+Opus 독립 검토), Post-build `/review`+`/cso`, 화면 PR은 `/review`+`/design-review`+`/qa`. 마이그레이션 없음(예상). 실행 첫 단계에서 스테이징 전역 세금 3값을 화면으로 읽기만 한다(SQL·설정 변경 금지).
-**Phase 14는 13.1 머지 뒤 시작한다.**
+**Phase 14는 13.1의 PR 넷(A · B · C · D)이 모두 main에 머지된 뒤 — 마지막 PR-D(13.1-05 · 06 · 07) 머지 뒤 — 시작한다.**
 
 ### Phase 14: 써 보기
 

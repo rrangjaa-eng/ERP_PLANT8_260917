@@ -160,3 +160,17 @@ describe("scripts/install-codex.sh 누수 금지 (줄 단위)", () => {
     expect(installCodexSource).not.toContain("npm install");
   });
 });
+
+describe("codex-auth-sync.sh · codex-wrapper.sh 누수 금지 (줄 단위)", () => {
+  for (const name of ["scripts/codex-auth-sync.sh", "scripts/codex-wrapper.sh"]) {
+    const lines = readFileSync(resolve(process.cwd(), name), "utf8").split("\n");
+    const hits = (pattern: RegExp) =>
+      lines.map((line, index) => (pattern.test(line) ? index + 1 : -1)).filter((n) => n !== -1);
+
+    it(`${name}: auth.json을 cat하지 않고 xtrace를 켜지 않는다`, () => {
+      expect(hits(/\bcat\b[^\n]*auth\.json/)).toEqual([]);
+      expect(hits(/^\s*set\s+-[a-z]*x/)).toEqual([]);
+      expect(hits(/\becho\b[^\n]*(refresh_token|CODEX_AUTH_JSON_B64)/)).toEqual([]);
+    });
+  }
+});

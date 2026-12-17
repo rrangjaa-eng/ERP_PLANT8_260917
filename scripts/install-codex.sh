@@ -6,6 +6,9 @@
 # --with-access-token으로 로그인할 수 없어(agent identity JWT 요구) auth.json을 통째로
 # 주입하는 것이 유일한 경로다. 로컬 PC 세션은 건드리지 않고, 어떤 실패 경로도 세션 자체를
 # 막지 않는다(SessionStart 훅).
+# refresh 토큰은 갱신마다 바뀌어 env 사본만으로는 다른 세션이 "already used"로 죽는다. 그래서 진짜 CLI는
+# ~/.local/lib/codex-cli/bin에 설치하고, ~/.local/bin/codex는 scripts/codex-wrapper.sh(실행 전 pull · 실행 중/후 push)로 둔다.
+# 공유 사본(/mnt/project-files/.codex-auth/auth.json)이 살아있는 원본이다 — 순서: env 복원 → pull → push(시드) → login status.
 
 if [ "$CLAUDE_CODE_REMOTE" != "true" ]; then
   exit 0
@@ -13,28 +16,40 @@ fi
 
 CODEX_VERSION=0.174.0
 
-# pnpm 전역 설치(CLAUDE.md §1 pnpm만). 전역 bin 디렉터리가 없으면 pnpm add -g가 실패하므로
-# PATH에 이미 있는 ~/.local/bin을 명시한다.
+# pnpm 전역 설치(CLAUDE.md §1 pnpm만). 진짜 CLI는 별도 전역 bin 디렉터리에 두고, PATH의 ~/.local/bin/codex는
+# 동기화 래퍼다. 전역 bin 디렉터리가 없으면 pnpm add -g가 실패하므로 만들어 PATH에 넣는다.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BIN_DIR="$HOME/.local/bin"
-mkdir -p "$BIN_DIR"
+REAL_BIN_DIR="$HOME/.local/lib/codex-cli/bin"
+mkdir -p "$BIN_DIR" "$REAL_BIN_DIR"
 case ":$PATH:" in
   *":$BIN_DIR:"*) BIN_ON_PATH=1 ;;
   *) BIN_ON_PATH=0 ;;
 esac
-export PATH="$BIN_DIR:$PATH"
+export PATH="$BIN_DIR:$REAL_BIN_DIR:$PATH"
 
-# 멱등 설치: 이미 원하는 버전이면 건너뛴다.
-CURRENT_VERSION="$(codex --version 2>/dev/null | awk '{print $NF}')"
+# 멱등 설치: 진짜 CLI가 이미 원하는 버전이면 건너뛴다.
+CURRENT_VERSION="$("$REAL_BIN_DIR/codex" --version 2>/dev/null | awk '{print $NF}')"
 if [ "$CURRENT_VERSION" = "$CODEX_VERSION" ]; then
   echo "install-codex: codex $CODEX_VERSION already installed — skipping"
 else
-  if ! pnpm add -g --config.global-bin-dir="$BIN_DIR" "@openai/codex@$CODEX_VERSION" >/dev/null 2>&1; then
+  if ! pnpm add -g --config.global-bin-dir="$REAL_BIN_DIR" "@openai/codex@$CODEX_VERSION" >/dev/null 2>&1; then
     echo "install-codex: pnpm add -g @openai/codex@$CODEX_VERSION failed" >&2
     exit 0
   fi
-  if [ "$BIN_ON_PATH" = "0" ]; then
-    echo "install-codex: codex installed in $BIN_DIR, which is not on PATH"
-  fi
+fi
+
+# 래퍼 설치: 체크인된 scripts/codex-wrapper.sh에 동기화 스크립트·진짜 CLI의 절대 경로를 박아 복사한다.
+rm -f "$BIN_DIR/codex"
+if sed -e "s|@SYNC_SCRIPT@|$SCRIPT_DIR/codex-auth-sync.sh|" -e "s|@REAL_CODEX@|$REAL_BIN_DIR/codex|" \
+  "$SCRIPT_DIR/codex-wrapper.sh" > "$BIN_DIR/codex" 2>/dev/null; then
+  chmod 755 "$BIN_DIR/codex"
+else
+  echo "install-codex: failed to write codex wrapper to $BIN_DIR" >&2
+  exit 0
+fi
+if [ "$BIN_ON_PATH" = "0" ]; then
+  echo "install-codex: codex installed in $BIN_DIR, which is not on PATH"
 fi
 
 if [ -n "${CODEX_AUTH_JSON_B64:-}" ]; then
@@ -90,6 +105,10 @@ if [ -n "${CODEX_AUTH_JSON_B64:-}" ]; then
 else
   echo "install-codex: CODEX_AUTH_JSON_B64 not set — codex installed but not logged in"
 fi
+
+# 공유 사본과 맞춘다: 더 새로운 공유 사본이 있으면 받고(pull), 내 것이 더 새로우면 시드한다(push).
+bash "$SCRIPT_DIR/codex-auth-sync.sh" pull || true
+bash "$SCRIPT_DIR/codex-auth-sync.sh" push || true
 
 codex login status || true
 

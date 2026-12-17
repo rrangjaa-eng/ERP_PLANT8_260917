@@ -13,11 +13,11 @@ function auth(refresh: string, lastRefresh: string) {
   return JSON.stringify({ tokens: { refresh_token: refresh, access_token: `at-${refresh}` }, last_refresh: lastRefresh });
 }
 
-function run(envAuth: string | undefined, existing?: string) {
+function run(envAuth: string | undefined, existing?: string, shared?: string) {
   const home = mkdtempSync(join(tmpdir(), "install-codex-"));
-  const bin = join(home, "stub-bin");
-  mkdirSync(bin);
-  // 설치는 건너뛰도록 이미 같은 버전이 있는 codex를 흉내 낸다.
+  const bin = join(home, ".local", "lib", "codex-cli", "bin");
+  mkdirSync(bin, { recursive: true });
+  // 설치는 건너뛰도록 진짜 CLI 자리에 이미 같은 버전이 있는 codex를 흉내 낸다.
   writeFileSync(
     join(bin, "codex"),
     '#!/bin/sh\ncase "$1" in --version) echo "codex-cli 0.174.0" ;; login) echo "Logged in using ChatGPT" ;; esac\n',
@@ -29,14 +29,20 @@ function run(envAuth: string | undefined, existing?: string) {
   }
   const env: NodeJS.ProcessEnv = {
     NODE_ENV: "test",
-    PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`,
+    PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
     HOME: home,
     CLAUDE_CODE_REMOTE: "true",
+    CODEX_AUTH_SHARED_DIR: join(home, "mnt", ".codex-auth"),
   };
+  mkdirSync(join(home, "mnt"));
+  if (shared !== undefined) {
+    mkdirSync(join(home, "mnt", ".codex-auth"), { recursive: true });
+    writeFileSync(join(home, "mnt", ".codex-auth", "auth.json"), shared);
+  }
   if (envAuth !== undefined) env.CODEX_AUTH_JSON_B64 = Buffer.from(envAuth).toString("base64");
   const result = spawnSync("/bin/bash", [SCRIPT], { env, encoding: "utf8" });
   const file = join(home, ".codex", "auth.json");
-  return { result, file, output: `${result.stdout}${result.stderr}` };
+  return { result, file, home, output: `${result.stdout}${result.stderr}` };
 }
 
 function refreshOf(file: string): string {
@@ -82,5 +88,32 @@ describe("scripts/install-codex.sh 자격 복원", () => {
       expect(output).not.toContain("secret-000");
       expect(output).not.toContain(Buffer.from(envAuth).toString("base64"));
     }
+  });
+
+  it("공유 사본이 더 새로우면 그 사본으로 복원한다(pull)", () => {
+    const { file } = run(
+      auth("rt-env-0001", "2026-09-01T00:00:00Z"),
+      undefined,
+      auth("rt-shared-0007", "2026-12-01T00:00:00Z"),
+    );
+    expect(refreshOf(file)).toBe("rt-shared-0007");
+  });
+
+  it("복원한 자격을 공유 사본에 시드한다(push)", () => {
+    const { home } = run(auth("rt-env-0001", "2026-09-01T00:00:00Z"));
+    expect(refreshOf(join(home, "mnt", ".codex-auth", "auth.json"))).toBe("rt-env-0001");
+  });
+});
+
+describe("scripts/install-codex.sh 래퍼 설치", () => {
+  it("~/.local/bin/codex에 실행 가능한 래퍼를 두고 경로를 박는다", () => {
+    const { home } = run(auth("rt-env-0001", "2026-09-01T00:00:00Z"));
+    const wrapper = join(home, ".local", "bin", "codex");
+    expect(statSync(wrapper).mode & 0o111).not.toBe(0);
+    const body = readFileSync(wrapper, "utf8");
+    expect(body).not.toContain("@SYNC_SCRIPT@");
+    expect(body).not.toContain("@REAL_CODEX@");
+    expect(body).toContain(join(home, ".local", "lib", "codex-cli", "bin", "codex"));
+    expect(body).toContain(resolve(process.cwd(), "scripts/codex-auth-sync.sh"));
   });
 });

@@ -1,0 +1,242 @@
+import { spawn, spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+// scripts/codex-auth-sync.sh · scripts/codex-wrapper.sh 행동 계약. refresh 토큰은 한 번 쓰면 바뀌므로
+// 갱신된 auth.json을 공유 사본(/mnt/project-files/.codex-auth/auth.json)에 올리고(push), 실행 전에 내려받는다(pull).
+// 더 새로운 쪽(last_refresh)만 이긴다. 어떤 경로도 토큰 값을 출력하지 않고, 운영 실패로 0이 아닌 코드를 내지 않는다.
+const SYNC = resolve(process.cwd(), "scripts/codex-auth-sync.sh");
+const WRAPPER = resolve(process.cwd(), "scripts/codex-wrapper.sh");
+
+function auth(refresh: string, lastRefresh: string) {
+  return JSON.stringify({ tokens: { refresh_token: refresh, access_token: `at-${refresh}` }, last_refresh: lastRefresh });
+}
+
+function setup() {
+  const root = mkdtempSync(join(tmpdir(), "codex-sync-"));
+  const home = join(root, "home");
+  const shared = join(root, "mnt", ".codex-auth");
+  mkdirSync(join(home, ".codex"), { recursive: true });
+  mkdirSync(join(root, "mnt"));
+  return { root, home, shared, local: join(home, ".codex", "auth.json"), sharedFile: join(shared, "auth.json") };
+}
+
+function put(file: string, content: string) {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, content);
+}
+
+function sync(mode: string, env: { home: string; shared: string }) {
+  const result = spawnSync("/bin/bash", [SYNC, mode], {
+    env: {
+      NODE_ENV: "test",
+      PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
+      HOME: env.home,
+      CODEX_AUTH_SHARED_DIR: env.shared,
+    },
+    encoding: "utf8",
+  });
+  return { result, output: `${result.stdout}${result.stderr}` };
+}
+
+function refreshOf(file: string): string {
+  return (JSON.parse(readFileSync(file, "utf8")) as { tokens: { refresh_token: string } }).tokens.refresh_token;
+}
+
+describe("scripts/codex-auth-sync.sh pull", () => {
+  it("공유 사본이 더 새로우면 로컬에 600으로 쓴다", () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", "2026-12-01T00:00:00Z"));
+    put(s.sharedFile, auth("rt-shared-0002", "2026-12-10T00:00:00Z"));
+    const { result } = sync("pull", s);
+    expect(result.status).toBe(0);
+    expect(refreshOf(s.local)).toBe("rt-shared-0002");
+    expect(statSync(s.local).mode & 0o777).toBe(0o600);
+  });
+
+  it("공유 사본이 더 오래됐으면 로컬을 덮지 않는다", () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", "2026-12-10T00:00:00Z"));
+    put(s.sharedFile, auth("rt-shared-0002", "2026-12-01T00:00:00Z"));
+    sync("pull", s);
+    expect(refreshOf(s.local)).toBe("rt-local-0001");
+  });
+
+  it("로컬이 없으면 공유 사본을 내려받는다", () => {
+    const s = setup();
+    put(s.sharedFile, auth("rt-shared-0002", "2026-12-01T00:00:00Z"));
+    sync("pull", s);
+    expect(refreshOf(s.local)).toBe("rt-shared-0002");
+  });
+
+  it("로컬이 깨졌으면 공유 사본으로 덮는다", () => {
+    const s = setup();
+    put(s.local, "{not json");
+    put(s.sharedFile, auth("rt-shared-0002", "2026-12-01T00:00:00Z"));
+    sync("pull", s);
+    expect(refreshOf(s.local)).toBe("rt-shared-0002");
+  });
+
+  it("공유 사본이 깨졌으면 무시한다", () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", "2026-12-01T00:00:00Z"));
+    put(s.sharedFile, "{not json");
+    const { result } = sync("pull", s);
+    expect(result.status).toBe(0);
+    expect(refreshOf(s.local)).toBe("rt-local-0001");
+  });
+});
+
+describe("scripts/codex-auth-sync.sh push", () => {
+  it("로컬이 더 새로우면 공유 사본에 600으로 쓴다", () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", "2026-12-10T00:00:00Z"));
+    put(s.sharedFile, auth("rt-shared-0002", "2026-12-01T00:00:00Z"));
+    const { result } = sync("push", s);
+    expect(result.status).toBe(0);
+    expect(refreshOf(s.sharedFile)).toBe("rt-local-0001");
+    expect(statSync(s.sharedFile).mode & 0o777).toBe(0o600);
+  });
+
+  it("로컬이 더 오래됐으면 공유 사본을 덮지 않는다", () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", "2026-12-01T00:00:00Z"));
+    put(s.sharedFile, auth("rt-shared-0002", "2026-12-10T00:00:00Z"));
+    sync("push", s);
+    expect(refreshOf(s.sharedFile)).toBe("rt-shared-0002");
+  });
+
+  it("공유 사본이 없으면 시드한다(디렉터리 생성)", () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", "2026-12-01T00:00:00Z"));
+    sync("push", s);
+    expect(refreshOf(s.sharedFile)).toBe("rt-local-0001");
+  });
+
+  it("로컬이 깨졌으면 공유 사본을 건드리지 않는다", () => {
+    const s = setup();
+    put(s.local, "{not json");
+    put(s.sharedFile, auth("rt-shared-0002", "2026-12-01T00:00:00Z"));
+    const { result } = sync("push", s);
+    expect(result.status).toBe(0);
+    expect(refreshOf(s.sharedFile)).toBe("rt-shared-0002");
+  });
+
+  it("임시파일을 남기지 않는다", () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", "2026-12-01T00:00:00Z"));
+    sync("push", s);
+    expect(readdirSync(s.shared)).toEqual(["auth.json"]);
+  });
+});
+
+describe("scripts/codex-auth-sync.sh 공통", () => {
+  it("공유 디렉터리의 부모가 없으면 아무것도 안 하고 0으로 끝난다", () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", "2026-12-01T00:00:00Z"));
+    const shared = join(s.root, "no-such-parent", ".codex-auth");
+    for (const mode of ["pull", "push"]) {
+      const { result, output } = sync(mode, { home: s.home, shared });
+      expect(result.status).toBe(0);
+      expect(output.trim().split("\n")).toHaveLength(1);
+    }
+    expect(existsSync(join(s.root, "no-such-parent"))).toBe(false);
+    expect(refreshOf(s.local)).toBe("rt-local-0001");
+  });
+
+  it("어떤 경로도 토큰 값을 출력하지 않는다", () => {
+    const cases: Array<[string | undefined, string | undefined]> = [
+      [auth("rt-secret-0001", "2026-12-10T00:00:00Z"), auth("rt-secret-0002", "2026-12-01T00:00:00Z")],
+      [auth("rt-secret-0003", "2026-12-01T00:00:00Z"), auth("rt-secret-0004", "2026-12-10T00:00:00Z")],
+      [`{"tokens":{"refresh_token":"rt-secret-0005"`, auth("rt-secret-0006", "2026-12-10T00:00:00Z")],
+      [auth("rt-secret-0007", "2026-12-10T00:00:00Z"), `{"tokens":{"refresh_token":"rt-secret-0008"`],
+      [undefined, auth("rt-secret-0009", "2026-12-10T00:00:00Z")],
+    ];
+    for (const [localContent, sharedContent] of cases) {
+      const s = setup();
+      if (localContent !== undefined) put(s.local, localContent);
+      if (sharedContent !== undefined) put(s.sharedFile, sharedContent);
+      for (const mode of ["pull", "push"]) {
+        const { output } = sync(mode, s);
+        expect(output).not.toContain("secret-000");
+      }
+    }
+  });
+
+  it("알 수 없는 모드도 0으로 끝난다", () => {
+    const s = setup();
+    expect(sync("bogus", s).result.status).toBe(0);
+  });
+});
+
+describe("scripts/codex-wrapper.sh", () => {
+  function fakeReal(dir: string, body: string) {
+    const real = join(dir, "real-codex");
+    writeFileSync(real, `#!/bin/bash\n${body}\n`);
+    chmodSync(real, 0o755);
+    return real;
+  }
+
+  function runWrapper(s: ReturnType<typeof setup>, real: string, args: string[], input?: string) {
+    return spawnSync("/bin/bash", [WRAPPER, ...args], {
+      env: {
+        NODE_ENV: "test",
+        PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
+        HOME: s.home,
+        CODEX_AUTH_SHARED_DIR: s.shared,
+        CODEX_REAL_BIN: real,
+        CODEX_SYNC_SCRIPT: SYNC,
+      },
+      input,
+      encoding: "utf8",
+    });
+  }
+
+  it("실행 전 pull, 실행 중 갱신된 auth.json은 공유 사본에 올라가고 종료 코드·stdout이 그대로 전달된다", () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", "2026-12-01T00:00:00Z"));
+    put(s.sharedFile, auth("rt-shared-0002", "2026-12-05T00:00:00Z"));
+    const real = fakeReal(
+      s.root,
+      `echo "args=$*"; head -c 5 ; echo; grep -c rt-shared-0002 "$HOME/.codex/auth.json"
+printf '%s' '${auth("rt-new-0003", "2026-12-15T00:00:00Z")}' > "$HOME/.codex/auth.json.tmp"; mv "$HOME/.codex/auth.json.tmp" "$HOME/.codex/auth.json"
+exit 3`,
+    );
+    const result = runWrapper(s, real, ["exec", "hi"], "abcdefgh");
+    expect(result.status).toBe(3);
+    expect(result.stdout).toBe("args=exec hi\nabcde\n1\n");
+    expect(refreshOf(s.sharedFile)).toBe("rt-new-0003");
+    expect(`${result.stdout}${result.stderr}`).not.toContain("rt-new-0003");
+  });
+
+  it("실행 중에도(종료 전) 변경을 몇 초 안에 공유 사본에 올린다", async () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", "2026-12-01T00:00:00Z"));
+    const real = fakeReal(
+      s.root,
+      `printf '%s' '${auth("rt-live-0004", "2026-12-15T00:00:00Z")}' > "$HOME/.codex/auth.json.tmp"; mv "$HOME/.codex/auth.json.tmp" "$HOME/.codex/auth.json"
+sleep 6`,
+    );
+    const child = spawn("/bin/bash", [WRAPPER], {
+      env: {
+        NODE_ENV: "test",
+        PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
+        HOME: s.home,
+        CODEX_AUTH_SHARED_DIR: s.shared,
+        CODEX_REAL_BIN: real,
+        CODEX_SYNC_SCRIPT: SYNC,
+      },
+      stdio: "ignore",
+    });
+    const deadline = Date.now() + 5000;
+    let seen = false;
+    while (Date.now() < deadline && !seen) {
+      await new Promise((r) => setTimeout(r, 250));
+      seen = existsSync(s.sharedFile) && refreshOf(s.sharedFile) === "rt-live-0004";
+    }
+    child.kill("SIGTERM");
+    expect(seen).toBe(true);
+  }, 15000);
+});

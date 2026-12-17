@@ -10,6 +10,7 @@ import {
   buildPrompt,
   codexArgs,
   codexEnv,
+  codexModelScript,
   assertRealPaths,
   countLines,
   crossCheck,
@@ -496,11 +497,19 @@ describe("codexArgs", () => {
     expect(args.slice(args.indexOf("PROMPT") + 1)).toEqual(["-i", "a.png", "-i", "b.png"]);
   });
 
-  it("모델을 GPT-6.2 Astra · 추론 medium으로 고정한다(사용자 결정 2026-12-05)", () => {
-    const args = codexArgs("PROMPT", []);
+  it("모델 인자가 있으면 그 모델 · 추론 medium으로 부른다", () => {
+    const args = codexArgs("PROMPT", [], "gpt-6.3-astra");
     const before = args.slice(0, args.indexOf("PROMPT"));
-    expect(before.join(" ")).toContain("-c model=gpt-6.2-astra");
+    expect(before.join(" ")).toContain("-c model=gpt-6.3-astra");
     expect(before.join(" ")).toContain("-c model_reasoning_effort=medium");
+  });
+
+  it("모델 인자가 없거나 비면 model 옵션을 넣지 않는다(CLI 기본값)", () => {
+    for (const args of [codexArgs("PROMPT", []), codexArgs("PROMPT", [], "")]) {
+      const before = args.slice(0, args.indexOf("PROMPT"));
+      expect(before.join(" ")).not.toMatch(/model=/);
+      expect(before.join(" ")).toContain("-c model_reasoning_effort=medium");
+    }
   });
 });
 
@@ -868,5 +877,19 @@ describe("scripts/codex-design-review.sh 건너뜀 계약", () => {
     const { result } = run(["/admin/people", "--out", join(dir, "CLAUDE.md")]);
     expect(result.status).toBe(2);
     expect(existsSync(join(dir, "CLAUDE.md"))).toBe(false);
+  });
+});
+
+describe("codexModelScript", () => {
+  it("현재 작업 폴더와 상관없이 저장소의 codex-model.sh 절대 경로를 낸다", () => {
+    const original = process.cwd();
+    process.chdir(tmpdir());
+    try {
+      const path = codexModelScript();
+      expect(path).toBe(resolve(original, "scripts/codex-model.sh"));
+      expect(existsSync(path)).toBe(true);
+    } finally {
+      process.chdir(original);
+    }
   });
 });

@@ -154,7 +154,7 @@ Plans:
 
 **Plans**: 7 plans
 
-*웨이브마다 플랜 하나 — 테스트 DB 하나라 직렬(Phase 13 선례). PR 넷을 A → B → C → D 순서로 하나씩 머지: A = 01, B = 02 + 03, C = 04, D = 05 + 06 + 07. 13.1-06은 A안(열 너비 · 말줄임)으로 1280 넘침 0이 안 되면 사용자 결정 카드.*
+*웨이브마다 플랜 하나 — 테스트 DB 하나라 직렬(Phase 13 선례). PR 다섯을 A → B → C → D1 → D2 순서로 하나씩 머지: A = 01, B = 02 + 03, C = 04, D1 = 05 + 06, D2 = 07(eng r1 M14 — 07의 권한 응답 변경 · 사용자 머지를 05 · 06과 떼어 게이트를 PR마다 한 번). 13.1-06은 A안(열 너비 · 말줄임)으로 1280 넘침 0이 안 되면 사용자 결정 카드.*
 
 Plans:
 **Wave 1**
@@ -175,19 +175,19 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 13.1-05-PLAN.md — 「설정」 메뉴 항목 · 빈 페이지 제거, `/settings` → `/account` (FIX-05, wave 5, PR-D)
+- [ ] 13.1-05-PLAN.md — 「설정」 메뉴 항목 · 빈 페이지 제거, `/settings` → `/account` (FIX-05, wave 5, PR-D1)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 13.1-06-PLAN.md — `/projects` 1280 · 1440 넘침 재현 · 열 너비 · 말줄임으로 0, 안 되면 사용자 결정 (FIX-06, wave 6, PR-D)
+- [ ] 13.1-06-PLAN.md — `/projects` 1280 · 1440 넘침 재현 · 열 너비 · 말줄임으로 0, 안 되면 사용자 결정 (FIX-06, wave 6, PR-D1 끝)
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 13.1-07-PLAN.md — 입력 → 계산 추적표 분모 전체 · 잠금 시험, 「모든 페이지 인증」 시험 AST 호출식 (FIX-08 · 09, wave 7, PR-D 끝)
+- [ ] 13.1-07-PLAN.md — 입력 → 계산 추적표 분모 전체 · 잠금 시험, 「모든 페이지 인증」 시험 AST 호출식 (FIX-08 · 09, wave 7, PR-D2)
 
 **입력**: `/mnt/project-files/slop-audit/FIX-PLAN.md` §5 S0·§6.1·§6.2(r3), `REPORT.md`, `staging-check-2.md`. 사용자 카드 2026-12-16 16:15 KST: B-X1 「계산에 반영」, 전체 길 안 C(S0 먼저 → 재채점 → S1·S2는 써 보기와 나란히), 재발 방지 규칙은 이 페이즈에 넣지 않음(채팅 승인 뒤).
 **위험**: 돈 — `risk:` 플랜(Opus 실행자+Opus 독립 검토), Post-build `/review`+`/cso`, 화면 PR은 `/review`+`/design-review`+`/qa`. 마이그레이션 없음(예상). 실행 첫 단계에서 스테이징 전역 세금 3값을 화면으로 읽기만 한다(SQL·설정 변경 금지).
-**Phase 14는 13.1의 PR 넷(A · B · C · D)이 모두 main에 머지된 뒤 — 마지막 PR-D(13.1-05 · 06 · 07) 머지 뒤 — 시작한다.**
+**Phase 14는 13.1의 PR 다섯(A · B · C · D1 · D2)이 모두 main에 머지된 뒤 — 마지막 PR-D2(13.1-07) 머지 뒤 — 시작한다.**
 
 ### Phase 14: 써 보기
 

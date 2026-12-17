@@ -14,7 +14,9 @@ if [ "$CLAUDE_CODE_REMOTE" != "true" ]; then
   exit 0
 fi
 
-CODEX_VERSION=0.174.0
+# 설치 버전은 고정하지 않는다(사용자 결정: Codex 검토는 언제나 최신). 레지스트리 최신을 조회해 쓰고,
+# 조회가 실패하면 이미 설치된 진짜 CLI를 그대로 두며, 그것도 없을 때만 FALLBACK_VERSION으로 설치한다.
+FALLBACK_VERSION=0.174.0
 
 # pnpm 전역 설치(CLAUDE.md §1 pnpm만). 진짜 CLI는 별도 전역 bin 디렉터리에 두고, PATH의 ~/.local/bin/codex는
 # 동기화 래퍼다. 전역 bin 디렉터리가 없으면 pnpm add -g가 실패하므로 만들어 PATH에 넣는다.
@@ -30,6 +32,17 @@ export PATH="$BIN_DIR:$REAL_BIN_DIR:$PATH"
 
 # 멱등 설치: 진짜 CLI가 이미 원하는 버전이면 건너뛴다.
 CURRENT_VERSION="$("$REAL_BIN_DIR/codex" --version 2>/dev/null | awk '{print $NF}')"
+LATEST_VERSION="$(timeout 20 pnpm view @openai/codex version 2>/dev/null </dev/null | tail -n 1 | tr -d '[:space:]')"
+if ! printf '%s' "$LATEST_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+  LATEST_VERSION=""
+fi
+if [ -n "$LATEST_VERSION" ]; then
+  CODEX_VERSION="$LATEST_VERSION"
+elif [ -n "$CURRENT_VERSION" ]; then
+  CODEX_VERSION="$CURRENT_VERSION"
+else
+  CODEX_VERSION="$FALLBACK_VERSION"
+fi
 real_ok() {
   [ "$("$REAL_BIN_DIR/codex" --version 2>/dev/null | awk '{print $NF}')" = "$CODEX_VERSION" ]
 }

@@ -282,7 +282,7 @@ account·db-bootstrap·restore 다섯만 Job으로 존재한다) — `.env.local
 
 Codex는 디자인 검토(`/design-review`·`/plan-design-review`)에서 `scripts/codex-design-review.sh`로, 계획 검토(`/plan-ceo-review`·
 `/plan-eng-review`·`/gsd-plan-phase` 플랜 체커)에서 `codex exec`를 직접 불러 쓴다(그 밖의 gstack 리뷰는 `codex_reviews disabled`). 설치는 `scripts/install-codex.sh`(pnpm 전역, SessionStart 훅이
-승인 전이면 손으로 실행). 인증은 ChatGPT 구독만 — API 키는 쓰지 않는다. 자격 옮기기: 1) PC에서
+승인 전이면 손으로 실행). CLI 버전과 모델은 박지 않는다 — 설치 때 레지스트리 최신 버전을 쓰고(조회 실패면 설치된 것 유지, 없으면 0.174.0), 디자인 검토는 실행 때 `scripts/codex-model.sh`가 서버 모델 목록에서 최신 모델(추론 medium 지원)을 골라 쓴다(조회 실패면 CLI 기본값, 보고서에 쓴 모델을 남긴다). 인증은 ChatGPT 구독만 — API 키는 쓰지 않는다. 자격 옮기기: 1) PC에서
 `codex login`(브라우저) → `~/.codex/auth.json` 2) base64 한 줄 변환:
 ```bash
 base64 -w0 ~/.codex/auth.json                                            # Linux

@@ -103,7 +103,14 @@ const codexImages = images.map((img, i) => {
   copyFileSync(img.file, copy);
   return copy;
 });
-const codex = spawnSync("codex", codexArgs(prompt, codexImages), {
+// 모델은 실행 때마다 scripts/codex-model.sh로 조회한다. 조회에 실패해 비면 model 옵션을 넣지 않고 CLI 기본값을 쓴다.
+const codexModel = (spawnSync("bash", ["scripts/codex-model.sh"], {
+  env: codexEnv(process.env),
+  stdio: ["ignore", "pipe", "ignore"],
+  encoding: "utf8",
+  timeout: 60_000,
+}).stdout ?? "").trim();
+const codex = spawnSync("codex", codexArgs(prompt, codexImages, codexModel), {
   cwd: codexDir,
   env: codexEnv(process.env),
   stdio: ["ignore", "pipe", "pipe"],
@@ -130,7 +137,7 @@ const codexOutputPath = join(artifactsDir, "codex-output.md");
 writeFileSync(join(absDir, "codex-output.md"), codexRaw);
 writeFileSync(join(absDir, "codex-stderr.log"), redactSecrets(codex.stderr ?? "", secrets));
 const codexFailure = codex.error ? (codex.error as NodeJS.ErrnoException).code ?? codex.error.message : codex.signal ?? `exit ${codex.status}`;
-const codexStatus = codex.status === 0 ? "Codex 실행: 완료(exit 0)" : skipLine(`codex exec 실패(${codexFailure})`);
+const codexStatus = `${codex.status === 0 ? "Codex 실행: 완료(exit 0)" : skipLine(`codex exec 실패(${codexFailure})`)} · 모델: ${codexModel === "" ? "CLI 기본값" : codexModel}, 추론 medium`;
 
 const rows = crossCheck(parseCodexFindings(codexRaw), screens);
 assertRealPaths(args); // 캡처·codex 동안 경로가 바뀌었을 수 있다 — 쓰기 직전에 다시 본다

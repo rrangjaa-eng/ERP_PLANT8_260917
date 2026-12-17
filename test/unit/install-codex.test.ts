@@ -23,13 +23,18 @@ function run(envAuth: string | undefined, existing?: string, shared?: string) {
     '#!/bin/sh\ncase "$1" in --version) echo "codex-cli 0.174.0" ;; login) echo "Logged in using ChatGPT" ;; esac\n',
   );
   chmodSync(join(bin, "codex"), 0o755);
+  // 실제 네트워크를 쓰지 않도록 가짜 pnpm을 PATH 맨 앞에 둔다(최신 조회는 실패로 흉내 → 설치된 CLI 유지).
+  const stubs = join(home, "stubs");
+  mkdirSync(stubs);
+  writeFileSync(join(stubs, "pnpm"), "#!/bin/sh\nexit 1\n");
+  chmodSync(join(stubs, "pnpm"), 0o755);
   if (existing !== undefined) {
     mkdirSync(join(home, ".codex"));
     writeFileSync(join(home, ".codex", "auth.json"), existing);
   }
   const env: NodeJS.ProcessEnv = {
     NODE_ENV: "test",
-    PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
+    PATH: `${stubs}:${dirname(process.execPath)}:/usr/bin:/bin`,
     HOME: home,
     CLAUDE_CODE_REMOTE: "true",
     CODEX_AUTH_SHARED_DIR: join(home, "mnt", ".codex-auth"),
@@ -119,7 +124,7 @@ describe("scripts/install-codex.sh 래퍼 설치", () => {
 });
 
 describe("scripts/install-codex.sh 진짜 CLI 검증", () => {
-  function runStub(pnpmBody: string) {
+  function runStub(pnpmBody: string, installedVersion?: string) {
     const home = mkdtempSync(join(tmpdir(), "install-codex-"));
     const stubs = join(home, "stubs");
     mkdirSync(stubs);
@@ -128,6 +133,12 @@ describe("scripts/install-codex.sh 진짜 CLI 검증", () => {
     writeFileSync(join(home, ".local", "bin", "codex"), "OLD-CODEX");
     writeFileSync(join(stubs, "pnpm"), `#!/bin/bash\necho "$*" >> "${home}/pnpm.log"\n${pnpmBody}\n`);
     chmodSync(join(stubs, "pnpm"), 0o755);
+    if (installedVersion !== undefined) {
+      const dir = join(home, ".local", "lib", "codex-cli", "bin");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "codex"), `#!/bin/sh\necho "codex-cli ${installedVersion}"\n`);
+      chmodSync(join(dir, "codex"), 0o755);
+    }
     const real = join(home, ".local", "lib", "codex-cli", "bin", "codex");
     const result = spawnSync("/bin/bash", [SCRIPT], {
       env: {
@@ -157,5 +168,32 @@ describe("scripts/install-codex.sh 진짜 CLI 검증", () => {
     expect(readFileSync(join(home, "pnpm.log"), "utf8")).toContain("--force");
     expect(existsSync(real)).toBe(true);
     expect(readFileSync(join(home, ".local", "bin", "codex"), "utf8")).toContain(real);
+  });
+
+  it("레지스트리 최신 버전을 설치한다(고정 버전이 아니다)", () => {
+    const { home } = runStub('case "$1" in view) echo 0.178.0 ;; esac');
+    const log = readFileSync(join(home, "pnpm.log"), "utf8");
+    expect(log).toContain("view @openai/codex version");
+    expect(log).toContain("@openai/codex@0.178.0");
+  });
+
+  it("설치된 CLI가 이미 최신이면 다시 설치하지 않는다", () => {
+    const { home } = runStub('case "$1" in view) echo 0.178.0 ;; esac', "0.178.0");
+    expect(readFileSync(join(home, "pnpm.log"), "utf8")).not.toContain("add");
+  });
+
+  it("최신 조회가 실패하면 이미 설치된 진짜 CLI를 그대로 둔다", () => {
+    const { home } = runStub('case "$1" in view) exit 1 ;; esac', "0.176.0");
+    expect(readFileSync(join(home, "pnpm.log"), "utf8")).not.toContain("add");
+  });
+
+  it("최신 조회가 실패하고 설치된 CLI도 없으면 0.174.0으로 설치한다", () => {
+    const { home } = runStub('case "$1" in view) exit 1 ;; esac');
+    expect(readFileSync(join(home, "pnpm.log"), "utf8")).toContain("@openai/codex@0.174.0");
+  });
+
+  it("최신 조회 결과가 버전 모양이 아니면 무시한다", () => {
+    const { home } = runStub('case "$1" in view) echo "ERR! not found" ;; esac', "0.176.0");
+    expect(readFileSync(join(home, "pnpm.log"), "utf8")).not.toContain("add");
   });
 });

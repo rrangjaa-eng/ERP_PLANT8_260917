@@ -5,7 +5,7 @@
 # ~/.local/bin/codex에 깐 codex-cloud(GCS 저장소의 auth.json을 잠금 아래 갱신·공유)다. 이 스크립트는
 # 자격(auth.json)을 만지지 않고 codex-cloud를 덮어쓰지 않는다(파일에 CODEX_STORE_URI가 있으면 codex-cloud).
 # 진짜 CLI는 ~/.local/lib/codex-cli/bin에 설치하고, CLAUDE_ENV_FILE이 있으면 CODEX_REAL_BIN으로 알려
-# codex-cloud가 이번 세션의 Bash에서 최신 CLI를 돌리게 한다. codex-cloud가 없으면(옛 래퍼 포함) ~/.local/bin/codex를
+# codex-cloud가 이번 세션의 Bash에서 최신 CLI를 돌리게 한다. codex-cloud가 아니면(없음·옛 래퍼·옛 pnpm 실행 스크립트) ~/.local/bin/codex를
 # 진짜 CLI로 가는 링크로 둔다 — 그때는 공유 로그인 없이 돈다. 로컬 PC 세션은 건드리지 않고, 어떤 실패
 # 경로도 세션 자체를 막지 않는다(SessionStart 훅).
 
@@ -73,7 +73,8 @@ if [ "$HAVE_CLI" = "1" ]; then
     else
       echo "install-codex: CLAUDE_ENV_FILE not set — codex-cloud will use the codex found on PATH"
     fi
-  elif [ ! -e "$BIN_DIR/codex" ] || grep -q 'codex-auth-sync' "$BIN_DIR/codex" 2>/dev/null; then
+  else
+    # codex-cloud가 아닌 것(없음·옛 폴더 래퍼·#418 이전 스크립트가 쓴 pnpm 실행 스크립트)은 진짜 CLI 링크로 바꾼다.
     rm -f "$BIN_DIR/codex"
     ln -s "$REAL_BIN_DIR/codex" "$BIN_DIR/codex"
     echo "install-codex: GCS login wrapper (codex-cloud) is not installed by the environment — Codex runs without the shared login"

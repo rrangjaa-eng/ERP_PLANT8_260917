@@ -100,9 +100,13 @@ describe("scripts/install-codex.sh 옛 래퍼·빈 자리", () => {
     expect(existsSync(envFile)).toBe(false);
   });
 
-  it("그 밖의 낯선 파일은 덮지 않는다", () => {
-    const { localBin } = run({ installedVersion: "0.174.0", localBinCodex: "SOMETHING-ELSE" });
-    expect(readFileSync(localBin, "utf8")).toBe("SOMETHING-ELSE");
+  it("codex-cloud가 아닌 다른 파일(옛 pnpm 실행 스크립트 등)도 진짜 CLI 링크로 바꾼다", () => {
+    const { localBin, real, output } = run({
+      installedVersion: "0.174.0",
+      localBinCodex: '#!/bin/sh\nbasedir=$(dirname "$0")\nexec node "$basedir/../lib/node_modules/@openai/codex/bin/codex.js" "$@"\n',
+    });
+    expect(readlinkSync(localBin)).toBe(real);
+    expect(output).toContain("codex-cloud");
   });
 });
 

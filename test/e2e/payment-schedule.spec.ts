@@ -8,7 +8,7 @@ import { approveDocument, getApprovalView } from "@/domain/approvals";
 import { createExpenseFromLines, EXPENSE_DOCUMENT_KIND } from "@/domain/expenses";
 import { confirmEvidence } from "@/domain/evidence-reviews";
 import { loadHolidayLookup } from "@/domain/holidays/calendar";
-import { payRuleLine, payWeekGroupLabel, payWeekIndex, resolvePaySchedule, type PaySchedule } from "@/domain/payments/pay-schedule";
+import { payRuleLine, payWeekGroupLabel, resolvePaySchedule, type PaySchedule } from "@/domain/payments/pay-schedule";
 import { previewPayable, saveScheduledPayDate } from "@/domain/payments";
 import { completePaymentsBatch } from "@/domain/payments/batch";
 import { updateVendor } from "@/domain/vendors";
@@ -28,7 +28,7 @@ import {
   payCalendar,
   payTargetsUrl,
   pushedDoc,
-  setVendorTerm,
+  approvingDoc,
   submittedDoc,
   targetsGrid,
   type PayCalendar,
@@ -143,10 +143,6 @@ function firstDay(cal: PayCalendar, from: string, ok: (date: string) => boolean)
   return date;
 }
 
-function isFriday(date: string): boolean {
-  return new Date(`${date}T12:00:00Z`).getUTCDay() === 5;
-}
-
 test.describe("지급 대상 머리글 · 결재 중 하위 그룹 (07-16 Task 2)", () => {
   test("이번 주 · 다음 주 머리글 = 07-01 라벨 그대로 · 규칙 줄 없음", async ({ browser, baseURL }) => {
     const cal = await payCalendar();
@@ -167,48 +163,13 @@ test.describe("지급 대상 머리글 · 결재 중 하위 그룹 (07-16 Task 2
     await page.context().close();
   });
 
-  test("D-741 — 같은 주 금요일 건과 기한 안 마지막 영업일 건은 머리글 둘(각 실제 요일)", async ({ browser, baseURL }) => {
-    const cal = await payCalendar();
-    const fx = await setupExpenseE2E();
-    const payer = await makeTeamPayer(fx);
-    await setVendorTerm(fx, 6);
-    const now = Date.now();
-    // 기준일은 지난 주부터 찾는다 — 오늘부터 찾으면 주말(토·일)에는 처음 맞는 날이 다다음 주라 두 머리글이 모두 `그 뒤`로 합쳐진다(2026-10-24 CI).
-    // 그래서 두 날이 다음 주 안(payWeekIndex ≤ 1)인 기준일만 고른다.
-    let base = addDays(cal.today, -7);
-    for (let step = 0; step < 21; step += 1) {
-      const probe = resolvePaySchedule({ baseDate: base, termDays: 6, manualDate: null, approvedAt: null, now: new Date(), lookup: cal.lookup, cfg: cal.cfg });
-      const friday = addDays(probe.payDate, 1);
-      if (probe.pushReason === "no-slot" && probe.cutoffAt.getTime() > now + 3_600_000 && isFriday(friday) && isBusinessDay(friday, cal.lookup) && payWeekIndex(friday, cal.today) <= 1) break;
-      base = addDays(base, 1);
-    }
-    const { approvedAt } = await approvedDoc(fx, "worst", payer, { issuedOn: base });
-    const noSlot = resolvePaySchedule({ baseDate: base, termDays: 6, manualDate: null, approvedAt, now: new Date(), lookup: cal.lookup, cfg: cal.cfg });
-    expect(noSlot.pushReason).toBe("no-slot");
-    const friday = addDays(noSlot.payDate, 1);
-    const { id } = await approvedDoc(fx, "retry", payer, { issuedOn: addDays(cal.today, -3) });
-    await saveScheduledPayDate(payer.viewer, { expenseId: id, scheduledPayDate: friday, version: await docVersion(id) });
-
-    const page = await loginPage(browser, baseURL, payer, { width: 1280, height: 900 });
-    await page.goto(payTargetsUrl(fx.teamId));
-    await expect(targetsGrid(page)).toBeVisible();
-    const noSlotLabel = payWeekGroupLabel(noSlot, cal.today).label;
-    const fridayLabel = payWeekGroupLabel(payDateOf(cal, friday), cal.today).label;
-    expect(noSlotLabel).not.toBe(fridayLabel);
-    expect(await groupOf(page, fx.lines.worst.itemName)).toBe(noSlotLabel);
-    expect(await groupOf(page, fx.lines.retry.itemName)).toBe(fridayLabel);
-    await page.context().close();
-  });
+  // D-741(같은 주 금요일 건과 기한 안 마지막 영업일 건의 머리글 분리)은 날짜마다 시나리오가 있고 없어(연말에 후보 없음) 통합 시험으로 옮겼다 — pay-week-clock.test.ts.
 
   test("J11 · K9 — 그 주 결재 중 건은 그룹 맨 아래 `결재 중 · 합계 제외` · 체크박스 없음 · 합계에서 빠지고 `결재 중 1건 · 합계 제외 {합}`(₩ 없음)", async ({ browser, baseURL }) => {
     const cal = await payCalendar();
     const fx = await setupExpenseE2E();
     const payer = await makeTeamPayer(fx);
-    const issuedOn = addDays(cal.today, 7 - cal.cfg.termDays);
-    await submittedDoc(fx, "phone", issuedOn);
-    const approving = resolvePaySchedule({ baseDate: issuedOn, termDays: cal.cfg.termDays, manualDate: null, approvedAt: null, now: new Date(), lookup: cal.lookup, cfg: cal.cfg });
-    const week = payWeekIndex(approving.payDate, cal.today);
-    test.skip(week !== 0 && week !== 1, "결재 중 건이 이번 주 · 다음 주 밖");
+    const { schedule: approving } = await approvingDoc(fx, "phone", cal);
     const { id } = await approvedDoc(fx, "retry", payer, { issuedOn: addDays(cal.today, -3) });
     await saveScheduledPayDate(payer.viewer, { expenseId: id, scheduledPayDate: approving.payDate, version: await docVersion(id) });
 
@@ -241,11 +202,7 @@ test.describe("지급 대상 머리글 · 결재 중 하위 그룹 (07-16 Task 2
     const payer = await makeTeamPayer(fx);
     const other = await setupExpenseE2E();
     await approvedDoc(other, "retry", payer, { issuedOn: addDays(cal.today, -3) });
-    const issuedOn = addDays(cal.today, 7 - cal.cfg.termDays);
-    await submittedDoc(fx, "phone", issuedOn);
-    const approving = resolvePaySchedule({ baseDate: issuedOn, termDays: cal.cfg.termDays, manualDate: null, approvedAt: null, now: new Date(), lookup: cal.lookup, cfg: cal.cfg });
-    const week = payWeekIndex(approving.payDate, cal.today);
-    test.skip(week !== 0 && week !== 1, "결재 중 건이 이번 주 · 다음 주 밖");
+    const { schedule: approving } = await approvingDoc(fx, "phone", cal);
 
     const page = await loginPage(browser, baseURL, payer, { width: 1280, height: 900 });
     await page.goto(payTargetsUrl(fx.teamId));
@@ -262,11 +219,7 @@ test.describe("지급 대상 머리글 · 결재 중 하위 그룹 (07-16 Task 2
     const cal = await payCalendar();
     const fx = await setupExpenseE2E();
     const payer = await makeTeamPayer(fx);
-    const issuedOn = addDays(cal.today, 7 - cal.cfg.termDays);
-    const approvingId = await submittedDoc(fx, "phone", issuedOn);
-    const approving = resolvePaySchedule({ baseDate: issuedOn, termDays: cal.cfg.termDays, manualDate: null, approvedAt: null, now: new Date(), lookup: cal.lookup, cfg: cal.cfg });
-    const week = payWeekIndex(approving.payDate, cal.today);
-    test.skip(week !== 0 && week !== 1, "결재 중 건이 이번 주 · 다음 주 밖");
+    const { id: approvingId, schedule: approving } = await approvingDoc(fx, "phone", cal);
     await approvedDoc(fx, "retry", payer, { issuedOn: addDays(cal.today, -3) });
     const [doc] = await db.select({ number: expenses.number }).from(expenses).where(eq(expenses.id, approvingId));
     if (!doc?.number) throw new Error("문서 번호 없음");

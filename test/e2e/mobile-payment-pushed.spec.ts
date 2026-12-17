@@ -2,10 +2,9 @@ import { test, expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { projects, vendors } from "@/db/schema";
-import { payWeekIndex, resolvePaySchedule } from "@/domain/payments/pay-schedule";
 import { loginPage } from "./leave-org";
 import { setupExpenseE2E, archiveTempRoles } from "./expense-fixture";
-import { addDays, payTargetsUrl, makeTeamPayer, payCalendar, pushedDoc, submittedDoc, targetsGrid } from "./pay-schedule-e2e";
+import { approvingDoc, payTargetsUrl, makeTeamPayer, payCalendar, pushedDoc, targetsGrid } from "./pay-schedule-e2e";
 import { measureLocator } from "./helpers/measure";
 
 // 07-16 Task 1(K5): 폰 375 — 밀린 건의 `마감 지나 밀림`은 그 행 P2 접힌 줄의 첫 요소이고 행은 두 줄(주 행 + 접힌 줄)이다.
@@ -59,13 +58,9 @@ test("폰 375 · 320 — 결재 중 행은 제목 한 줄 말줄임 · 빈 접�
   const cal = await payCalendar();
   const fx = await setupExpenseE2E();
   const payer = await makeTeamPayer(fx);
-  const issuedOn = addDays(cal.today, 7 - cal.cfg.termDays);
-  const approving = resolvePaySchedule({ baseDate: issuedOn, termDays: cal.cfg.termDays, manualDate: null, approvedAt: null, now: new Date(), lookup: cal.lookup, cfg: cal.cfg });
-  const week = payWeekIndex(approving.payDate, cal.today);
-  test.skip(week !== 0 && week !== 1, "결재 중 건이 이번 주 · 다음 주 밖");
   const longName = `${fx.projectName} 2026 하반기 브랜드 체험 팝업스토어 현장 운영 및 철수`;
   await db.update(projects).set({ name: longName }).where(eq(projects.id, fx.projectId));
-  await submittedDoc(fx, "phone", issuedOn);
+  await approvingDoc(fx, "phone", cal);
   await pushedDoc(fx, "tracer", payer, cal);
   const itemName = fx.lines.phone.itemName;
 

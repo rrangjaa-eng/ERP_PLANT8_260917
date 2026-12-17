@@ -448,6 +448,7 @@ const CODEX_ENV_KEYS = [
   "PATH",
   "HOME",
   "CODEX_HOME",
+  "CODEX_REAL_BIN",
   "LANG",
   "LC_ALL",
   "TMPDIR",

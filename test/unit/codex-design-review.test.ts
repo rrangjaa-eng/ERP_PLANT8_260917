@@ -785,6 +785,11 @@ describe("redactSecrets · codexEnv", () => {
     });
     expect(env).toEqual({ PATH: "/bin", HOME: "/root", HTTPS_PROXY: "http://p", NODE_EXTRA_CA_CERTS: "/ca" });
   });
+
+  it("codex-cloud가 최신 CLI를 쓰도록 CODEX_REAL_BIN은 넘기고 저장소 키는 넘기지 않는다", () => {
+    const env = codexEnv({ PATH: "/bin", CODEX_REAL_BIN: "/r/codex", CODEX_STORE_KEY: "secret" });
+    expect(env).toEqual({ PATH: "/bin", CODEX_REAL_BIN: "/r/codex" });
+  });
 });
 
 describe("scripts/codex-design-review.sh 건너뜀 계약", () => {

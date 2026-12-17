@@ -117,3 +117,45 @@ describe("scripts/install-codex.sh 래퍼 설치", () => {
     expect(body).toContain(resolve(process.cwd(), "scripts/codex-auth-sync.sh"));
   });
 });
+
+describe("scripts/install-codex.sh 진짜 CLI 검증", () => {
+  function runStub(pnpmBody: string) {
+    const home = mkdtempSync(join(tmpdir(), "install-codex-"));
+    const stubs = join(home, "stubs");
+    mkdirSync(stubs);
+    mkdirSync(join(home, "mnt"));
+    mkdirSync(join(home, ".local", "bin"), { recursive: true });
+    writeFileSync(join(home, ".local", "bin", "codex"), "OLD-CODEX");
+    writeFileSync(join(stubs, "pnpm"), `#!/bin/bash\necho "$*" >> "${home}/pnpm.log"\n${pnpmBody}\n`);
+    chmodSync(join(stubs, "pnpm"), 0o755);
+    const real = join(home, ".local", "lib", "codex-cli", "bin", "codex");
+    const result = spawnSync("/bin/bash", [SCRIPT], {
+      env: {
+        NODE_ENV: "test",
+        PATH: `${stubs}:${dirname(process.execPath)}:/usr/bin:/bin`,
+        HOME: home,
+        CLAUDE_CODE_REMOTE: "true",
+        CODEX_AUTH_SHARED_DIR: join(home, "mnt", ".codex-auth"),
+      },
+      encoding: "utf8",
+    });
+    return { result, home, real, output: `${result.stdout}${result.stderr}` };
+  }
+  const makeReal = `mkdir -p "$HOME/.local/lib/codex-cli/bin"; printf '#!/bin/sh\\necho "codex-cli 0.174.0"\\n' > "$HOME/.local/lib/codex-cli/bin/codex"; chmod +x "$HOME/.local/lib/codex-cli/bin/codex"`;
+
+  it("pnpm이 성공했다고 해도 진짜 CLI가 없으면 옛 ~/.local/bin/codex를 지우지 않고 0으로 끝난다", () => {
+    const { result, home, output } = runStub("exit 0");
+    expect(result.status).toBe(0);
+    expect(readFileSync(join(home, ".local", "bin", "codex"), "utf8")).toBe("OLD-CODEX");
+    expect(output).toContain("install-codex:");
+    expect(output).toContain("not");
+  });
+
+  it("첫 설치가 진짜 CLI를 못 만들면 --force로 한 번 더 설치하고 검증되면 래퍼로 바꾼다", () => {
+    const { result, home, real } = runStub(`case "$*" in *--force*) ${makeReal} ;; esac`);
+    expect(result.status).toBe(0);
+    expect(readFileSync(join(home, "pnpm.log"), "utf8")).toContain("--force");
+    expect(existsSync(real)).toBe(true);
+    expect(readFileSync(join(home, ".local", "bin", "codex"), "utf8")).toContain(real);
+  });
+});

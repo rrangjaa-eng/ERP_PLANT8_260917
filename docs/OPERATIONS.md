@@ -291,7 +291,7 @@ base64 -i ~/.codex/auth.json | tr -d '\n'                                # macOS
 ```
 3) claude.ai 환경(plant8) 변수 `CODEX_AUTH_JSON_B64`에 붙여넣기 4) `api.openai.com`·`chatgpt.com`·
 `auth.openai.com`은 클라우드 세션 프록시를 통과한다 — 다른 환경에서 막히면 그 환경 허용 목록에 추가
-5) 갱신: refresh 토큰은 갱신마다 바뀌고 한 번만 쓸 수 있다. 그래서 공유 사본 `/mnt/project-files/.codex-auth/auth.json`이 살아있는 원본이고(`scripts/codex-auth-sync.sh`), `codex`는 래퍼(`scripts/codex-wrapper.sh`)가 실행 전 pull · 실행 중/후 push 한다. env 값은 처음 시드일 뿐이다. 그래도 로그인이 풀리면 2번을 다시 해 env 값을 교체하고 새 세션에서 한 번 시드한다 6) 토큰은 리포·커밋·문서에 절대 넣지 않는다.
+5) 갱신: refresh 토큰은 갱신마다 바뀌고 한 번만 쓸 수 있다. 그래서 공유 사본 `/mnt/project-files/.codex-auth/auth.json`이 살아있는 원본이고(`scripts/codex-auth-sync.sh`), `codex`는 래퍼(`scripts/codex-wrapper.sh`)가 실행 전 pull · 실행 중/후 push 한다. env 값은 처음 시드일 뿐이다. 갱신이 임박한 세션(마지막 갱신 7.5일 이상)은 `refresh.lock`으로 서로 기다려 동시에 갱신하지 않는다. 그래도 로그인이 풀리면: PC에서 `codex logout` 후 `codex login`을 다시 한다(새 로그인이 가장 새것이라 이긴다) → 새 env 값을 붙여 넣고 → 새 세션을 연다. 또는 `/mnt/project-files/.codex-auth/auth.json`을 지운다. 공유 사본에는 살아있는 토큰이 들어 있으니 비밀번호처럼 다루고(폴더는 프로젝트 소유자만 본다), PC와 같은 로그인을 클라우드에서 같이 쓰면 한쪽 갱신이 다른 쪽을 무효로 만들 수 있으니 클라우드용은 따로 로그인한다(`codex login --device-auth`) 6) 토큰은 리포·커밋·문서에 절대 넣지 않는다.
 
 ## 14. 백업·복원 (OPS-03)
 

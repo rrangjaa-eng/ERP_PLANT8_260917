@@ -30,13 +30,22 @@ export PATH="$BIN_DIR:$REAL_BIN_DIR:$PATH"
 
 # 멱등 설치: 진짜 CLI가 이미 원하는 버전이면 건너뛴다.
 CURRENT_VERSION="$("$REAL_BIN_DIR/codex" --version 2>/dev/null | awk '{print $NF}')"
+real_ok() {
+  [ "$("$REAL_BIN_DIR/codex" --version 2>/dev/null | awk '{print $NF}')" = "$CODEX_VERSION" ]
+}
+
 if [ "$CURRENT_VERSION" = "$CODEX_VERSION" ]; then
   echo "install-codex: codex $CODEX_VERSION already installed — skipping"
 else
-  if ! pnpm add -g --config.global-bin-dir="$REAL_BIN_DIR" "@openai/codex@$CODEX_VERSION" >/dev/null 2>&1; then
-    echo "install-codex: pnpm add -g @openai/codex@$CODEX_VERSION failed" >&2
-    exit 0
+  pnpm add -g --config.global-bin-dir="$REAL_BIN_DIR" "@openai/codex@$CODEX_VERSION" >/dev/null 2>&1
+  if ! real_ok; then
+    pnpm add -g --force --config.global-bin-dir="$REAL_BIN_DIR" "@openai/codex@$CODEX_VERSION" >/dev/null 2>&1
   fi
+fi
+# 진짜 CLI가 검증되지 않으면 옛 ~/.local/bin/codex를 건드리지 않는다.
+if ! real_ok; then
+  echo "install-codex: real codex $CODEX_VERSION not found in $REAL_BIN_DIR after pnpm add -g — keeping existing $BIN_DIR/codex" >&2
+  exit 0
 fi
 
 # 래퍼 설치: 체크인된 scripts/codex-wrapper.sh에 동기화 스크립트·진짜 CLI의 절대 경로를 박아 복사한다.

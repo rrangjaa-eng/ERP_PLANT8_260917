@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -28,13 +28,14 @@ function put(file: string, content: string) {
   writeFileSync(file, content);
 }
 
-function sync(mode: string, env: { home: string; shared: string }) {
+function sync(mode: string, env: { home: string; shared: string }, extra: Record<string, string> = {}) {
   const result = spawnSync("/bin/bash", [SYNC, mode], {
     env: {
       NODE_ENV: "test",
       PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
       HOME: env.home,
       CODEX_AUTH_SHARED_DIR: env.shared,
+      ...extra,
     },
     encoding: "utf8",
   });
@@ -171,6 +172,76 @@ describe("scripts/codex-auth-sync.sh 공통", () => {
   });
 });
 
+describe("scripts/codex-auth-sync.sh push 임시파일 청소", () => {
+  it("공유 디렉터리의 10분 넘은 auth.json.* 임시파일만 지운다", () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", "2026-12-01T00:00:00Z"));
+    put(join(s.shared, "auth.json.OLD123"), "stranded");
+    put(join(s.shared, "auth.json.NEW456"), "in-flight");
+    const old = new Date(Date.now() - 11 * 60 * 1000);
+    utimesSync(join(s.shared, "auth.json.OLD123"), old, old);
+    sync("push", s);
+    expect(readdirSync(s.shared).sort()).toEqual(["auth.json", "auth.json.NEW456"]);
+  });
+});
+
+describe("scripts/codex-auth-sync.sh needs-lock / lock / unlock", () => {
+  const daysAgo = (d: number) => new Date(Date.now() - d * 86400_000).toISOString();
+
+  it("last_refresh가 7일 12시간보다 오래됐으면 needs-lock이 0", () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", daysAgo(7.6)));
+    expect(sync("needs-lock", s).result.status).toBe(0);
+  });
+
+  it("last_refresh가 7일 12시간 이내면 needs-lock이 1", () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", daysAgo(7.4)));
+    expect(sync("needs-lock", s).result.status).toBe(1);
+  });
+
+  it("auth.json이 없거나 공유 디렉터리 부모가 없으면 needs-lock이 1", () => {
+    const s = setup();
+    expect(sync("needs-lock", s).result.status).toBe(1);
+    put(s.local, auth("rt-local-0001", daysAgo(9)));
+    expect(sync("needs-lock", { home: s.home, shared: join(s.root, "none", ".codex-auth") }).result.status).toBe(1);
+  });
+
+  it("lock은 refresh.lock 디렉터리를 만들고 unlock이 지운다", () => {
+    const s = setup();
+    expect(sync("lock", s).result.status).toBe(0);
+    expect(existsSync(join(s.shared, "refresh.lock"))).toBe(true);
+    expect(sync("unlock", s).result.status).toBe(0);
+    expect(existsSync(join(s.shared, "refresh.lock"))).toBe(false);
+  });
+
+  it("잠금이 살아 있으면 두 번째 lock은 기다리다 경고를 내고 진행하며 잠금은 건드리지 않는다", () => {
+    const s = setup();
+    sync("lock", s);
+    const second = sync("lock", s, { CODEX_LOCK_WAIT_SECS: "2", CODEX_LOCK_POLL_SECS: "1" });
+    expect(second.result.status).toBe(0);
+    expect(second.output).toContain("lock timeout");
+    expect(existsSync(join(s.shared, "refresh.lock"))).toBe(true);
+  });
+
+  it("unlock 뒤에는 두 번째 lock이 바로 잡는다", () => {
+    const s = setup();
+    sync("lock", s);
+    sync("unlock", s);
+    const second = sync("lock", s, { CODEX_LOCK_WAIT_SECS: "2", CODEX_LOCK_POLL_SECS: "1" });
+    expect(second.output).toContain("lock acquired");
+  });
+
+  it("10분 넘은 잠금은 낡은 것으로 보고 넘겨받는다", () => {
+    const s = setup();
+    sync("lock", s);
+    const old = new Date(Date.now() - 11 * 60 * 1000);
+    utimesSync(join(s.shared, "refresh.lock"), old, old);
+    const second = sync("lock", s, { CODEX_LOCK_WAIT_SECS: "2", CODEX_LOCK_POLL_SECS: "1" });
+    expect(second.output).toContain("lock acquired");
+  });
+});
+
 describe("scripts/codex-wrapper.sh", () => {
   function fakeReal(dir: string, body: string) {
     const real = join(dir, "real-codex");
@@ -217,7 +288,7 @@ exit 3`,
     const real = fakeReal(
       s.root,
       `printf '%s' '${auth("rt-live-0004", "2026-12-15T00:00:00Z")}' > "$HOME/.codex/auth.json.tmp"; mv "$HOME/.codex/auth.json.tmp" "$HOME/.codex/auth.json"
-sleep 6`,
+sleep 40`,
     );
     const child = spawn("/bin/bash", [WRAPPER], {
       env: {
@@ -230,7 +301,7 @@ sleep 6`,
       },
       stdio: "ignore",
     });
-    const deadline = Date.now() + 5000;
+    const deadline = Date.now() + 20000;
     let seen = false;
     while (Date.now() < deadline && !seen) {
       await new Promise((r) => setTimeout(r, 250));
@@ -238,5 +309,68 @@ sleep 6`,
     }
     child.kill("SIGTERM");
     expect(seen).toBe(true);
-  }, 15000);
+  }, 30000);
+  it("stdin을 닫고(<&-) 불러도 자식이 실행된다", () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", "2026-12-01T00:00:00Z"));
+    const real = fakeReal(s.root, `echo ran; exit 4`);
+    const result = spawnSync("/bin/bash", ["-c", `exec "$0" "$@" <&-`, "/bin/bash", WRAPPER], {
+      env: {
+        NODE_ENV: "test",
+        PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
+        HOME: s.home,
+        CODEX_AUTH_SHARED_DIR: s.shared,
+        CODEX_REAL_BIN: real,
+        CODEX_SYNC_SCRIPT: SYNC,
+      },
+      encoding: "utf8",
+    });
+    expect(result.status).toBe(4);
+    expect(result.stdout).toBe("ran\n");
+  });
+
+  it("자식이 시작하자마자 auth.json을 바꿔도(감시 시작 전 경쟁) 실행 중에 공유 사본에 올린다", async () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", "2026-12-01T00:00:00Z"));
+    const real = fakeReal(
+      s.root,
+      `printf '%s' '${auth("rt-fast-0005", "2026-12-15T00:00:00Z")}' > "$HOME/.codex/auth.json.tmp"; mv "$HOME/.codex/auth.json.tmp" "$HOME/.codex/auth.json"
+sleep 40`,
+    );
+    const child = spawn("/bin/bash", [WRAPPER], {
+      env: {
+        NODE_ENV: "test",
+        PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
+        HOME: s.home,
+        CODEX_AUTH_SHARED_DIR: s.shared,
+        CODEX_REAL_BIN: real,
+        CODEX_SYNC_SCRIPT: SYNC,
+      },
+      stdio: "ignore",
+    });
+    const deadline = Date.now() + 20000;
+    let seen = false;
+    while (Date.now() < deadline && !seen) {
+      await new Promise((r) => setTimeout(r, 250));
+      seen = existsSync(s.sharedFile) && refreshOf(s.sharedFile) === "rt-fast-0005";
+    }
+    child.kill("SIGTERM");
+    expect(seen).toBe(true);
+  }, 30000);
+
+  it("갱신이 임박했으면(last_refresh 7.5일+) 실행 중 refresh.lock을 잡고 끝나면 푼다", () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", new Date(Date.now() - 9 * 86400_000).toISOString()));
+    const real = fakeReal(s.root, `[ -d "${s.shared}/refresh.lock" ] && echo locked || echo free`);
+    const result = runWrapper(s, real, []);
+    expect(result.stdout).toBe("locked\n");
+    expect(existsSync(join(s.shared, "refresh.lock"))).toBe(false);
+  });
+
+  it("갱신이 임박하지 않았으면 잠그지 않는다", () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", new Date().toISOString()));
+    const real = fakeReal(s.root, `[ -d "${s.shared}/refresh.lock" ] && echo locked || echo free`);
+    expect(runWrapper(s, real, []).stdout).toBe("free\n");
+  });
 });

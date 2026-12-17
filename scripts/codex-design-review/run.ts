@@ -35,8 +35,8 @@ const absDir = resolve(artifactsDir);
 mkdirSync(dirname(absDir), { recursive: true });
 mkdirSync(absDir); // 이미 있으면 실패 — 이전 실행의 측정 파일이 섞이지 않게
 
-// 자격 원본은 빌드·서버·브라우저·codex 어디에도 넘기지 않는다.
-const { CODEX_AUTH_JSON_B64: authB64, ...baseEnv } = process.env;
+// 자격 저장소 키(CODEX_STORE_KEY)는 빌드·서버·브라우저·codex 어디에도 넘기지 않는다.
+const { CODEX_STORE_KEY: storeKey, ...baseEnv } = process.env;
 const capture = spawnSync("pnpm", ["exec", "playwright", "test", "-c", "playwright.codex-design.config.ts"], {
   env: { ...baseEnv, CI: "true", CODEX_REVIEW_ROUTES: JSON.stringify(args.routes), CODEX_REVIEW_DIR: absDir, CODEX_REVIEW_SEED: args.seed ?? "" },
   encoding: "utf8",
@@ -122,7 +122,7 @@ const codex = spawnSync("codex", codexArgs(prompt, codexImages, codexModel), {
 rmSync(codexDir, { recursive: true, force: true });
 // Codex 출력은 파일로 남기기 전에 비밀을 가린다(자격 원본, auth.json 토큰 값, 저장소 .env* 값, 토큰 모양).
 const secrets = [
-  authB64 ?? "",
+  storeKey ?? "",
   ...envFileSecrets(envFileTexts(".")),
 ];
 try {

@@ -779,11 +779,16 @@ describe("redactSecrets · codexEnv", () => {
       HOME: "/root",
       HTTPS_PROXY: "http://p",
       NODE_EXTRA_CA_CERTS: "/ca",
-      CODEX_AUTH_JSON_B64: "secret",
+      CODEX_STORE_KEY: "secret",
       DATABASE_URL: "postgres://x",
       BETTER_AUTH_SECRET: "s",
     });
     expect(env).toEqual({ PATH: "/bin", HOME: "/root", HTTPS_PROXY: "http://p", NODE_EXTRA_CA_CERTS: "/ca" });
+  });
+
+  it("codex-cloud가 최신 CLI를 쓰도록 CODEX_REAL_BIN은 넘기고 저장소 키는 넘기지 않는다", () => {
+    const env = codexEnv({ PATH: "/bin", CODEX_REAL_BIN: "/r/codex", CODEX_STORE_KEY: "secret" });
+    expect(env).toEqual({ PATH: "/bin", CODEX_REAL_BIN: "/r/codex" });
   });
 });
 

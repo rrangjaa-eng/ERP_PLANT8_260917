@@ -111,6 +111,11 @@ const eslintConfig = defineConfig([
           selector: "CallExpression[callee.property.name='boundingBox']",
           message: "boundingBox() 직접 호출 금지 — test/e2e/helpers/measure.ts visibleBox()를 쓴다(스트리밍 숨은 사본 null 방지)",
         },
+        {
+          selector:
+            "CallExpression[callee.property.name=/^(evaluate|evaluateAll|evaluateHandle)$/] MemberExpression[property.name=/^(getBoundingClientRect|getClientRects|offsetWidth|offsetHeight|offsetTop|offsetLeft|clientWidth|clientHeight|scrollWidth|scrollHeight)$/]",
+          message: "evaluate 안 크기·위치 재기 금지 — measure.ts measurePage/measureLocator/measureAll을 쓴다(스트리밍 숨은 조각에서 0 방지)",
+        },
       ],
     },
   },

@@ -25,3 +25,36 @@ export async function visibleBox(locator: Locator, options: { timeout?: number }
 export async function waitForStreamSettled(page: Page): Promise<void> {
   await page.waitForFunction((selector) => !document.querySelector(selector), STREAM_MARKER);
 }
+
+// Playwright가 공개하지 않는 PageFunction/PageFunctionOn 타입은 evaluate 시그니처에서 그대로 뽑아 쓴다 — 호출부에서 반환 타입 R이 추론된다.
+
+/** 스트림이 끝난 뒤 page.evaluate를 실행한다 — 숨은 조각 안에서 크기를 재 0이 나오는 것을 막는다. */
+export async function measurePage<R, Arg = void>(
+  page: Page,
+  fn: Parameters<typeof page.evaluate<R, Arg>>[0],
+  arg?: Arg,
+): Promise<R> {
+  await waitForStreamSettled(page);
+  return page.evaluate<R, Arg>(fn, arg as Arg);
+}
+
+/** 스트림이 끝나고 대상이 보인 뒤 locator.evaluate를 실행한다. */
+export async function measureLocator<R, Arg = void, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(
+  locator: Locator,
+  fn: Parameters<typeof locator.evaluate<R, Arg, E>>[0],
+  arg?: Arg,
+): Promise<R> {
+  await waitForStreamSettled(locator.page());
+  await expect(locator.first()).toBeVisible();
+  return locator.evaluate<R, Arg, E>(fn, arg as Arg);
+}
+
+/** 스트림이 끝난 뒤 locator.evaluateAll로 일치하는 모든 요소를 한 번에 잰다. */
+export async function measureAll<R, Arg = void, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(
+  locator: Locator,
+  fn: Parameters<typeof locator.evaluateAll<R, Arg, E>>[0],
+  arg?: Arg,
+): Promise<R> {
+  await waitForStreamSettled(locator.page());
+  return locator.evaluateAll<R, Arg, E>(fn, arg as Arg);
+}

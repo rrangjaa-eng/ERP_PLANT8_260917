@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { visibleBox, waitForStreamSettled } from "./helpers/measure";
+import { measureAll, measureLocator, measurePage, visibleBox, waitForStreamSettled } from "./helpers/measure";
 
 // React 스트리밍(Suspense)이 완성 내용을 `<div hidden id="S:0">`에 실어 보냈다가 $RC로 몰아서 드러내는 것을 흉내 낸다.
 // 숨은 동안 측정 대상은 display:none 안에 있어 boundingBox()는 null, getBoundingClientRect()는 0이다.
@@ -51,4 +51,23 @@ test("waitForStreamSettled 뒤에는 evaluate로 잰 폭이 0보다 크다(대�
 test("끝내 안 보이는 요소면 visibleBox가 실패한다", async ({ page }) => {
   await mountStreaming(page, { reveal: false });
   await expect(visibleBox(page.locator("#box"), { timeout: 500 })).rejects.toThrow(/not visible|visible/i);
+});
+
+test("measurePage는 스트림이 끝난 뒤 page.evaluate 결과를 돌려준다", async ({ page }) => {
+  await mountStreaming(page, { reveal: true });
+  const width = await measurePage(page, (id) => document.getElementById(id)?.getBoundingClientRect().width ?? -1, "box");
+  expect(width).toBe(200);
+});
+
+test("measureLocator는 스트림 끝 + 대상 보임 뒤 locator.evaluate 결과를 돌려준다", async ({ page }) => {
+  await mountStreaming(page, { reveal: true });
+  const width = await measureLocator(page.locator("#box"), (el) => el.getBoundingClientRect().width);
+  expect(width).toBe(200);
+});
+
+test("measureAll은 스트림 끝 뒤 locator.evaluateAll로 모든 대상의 폭을 잰다", async ({ page }) => {
+  await mountStreaming(page, { reveal: true });
+  const widths = await measureAll(page.locator("#box, select"), (els) => els.map((el) => el.getBoundingClientRect().width));
+  expect(widths).toHaveLength(2);
+  for (const width of widths) expect(width).toBeGreaterThan(0);
 });

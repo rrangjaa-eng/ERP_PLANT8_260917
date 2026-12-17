@@ -17,6 +17,7 @@ import {
 } from "./helpers/cert";
 import { CONSENT_BLOCKED_WORD, CONSENT_CHECKBOX_LABEL, drawSignature, fillIntakeForm, submitButton } from "./helpers/cert-form";
 import { collectCertResponses, leakPatternsFor, scanForLeaks, scannerSelfTest } from "./helpers/cert-leak";
+import { measurePage, visibleBox } from "./helpers/measure";
 
 test.use({ viewport: { width: 375, height: 800 } });
 test.describe.configure({ mode: "serial" });
@@ -96,9 +97,9 @@ test("경품 빠짐 — 제출하는 사이 고른 경품이 빠지면 E′2에 
   await expect(notice).toHaveCSS("color", danger);
   await expect(notice).toHaveCSS("font-size", "15px");
   // 알림 줄은 목록 위에 선다.
-  const noticeBox = await notice.boundingBox();
-  const firstRow = await page.getByRole("listitem").first().boundingBox();
-  expect(noticeBox!.y).toBeLessThan(firstRow!.y);
+  const noticeBox = await visibleBox(notice);
+  const firstRow = await visibleBox(page.getByRole("listitem").first());
+  expect(noticeBox.y).toBeLessThan(firstRow.y);
 });
 
 test("경품 빠짐 뒤 다른 경품 — 이름 · 주민등록번호 · 연락처 · 서명이 남고 주소 칸은 없다 → 제출 → E5", async ({ page }) => {
@@ -537,7 +538,7 @@ test("320×568 — E′4 문서 scroll-padding-bottom이 sticky 제출 줄 높�
   await prizeRow(page, B.name).click();
 
   async function measure() {
-    return page.evaluate(() => {
+    return measurePage(page, () => {
       const root = document.documentElement;
       const bar = document.querySelector<HTMLElement>("[class*=stickySubmit]");
       const wrap = document.querySelector<HTMLElement>("[class*=signatureWrap]");

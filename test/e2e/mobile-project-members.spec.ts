@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { measureAll, measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { projects } from "@/db/schema";
@@ -48,7 +49,7 @@ async function expandMore(page: Page): Promise<void> {
 }
 
 async function hasNoHorizontalOverflow(page: Page): Promise<boolean> {
-  return page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  return measurePage(page, () => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 }
 
 const PHONE = { width: 375, height: 800 };
@@ -60,9 +61,9 @@ test.describe("폰 375 — 「더보기」 안 `참여자 더하기`(S4)", () =>
     const page = await openDetail(browser, baseURL, fx.projectId, fx.lead, PHONE);
     await expandMore(page);
     const add = await headerAdd(page);
-    const box = await add.boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(44);
-    expect(box?.width).toBeGreaterThanOrEqual(44);
+    const box = await visibleBox(add);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
     await add.click();
     const dialog = page.getByRole("dialog", { name: "참여자 더하기" });
     await expect(dialog).toBeVisible();
@@ -89,7 +90,7 @@ test.describe("폰 375 — 「더보기」 안 `참여자 더하기`(S4)", () =>
     const page = await openDetail(browser, baseURL, fx.emptyProjectId, fx.lead, PHONE);
     const tertiary = membersSection(page).getByRole("button", { name: "참여자 더하기" });
     await expect(tertiary).toBeVisible();
-    expect((await tertiary.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect((await visibleBox(tertiary)).height).toBeGreaterThanOrEqual(44);
     await expect(moreToggle(page)).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("button", { name: "참여자 더하기" })).toHaveCount(1);
     await tertiary.click();
@@ -179,7 +180,7 @@ test.describe("768 · 1280 — PC 셸", () => {
     const slot = actions.locator("button, a").filter({ hasText: "참여자 더하기" });
     await expect(slot).toBeHidden();
     // 위험 3차 `프로젝트 삭제`는 1차 뒤 --s-8 떼어 맨 끝이라 그 앞 간격만 따로 잰다(DECISIONS 2026-11-12) — 나머지 버튼 사이는 모두 같다.
-    const boxes = (await actions.locator("button:visible, a:visible").filter({ hasNotText: "프로젝트 삭제" }).evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON() as { x: number; width: number; y: number })))
+    const boxes = (await measureAll(actions.locator("button:visible, a:visible").filter({ hasNotText: "프로젝트 삭제" }), (elements) => elements.map((element) => element.getBoundingClientRect().toJSON() as { x: number; width: number; y: number })))
       .filter((box) => box.width > 0)
       .sort((a, b) => a.x - b.x);
     expect(boxes.length).toBeGreaterThanOrEqual(2);
@@ -187,7 +188,7 @@ test.describe("768 · 1280 — PC 셸", () => {
     for (const gap of gaps) expect(Math.abs(gap - (gaps[0] ?? 0))).toBeLessThanOrEqual(1);
     // 삭제 앞 간격 = 바로 앞 플렉스 항목(1차 버튼 묶음 · 비활성 이유 포함)의 오른쪽 끝에서 삭제 묶음까지. display: contents 껍데기는 건너뛴다.
     await expect(actions.getByRole("button", { name: "프로젝트 삭제" })).toBeVisible();
-    const [dangerGap, s8] = await actions.evaluate((container) => {
+    const [dangerGap, s8] = await measureLocator(actions, (container) => {
       const button = [...container.querySelectorAll("button")].find((element) => element.textContent?.trim() === "프로젝트 삭제")!;
       const flexItem = (element: Element): Element => {
         let item = element;

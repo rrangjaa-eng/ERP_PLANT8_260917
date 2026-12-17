@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
+import { measurePage, visibleBox } from "./helpers/measure";
 import { waitForCardUsageSection } from "./fixtures";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
@@ -264,12 +265,12 @@ test.describe("프로젝트 상태 생애 (04-21, PROJ-04)", () => {
     await expect(page.locator("button", { hasText: "새로 고침" })).toHaveCount(1);
     // 이유와 다음 한 수는 같은 줄이다(§7-1) — 폰 320에서 자리가 모자라도 「새로 고침」만 떨어지지 않는다.
     await page.setViewportSize({ width: 320, height: 800 });
-    const reasonBox = await reason.boundingBox();
-    const refreshBox = await refresh.boundingBox();
+    const reasonBox = await visibleBox(reason);
+    const refreshBox = await visibleBox(refresh);
     if (!reasonBox || !refreshBox) throw new Error("이유 · 「새로 고침」 상자 없음");
     const centerY = (box: { y: number; height: number }) => box.y + box.height / 2;
     expect(Math.abs(centerY(reasonBox) - centerY(refreshBox))).toBeLessThanOrEqual(4);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    expect(await measurePage(page, () => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
     // 새로 받으면 거부가 풀리고 트리거는 새 상태(수주중)의 「상태 바꾸기」로 켜진다.
     await refresh.click();
@@ -523,8 +524,8 @@ test.describe("프로젝트 상태 생애 (04-21, PROJ-04)", () => {
     // 막힘 이유는 1차 왼쪽에 한 번만 보이고(§7-17), 1차의 aria-describedby로 읽힌다.
     const reason = confirm.getByText("시작일 없음 · 기간 적기", { exact: true }).filter({ visible: true });
     await expect(reason).toHaveCount(1);
-    const reasonBox = await reason.boundingBox();
-    const primaryBox = await primary.boundingBox();
+    const reasonBox = await visibleBox(reason);
+    const primaryBox = await visibleBox(primary);
     expect(reasonBox && primaryBox && reasonBox.x + reasonBox.width <= primaryBox.x).toBe(true);
     await expect(primary).toHaveAccessibleDescription("시작일 없음 · 기간 적기");
 
@@ -568,8 +569,8 @@ test.describe("프로젝트 상태 생애 (04-21, PROJ-04)", () => {
     await expect(reason).toHaveCount(1);
     await expect(confirm.getByRole("button", { name: "새로 고침" })).toBeVisible();
     await expect(primary).toHaveAttribute("aria-disabled", "true");
-    const reasonBox = await reason.boundingBox();
-    const primaryBox = await primary.boundingBox();
+    const reasonBox = await visibleBox(reason);
+    const primaryBox = await visibleBox(primary);
     expect(reasonBox && primaryBox && reasonBox.x + reasonBox.width <= primaryBox.x).toBe(true);
     await expect(page.getByText(/진행으로 바꾸기 · /)).toHaveCount(0);
 
@@ -753,14 +754,13 @@ test.describe("프로젝트 상태 생애 (04-21, PROJ-04)", () => {
     // (프로젝트 이름의 글자 폭에 따라 한 줄 ↔ 줄바꿈이 갈려 top 비교는 흔들렸다).
     const tops: number[] = [];
     for (const locator of [title, tag, trigger, subtitle]) {
-      const box = await locator.boundingBox();
-      if (!box) throw new Error("머리 줄 요소가 보이지 않습니다");
+      const box = await visibleBox(locator);
       tops.push(box.y + box.height / 2);
     }
     expect(tops[1]).toBeGreaterThanOrEqual((tops[0] ?? 0) - 1);
     expect(tops[2]).toBeGreaterThanOrEqual((tops[0] ?? 0) - 1);
     expect(tops[3]).toBeGreaterThan(Math.max(tops[0] ?? 0, tops[1] ?? 0, tops[2] ?? 0));
-    const overflow = await page.evaluate(
+    const overflow = await measurePage(page, 
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow).toBe(0);
@@ -778,7 +778,7 @@ test.describe("프로젝트 상태 생애 (04-21, PROJ-04)", () => {
 // 04.6-12 — 프로젝트 상세 = DetailScreen 틀(제목 h1 · 상태 배지 · 메타 한 줄 · 행동 2차들 → 1차 · 섹션 위 1px).
 // 머리 행동 묶음 = h1을 품은 머리 줄의 둘째 자식(ui/detail-screen). 순서를 뒤집는 CSS가 없어 DOM 순서가 시각·Tab 순서다(D4).
 async function headerActionsLook(page: Page) {
-  return page.evaluate(() => {
+  return measurePage(page, () => {
     // 목록 loading 뼈대(h1 · 04.6-10)가 뒤로가기 캐시용으로 숨겨져 남을 수 있다 — 보이는 h1만 센다.
     const title = Array.from(document.querySelectorAll('h1[data-ui="screen-title"]')).find((node) => node.getClientRects().length > 0);
     const head = title?.parentElement?.parentElement;

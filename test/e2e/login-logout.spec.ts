@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
+import { visibleBox } from "./helpers/measure";
 
 test.describe("로그인 → 세션 영속 → 로그아웃 (AUTH-02, D-07)", () => {
   test("픽스처 계정으로 로그인하면 /account로 이동하고 이메일이 보인다", async ({ page }) => {
@@ -94,13 +95,11 @@ test.describe("로그인 버튼 위치 (/design-review 발견 4)", () => {
 
     const form = page.locator("form");
     const button = page.getByRole("button", { name: "로그인" });
-    const formBox = await form.boundingBox();
-    const buttonBox = await button.boundingBox();
-    expect(formBox).not.toBeNull();
-    expect(buttonBox).not.toBeNull();
+    const formBox = await visibleBox(form);
+    const buttonBox = await visibleBox(button);
 
-    const formCenterX = formBox!.x + formBox!.width / 2;
-    const buttonCenterX = buttonBox!.x + buttonBox!.width / 2;
+    const formCenterX = formBox.x + formBox.width / 2;
+    const buttonCenterX = buttonBox.x + buttonBox.width / 2;
     expect(Math.abs(formCenterX - buttonCenterX)).toBeLessThanOrEqual(1);
   });
 

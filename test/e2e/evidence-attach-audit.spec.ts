@@ -21,6 +21,7 @@ import { archiveTempRoles, insertTempRole, setupExpenseE2E, submitLineExpense, t
 import { loginPage, makePerson, waitForHydration, type Person } from "./leave-org";
 import { clearEvidence, createIntakeRole, loginAs } from "./helpers/evidence";
 import { measurePhoneRows } from "./helpers/phone-rows";
+import { visibleBox, measureLocator, measurePage } from "./helpers/measure";
 
 // 06.1-06 독립 DOM 감사(실행자가 아닌 별도 에이전트). 판정은 CI=true 프로덕션 빌드의 DOM 실측값으로만 한다(스크린샷 육안 금지).
 // 자격(실제 권한으로 로그인 · 관리자 아님): ① 경영관리 두 키(createIntakeManager) ② ①+expenses.payments ③ 기안 PM ④ evidence.intake만
@@ -61,7 +62,7 @@ const TOKEN_RADII = new Set(["0px", ...[...TOKENS_CSS.matchAll(/--radius-[a-z-]+
 
 // root 아래 요소의 색 · 배경 · 테두리 색 · 서체 · radius 중 토큰 밖 값(자리 포함).
 async function offTokens(page: Page, root: string): Promise<string[]> {
-  const raw = await page.evaluate((selector) => {
+  const raw = await measurePage(page, (selector) => {
     const out: string[] = [];
     const bodyFont = getComputedStyle(document.body).fontFamily;
     for (const scope of document.querySelectorAll(selector)) {
@@ -94,7 +95,7 @@ async function offTokens(page: Page, root: string): Promise<string[]> {
 }
 
 async function docOverflow(page: Page): Promise<[number, number]> {
-  return page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth] as [number, number]);
+  return measurePage(page, () => [document.documentElement.scrollWidth, document.documentElement.clientWidth] as [number, number]);
 }
 
 // 모달 · 시트의 여는 전환(§5 모션)이 끝난 뒤 잰다 — 전환 중 중간 색을 대비 위반으로 읽지 않게(1 · 2차 실행에서 같은 요소가 번갈아 걸렸다).
@@ -110,7 +111,7 @@ async function axe(page: Page): Promise<string[]> {
 }
 
 async function box(locator: Locator): Promise<{ w: number; h: number } | null> {
-  const b = await locator.boundingBox().catch(() => null);
+  const b = await visibleBox(locator).catch(() => null);
   return b ? { w: Math.round(b.width), h: Math.round(b.height) } : null;
 }
 
@@ -349,7 +350,7 @@ test("A 증빙 목록 · PickDialog — ① 경영관리(두 키)", async ({ bro
     }
     if (width >= 1024) {
       // Codex 2회차 후보 1 · 2 확인 — 표 탭 정지 수(§7-3 (아) 1개) · 행 행동 셀 3차 수(§7-3 (차) 셀마다 3차 하나).
-      const tabStops = await page.evaluate(() =>
+      const tabStops = await measurePage(page, () =>
         [...document.querySelectorAll<HTMLElement>("main table a[href], main table button, main table input, main table select, main table textarea, main table [tabindex]")]
           .filter((el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0)
           .map((el) => `${el.tagName.toLowerCase()}«${(el.textContent ?? "").trim().slice(0, 16)}»`),
@@ -358,10 +359,9 @@ test("A 증빙 목록 · PickDialog — ① 경영관리(두 키)", async ({ bro
       record("표 탭 정지 수(§7-3 (카) — 머리글 전체 고르기 1 + 격자 1)", width, role, URL_ALL, { count: tabStops.length, sample: tabStops.slice(0, 6) }, 2, tabStops.length === 2);
       // D-3 판정(오케스트레이터 2026-10-17) — 이 목록 행 행동 셀은 §7-19 RowActions 규칙이 정한다(§7-3 (차) 「셀마다 3차 하나」는 편집 표 문서 행동 열 규칙).
       // 「붙이기」 + 「보관」 둘은 허용하되 보관(삭제류)은 §7-19 · §7-1 772대로 danger 글자(`--status-danger`) · 맨 끝 · 앞 행동과 글자 간격 ≥ `--s-8`.
-      const cell = await rowOf(page, names.open)
+      const cell = await measureLocator(rowOf(page, names.open)
         .locator('[data-ui="row-actions"]')
-        .first()
-        .evaluate((el) => {
+        .first(), (el) => {
           const buttons = [...el.querySelectorAll("button")];
           const root = getComputedStyle(document.documentElement);
           const probe = document.createElement("span");
@@ -549,7 +549,7 @@ async function detachFlow(page: Page, width: number, role: string, url: string, 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel("사유")).toBeVisible();
   await page.waitForTimeout(400);
-  const info = await dialog.evaluate((el) => {
+  const info = await measureLocator(dialog, (el) => {
     const primary = el.querySelector<HTMLElement>('[data-ui="primary-button"]');
     const ids = (primary?.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
     return {
@@ -760,7 +760,7 @@ test("D 자동 떼기 결과 줄 — 반려 문서 종결 모달(③) · 구매 
     await expect(dialog).toBeVisible();
     const line = await dialog.getByText(`붙은 증빙 ${n}건은 증빙 목록으로`, { exact: true }).count();
     record("종결 모달 결과 줄 `붙은 증빙 {n}건은 증빙 목록으로`", width, "③기안PM", url, { n, line }, 1, line === 1);
-    const ov = await dialog.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+    const ov = await measureLocator(dialog, (el) => [el.scrollWidth, el.clientWidth]);
     record("종결 모달 가로 넘침 0", width, "③기안PM", url, ov.join("/"), "scrollWidth <= clientWidth", (ov[0] ?? 0) <= (ov[1] ?? 0));
     if (PHONE(width)) {
       const b = { primary: await box(dialog.locator('[data-ui="primary-button"]').first()), close: await box(dialog.getByRole("button", { name: "닫기" })) };
@@ -793,7 +793,7 @@ test("D 자동 떼기 결과 줄 — 반려 문서 종결 모달(③) · 구매 
     await expect(dialog).toBeVisible();
     const line = await dialog.getByText("붙은 증빙 2건은 증빙 목록으로", { exact: true }).count();
     record("구매 요청 취소 결과 줄 `붙은 증빙 2건은 증빙 목록으로`", width, "구매처리", purl, line, 1, line === 1);
-    const ov = await dialog.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+    const ov = await measureLocator(dialog, (el) => [el.scrollWidth, el.clientWidth]);
     record("구매 요청 취소 창 가로 넘침 0", width, "구매처리", purl, ov.join("/"), "scrollWidth <= clientWidth", (ov[0] ?? 0) <= (ov[1] ?? 0));
     const violations = await axe(pp);
     record("axe 위반(구매 요청 취소 창)", width, "구매처리", purl, violations, "[]", violations.length === 0);

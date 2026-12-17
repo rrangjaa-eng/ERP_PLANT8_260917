@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
 import { test, expect } from "@playwright/test";
+import { measurePage, visibleBox } from "./helpers/measure";
 import { db } from "@/db/client";
 import { purchaseRequests } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
@@ -57,7 +58,7 @@ test.describe("폰 구매 요청 (06-14)", () => {
     await page.goto("/cards/purchases");
     const summary = page.getByRole("region", { name: "합계" });
     await expect(summary).toContainText("합계 (신청됨 · 1건)");
-    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = () => measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(await overflow()).toBeLessThanOrEqual(0);
 
     // 행동 칸은 폰에서 숨어 있다 — 표 안 `요청 취소`는 보이지 않는다.
@@ -79,8 +80,8 @@ test.describe("폰 구매 요청 (06-14)", () => {
     // 시트가 닫힌 뒤 포커스는 `되돌리기`(PC와 같게 — DOM D-2).
     await expect(undo).toBeFocused();
     // 되돌리기 누르는 영역 44px(--touch-min).
-    const box = await undo.boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const box = await visibleBox(undo);
+    expect(box.height).toBeGreaterThanOrEqual(44);
     expect(await overflow()).toBeLessThanOrEqual(0);
 
     // 되돌리기 → 행이 돌아오고 포커스는 그 행(폰은 행동 칸이 숨어 행 탭 자리)으로(DOM D-3a).
@@ -156,7 +157,7 @@ test.describe("폰 구매 요청 (06-14)", () => {
     await panel.getByRole("button", { name: `${ownNumber} 요청 취소` }).click();
     await expect(panel.getByRole("alert")).toHaveText("다른 저장이 먼저 됨 · 새로 고침");
     await expect(panel).toBeVisible();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBe(0);
     await page.context().close();
   });

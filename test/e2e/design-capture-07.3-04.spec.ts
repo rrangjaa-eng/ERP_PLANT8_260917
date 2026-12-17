@@ -4,6 +4,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { VIEWPORTS } from "../../scripts/codex-design-review/lib";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { loginAsAdmin } from "./people-list-helpers";
+import { measurePage } from "./helpers/measure";
 
 // 07.3-04 디자인 검토 증거 — 권한표 본부 조건 표지(기본 상태: 「경영관리본부만」)를 폭마다(375 · 320 · 768 · 1280) 전체 화면 PNG `state-fund-note-default-<폭>.png`와
 // DOM 실측 `measurements-state-fund-note-default.json`으로 DESIGN_CAPTURE_DIR에 남긴다. 폰(<700)은 기본 계급을 고르고 「증빙 등록」 줄까지 내린 목록이다(경로 캡처가 놓치는 상태).
@@ -14,7 +15,7 @@ const OUT_DIR = process.env.DESIGN_CAPTURE_DIR;
 test.skip(!OUT_DIR, "DESIGN_CAPTURE_DIR이 없으면 캡처하지 않는다 — 디자인 검토 증거용(07.3-04)");
 
 async function measure(page: Page, phone: boolean) {
-  return page.evaluate((isPhone) => {
+  return measurePage(page, (isPhone) => {
     const lines = (el: Element) => {
       const range = document.createRange();
       range.selectNodeContents(el);

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { createAccount } from "@/domain/auth/accounts";
 import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
@@ -92,15 +93,12 @@ test.describe("사람 상세 지급 계좌(06.5 D-6505)", () => {
     for (const width of [1280, 375]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/admin/people/${userId}`);
-      const bank = await section(page).locator("dd").first().boundingBox();
-      const number = await section(page).locator('[aria-live="polite"]').boundingBox();
-      const button = await section(page).getByRole("button", { name: "번호 보기" }).boundingBox();
-      expect(bank).not.toBeNull();
-      expect(number).not.toBeNull();
-      expect(button).not.toBeNull();
-      expect(Math.abs(number!.x - bank!.x)).toBeLessThanOrEqual(1);
+      const bank = await visibleBox(section(page).locator("dd").first());
+      const number = await visibleBox(section(page).locator('[aria-live="polite"]'));
+      const button = await visibleBox(section(page).getByRole("button", { name: "번호 보기" }));
+      expect(Math.abs(number.x - bank.x)).toBeLessThanOrEqual(1);
       // 번호 보기는 번호 뒤에 선다(같은 줄이면 오른쪽, 폭이 모자라 내려가면 아래).
-      expect(button!.x > number!.x || button!.y >= number!.y + number!.height - 1).toBe(true);
+      expect(button.x > number.x || button.y >= number.y + number.height - 1).toBe(true);
     }
   });
 

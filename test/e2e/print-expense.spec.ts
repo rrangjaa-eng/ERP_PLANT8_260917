@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { actionLog } from "@/db/schema";
@@ -226,16 +227,16 @@ test.describe("종이 본문", () => {
     const close = page.getByRole("button", { name: "닫기" });
     for (const width of [320, 375, 700, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 });
-      const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
-      const primaryBox = await primary.boundingBox();
-      const closeBox = await close.boundingBox();
+      const clientWidth = await measurePage(page, () => document.documentElement.clientWidth);
+      const primaryBox = await visibleBox(primary);
+      const closeBox = await visibleBox(close);
       if (!primaryBox || !closeBox) throw new Error(`버튼 상자 없음 ${width}`);
       expect(primaryBox.x + primaryBox.width, `1차 오른쪽 ${width}`).toBeLessThanOrEqual(clientWidth + 0.5);
       expect(closeBox.x, `닫기 왼쪽 ${width}`).toBeGreaterThanOrEqual(0);
       expect(await page.evaluate(() => window.scrollX), `scrollX ${width}`).toBe(0);
     }
     await page.setViewportSize({ width: 1280, height: 900 });
-    const sheetWidth = await articleOf(page).evaluate((el) => el.getBoundingClientRect().width);
+    const sheetWidth = await measureLocator(articleOf(page), (el) => el.getBoundingClientRect().width);
     expect(sheetWidth).toBeGreaterThan(793);
     expect(sheetWidth).toBeLessThan(794.5);
 

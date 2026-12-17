@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { measureLocator, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { randomUUID, randomBytes, createCipheriv } from "node:crypto";
@@ -138,14 +139,14 @@ test.describe("거래처 수정 패널 칸 배치 (04.6-11 D14 · M2)", () => {
       const name = form.getByLabel("이름", { exact: true });
       const select = form.getByLabel("기본 증빙 종류");
       await expect(select).toBeVisible();
-      const nameBox = await name.boundingBox();
-      const selectBox = await select.boundingBox();
-      expect(Math.abs(selectBox!.height - nameBox!.height), `select ${selectBox!.height}px · 입력 ${nameBox!.height}px`).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(selectBox!.width - nameBox!.width), "select 폭 = 입력 폭(전폭)").toBeLessThanOrEqual(0.5);
-      const labelBox = await form.locator('label[for="defaultEvidenceType"]').boundingBox();
-      expect(labelBox!.y + labelBox!.height, "라벨이 select 위").toBeLessThanOrEqual(selectBox!.y + 0.5);
-      const accountBox = await form.getByLabel("새 계좌번호").boundingBox();
-      expect(Math.abs(accountBox!.width - nameBox!.width), "계좌번호 칸 폭 = 입력 폭(전폭)").toBeLessThanOrEqual(0.5);
+      const nameBox = await visibleBox(name);
+      const selectBox = await visibleBox(select);
+      expect(Math.abs(selectBox.height - nameBox.height), `select ${selectBox.height}px · 입력 ${nameBox.height}px`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(selectBox.width - nameBox.width), "select 폭 = 입력 폭(전폭)").toBeLessThanOrEqual(0.5);
+      const labelBox = await visibleBox(form.locator('label[for="defaultEvidenceType"]'));
+      expect(labelBox.y + labelBox.height, "라벨이 select 위").toBeLessThanOrEqual(selectBox.y + 0.5);
+      const accountBox = await visibleBox(form.getByLabel("새 계좌번호"));
+      expect(Math.abs(accountBox.width - nameBox.width), "계좌번호 칸 폭 = 입력 폭(전폭)").toBeLessThanOrEqual(0.5);
     } finally {
       await setVendorHidden(SYSTEM_VIEWER, vendor.id, true);
     }
@@ -177,7 +178,7 @@ test.describe("거래처 계좌 칸 정렬 · 해제 실패 줄", () => {
       await expect(error).toBeVisible();
 
       // 머리글 글자 자체의 상자(칸 상자가 아니라) — 칸 오른쪽 안쪽 끝과의 거리를 잰다.
-      const headerGap = await page.getByRole("columnheader", { name: "계좌" }).evaluate((th) => {
+      const headerGap = await measureLocator(page.getByRole("columnheader", { name: "계좌" }), (th) => {
         const range = document.createRange();
         range.selectNodeContents(th);
         const text = range.getBoundingClientRect();
@@ -185,13 +186,13 @@ test.describe("거래처 계좌 칸 정렬 · 해제 실패 줄", () => {
         const padRight = parseFloat(getComputedStyle(th).paddingRight);
         return box.right - padRight - text.right;
       });
-      const masked = await row.getByText("****-**-4455").boundingBox();
-      const button = await row.getByRole("button", { name: "번호 보기" }).boundingBox();
-      const errorBox = await error.boundingBox();
+      const masked = await visibleBox(row.getByText("****-**-4455"));
+      const button = await visibleBox(row.getByRole("button", { name: "번호 보기" }));
+      const errorBox = await visibleBox(error);
       // 머리글 글자가 칸 오른쪽에 붙는다(값과 같은 쪽).
       expect(headerGap, "머리글 글자가 칸 오른쪽 끝에 붙는다").toBeLessThanOrEqual(1);
       // 실패 문구는 번호 · 버튼 줄 아래에 있다.
-      expect(errorBox!.y, "실패 문구가 번호 아래 줄").toBeGreaterThanOrEqual(Math.max(masked!.y + masked!.height, button!.y + button!.height) - 1);
+      expect(errorBox.y, "실패 문구가 번호 아래 줄").toBeGreaterThanOrEqual(Math.max(masked.y + masked.height, button.y + button.height) - 1);
     } finally {
       await setVendorHidden(SYSTEM_VIEWER, vendor.id, true);
     }

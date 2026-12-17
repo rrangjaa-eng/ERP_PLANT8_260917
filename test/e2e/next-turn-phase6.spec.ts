@@ -19,6 +19,7 @@ import { createCardUsageFixture } from "../integration/fixtures/evidence";
 import { loginPage, makePerson, setupLeaveOrg, waitForHydration, type Person } from "./leave-org";
 import { archiveTempRoles, insertTempRole, setupExpenseE2E, type ExpenseE2E, type LineKey } from "./expense-fixture";
 
+import { measureLocator } from "./helpers/measure";
 // 06-23(S19 · UA-611 · O-15): 첫 화면 「내 차례」의 Phase 6 항목. E2E DB는 스펙끼리 초기화 없이 공유한다 — 건수는 시드 전후 상대값으로 본다(E-28).
 // 지급 권한자는 팀 업무 범위로 이 스펙 프로젝트 팀의 문서만 본다(payment-batch.spec.ts 꼴).
 
@@ -105,7 +106,7 @@ type HomeRowProbe = { rowWidth: number; rowHeight: number; why: { x: number; w: 
 
 async function probeHomeRow(page: Page, amountText?: string): Promise<HomeRowProbe> {
   const row = page.getByRole("listitem").filter({ hasText: PAYMENT_DUE }).first();
-  return row.evaluate((li, amount) => {
+  return measureLocator(row, (li, amount) => {
     const why = li.querySelector<HTMLElement>(".why, [class*='why']");
     const amt = li.querySelector<HTMLElement>("[class*='amt']");
     const link = li.querySelector<HTMLElement>("a[href]");

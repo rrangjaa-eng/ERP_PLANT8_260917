@@ -6,6 +6,7 @@ import { onStableSeoulDay } from "./leave-dates";
 import { recordAction } from "@/domain/action-log/record";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 
+import { measurePage } from "./helpers/measure";
 // 04.6 웨이브 5 디자인 검토 결함 고침의 DOM 실측 — 폰 375 · 320. 판정은 계산값으로만 한다(스크린샷 육안 없음).
 
 const D1_PATHS = [
@@ -86,7 +87,7 @@ for (const width of [375, 320]) {
     test(`D-5 /admin/people/roles 제목과 표 사이가 --s-4다 (${width})`, async ({ page }) => {
       await loginAsSysadmin(page);
       await page.goto("/admin/people/roles");
-      const gap = await page.evaluate(() => {
+      const gap = await measurePage(page, () => {
         const title = document.querySelector('[data-ui="screen-title"]');
         const table = document.querySelector("table");
         if (!title || !table) return null;

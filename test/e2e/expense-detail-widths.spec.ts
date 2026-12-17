@@ -3,6 +3,7 @@ import { createExpenseFromLines } from "@/domain/expenses";
 import { attachEvidence } from "../integration/fixtures/expenses";
 import { loginPage, waitForHydration } from "./leave-org";
 import { setupExpenseE2E } from "./expense-fixture";
+import { measurePage } from "./helpers/measure";
 
 // 07-28 폭 실측(INV-DEC:25 「폰에서도 펼침」 · SC-02 ④): 375 · 320 · 768 · 1280 폭에서 `상세` 칸이 접힌 영역(details/summary · hidden · aria-hidden) 밖에 있고,
 // 칸 아래 `상세 · 입력`이 잘리지 않으며(스크롤 폭 ≤ 칸 폭, 칸 오른쪽 ≤ 화면 폭), 페이지에 가로 스크롤이 없다. DOM 값으로만 판정한다(스크린샷 육안 없음).
@@ -15,7 +16,7 @@ const WIDTHS = [
 ] as const;
 
 async function measure(page: Page) {
-  return page.evaluate(() => {
+  return measurePage(page, () => {
     const note = document.getElementById("note");
     const error = document.getElementById("note-error");
     if (!note) return null;

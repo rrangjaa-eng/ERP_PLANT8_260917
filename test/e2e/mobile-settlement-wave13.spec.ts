@@ -2,6 +2,7 @@ import { test, expect, type Browser, type Locator, type Page } from "@playwright
 import { loginPage, waitForHydration, type Person } from "./leave-org";
 import { moveToInProgressE2E, setupSettlementE2E, submitSettlementE2E } from "./settlement-fixture";
 import { setupExpenseE2E, submitLineExpense } from "./expense-fixture";
+import { measurePage } from "./helpers/measure";
 
 // 05-11 웨이브 13 화면 검토(D1–D3) 고침의 DOM 실측 — 판정은 계산값으로만 한다(스크린샷 육안 없음).
 
@@ -73,7 +74,7 @@ for (const width of [375, 320]) {
     await expect(approve).toHaveAttribute("aria-disabled", "true");
     const reasonId = await approve.getAttribute("aria-describedby");
     expect(reasonId).toBeTruthy();
-    const geometry = await ceo.evaluate(
+    const geometry = await measurePage(ceo,
       ({ id }) => {
         const reason = document.getElementById(id);
         const button = [...document.querySelectorAll("dialog[open] button")].find((element) => element.getAttribute("aria-describedby") === id);

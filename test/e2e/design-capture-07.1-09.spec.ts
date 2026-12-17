@@ -9,6 +9,7 @@ import { countLines, VIEWPORTS } from "../../scripts/codex-design-review/lib";
 import { createIntakeManager, insertRecordFixture, setRecordVisibilityFixture } from "../integration/fixtures/evidence";
 import { setupExpenseE2E, submitLineExpense } from "./expense-fixture";
 import { loginPage, waitForHydration } from "./leave-org";
+import { visibleBox, measureLocator, measurePage } from "./helpers/measure";
 
 // 07.1-09 디자인 검토 증거(최종 검토 F4): Codex 경로 캡처는 화면을 열자마자 찍어 증빙 고르기 대화상자와 로그인 사용자별 필터 줄에 닿지 못한다.
 // 이 스펙이 그 상태에 닿은 뒤 폭마다(375 · 320 · 768 · 1280) 전체 화면 PNG `state-<이름>-<폭>.png`와 DOM 표 `measurements-state-<이름>.json`을 DESIGN_CAPTURE_DIR에 남긴다.
@@ -22,13 +23,13 @@ test.skip(!OUT_DIR, "DESIGN_CAPTURE_DIR이 없으면 캡처하지 않는다 — 
 type Surface = { absent: true } | { absent: false; box: { x: number; y: number; width: number; height: number }; titleLines: number | null };
 
 async function measureState(page: Page, width: number, surface: Locator | null, titleOf: ((surface: Locator) => Locator) | null) {
-  const page_ = await page.evaluate(() => ({ innerWidth: window.innerWidth, innerHeight: window.innerHeight, scrollWidth: document.documentElement.scrollWidth }));
+  const page_ = await measurePage(page, () => ({ innerWidth: window.innerWidth, innerHeight: window.innerHeight, scrollWidth: document.documentElement.scrollWidth }));
   let found: Surface = { absent: true };
   if (surface && (await surface.count()) > 0 && (await surface.first().isVisible())) {
-    const box = await surface.first().boundingBox();
+    const box = await visibleBox(surface.first());
     const title = titleOf ? titleOf(surface.first()) : null;
     const rects = title
-      ? await title.evaluate((node) => {
+      ? await measureLocator(title, (node) => {
           const range = document.createRange();
           range.selectNodeContents(node);
           return [...range.getClientRects()].filter((rect) => rect.width > 0).map((rect): [number, number] => [rect.top, rect.bottom]);
@@ -106,7 +107,7 @@ test.describe("07.1-09 디자인 검토 증거 캡처", () => {
       await waitForHydration(form.getByRole("combobox", { name: "상태" }));
       await capture(page, "list-filter", viewport.width);
       // #320 B-2: 칸마다 래퍼 · 라벨 글자 · 조작 칸(select/체크박스)의 위·아래 변과 가운데 — `내 것만` 라벨이 이웃 칸과 어긋나는지 DOM 값으로 판정한다.
-      const cells = await form.evaluate((node) =>
+      const cells = await measureLocator(form, (node) =>
         [...node.children].map((cell) => {
           const box = (el: Element | null) => {
             if (!el) return null;

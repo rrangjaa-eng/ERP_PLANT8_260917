@@ -20,6 +20,7 @@ import { attachEvidence } from "@/test/integration/fixtures/expenses";
 import { archiveTempRoles, insertTempRole, setupExpenseE2E, submitLineExpense, type ExpenseE2E } from "./expense-fixture";
 import { loginPage, makePerson, waitForHydration, type Person } from "./leave-org";
 import { clearEvidence, holdServerAction, loginAs } from "./helpers/evidence";
+import { visibleBox, measureLocator, measurePage } from "./helpers/measure";
 
 // 06.1-08 독립 DOM 감사(실행자가 아닌 별도 에이전트). 판정은 CI=true 프로덕션 빌드의 DOM 실측값으로만 한다(스크린샷 육안 금지).
 // 케이스마다 증빙 표를 비우고 자기 자료를 만든다(케이스끼리 기대지 않는다 — 06.1-06 감사 스펙 A/B 흔들림의 교훈).
@@ -59,7 +60,7 @@ const TOKEN_COLORS = new Set([
 const TOKEN_RADII = new Set(["0px", ...[...TOKENS_CSS.matchAll(/--radius-[a-z-]+:\s*([0-9.]+px)/g)].map((m) => m[1] ?? "")]);
 
 async function offTokens(page: Page, root: string): Promise<string[]> {
-  const raw = await page.evaluate((selector) => {
+  const raw = await measurePage(page, (selector) => {
     const out: string[] = [];
     const bodyFont = getComputedStyle(document.body).fontFamily;
     for (const scope of document.querySelectorAll(selector)) {
@@ -90,7 +91,7 @@ async function offTokens(page: Page, root: string): Promise<string[]> {
 }
 
 async function docOverflow(page: Page): Promise<[number, number]> {
-  return page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth] as [number, number]);
+  return measurePage(page, () => [document.documentElement.scrollWidth, document.documentElement.clientWidth] as [number, number]);
 }
 
 // 여는 전환(§5)이 끝난 뒤 잰다.
@@ -109,7 +110,7 @@ async function axe(page: Page, include?: string): Promise<string[]> {
 }
 
 async function box(locator: Locator): Promise<{ x: number; y: number; w: number; h: number } | null> {
-  const b = await locator.boundingBox().catch(() => null);
+  const b = await visibleBox(locator).catch(() => null);
   return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) } : null;
 }
 const big = (b: { w: number; h: number } | null) => !!b && b.w >= 44 && b.h >= 44;
@@ -123,7 +124,7 @@ async function activeDescription(page: Page): Promise<string> {
 }
 
 async function lockLines(page: Page): Promise<string[]> {
-  return page.evaluate((source) => {
+  return measurePage(page, (source) => {
     const re = new RegExp(source);
     return [...document.querySelectorAll("main *")].filter((el) => el.children.length === 0 && el.getClientRects().length > 0 && re.test((el.textContent ?? "").trim())).map((el) => (el.textContent ?? "").trim());
   }, LOCK_RE.source);
@@ -137,7 +138,7 @@ const pickDialog = (page: Page) => page.getByRole("dialog", { name: "증빙 고�
 // 「증빙」 섹션(트리거를 품은 블록)과 폼 · 고정 행동 줄의 자리 — 폼 분기에서 섹션을 폼 위로 옮긴 배치(편차 4)를 잰다.
 async function layoutFacts(page: Page): Promise<{ order: string[]; trigger: { top: number; bottom: number } | null; bar: { top: number; bottom: number; position: string } | null; hit: string | null; hitAfterScroll: string | null }> {
   await page.evaluate(() => window.scrollTo(0, 0));
-  return page.evaluate(() => {
+  return measurePage(page, () => {
     const trigger = document.querySelector<HTMLElement>("[data-evidence-pick]");
     const bar = document.querySelector<HTMLElement>("[data-testid='expense-form-actions']");
     const kids = [...(document.querySelector("main")?.querySelectorAll("[data-evidence-pick], table[aria-label], table caption, label, dt, [data-testid='expense-form-actions'], form") ?? [])];
@@ -210,7 +211,7 @@ async function measureDialog(page: Page, width: number, role: string, url: strin
   await expect(dialog.getByRole("option").first()).toBeVisible({ timeout: 15_000 }).catch(() => undefined);
   const focused = await activeDescription(page);
   record("S5 열림 직후 포커스 = 검색 칸", width, role, url, focused, "input«거래처 · 금액»", focused.startsWith("input«거래처 · 금액»"));
-  const struct = await dialog.evaluate((el) => {
+  const struct = await measureLocator(dialog, (el) => {
     const list = el.querySelector("[role=listbox]");
     const options = [...el.querySelectorAll("[role=option]")];
     const primary = el.querySelectorAll<HTMLElement>('[data-ui="primary-button"]');
@@ -272,7 +273,7 @@ async function measureDialog(page: Page, width: number, role: string, url: strin
   }
   if (width === 320) record("S5 320 행 줄 수 ≤ 3", width, role, url, struct.maxRowLines, "≤ 3", struct.maxRowLines <= 3);
   if (PHONE(width)) {
-    const bar = await dialog.evaluate((el) => {
+    const bar = await measureLocator(dialog, (el) => {
       const primary = el.querySelector<HTMLElement>('[data-ui="primary-button"]');
       const secondary = [...el.querySelectorAll<HTMLElement>("button")].find((b) => /^취소/.test((b.textContent ?? "").trim()));
       const close = el.querySelector<HTMLElement>("button[aria-label='닫기']");
@@ -784,7 +785,7 @@ test("P5 구매 요청 목록 — 작성자 PC · 폰 시트 · ?status=전체 �
         const sheet = page.getByRole("dialog", { name: item });
         await expect(sheet).toBeVisible();
         await page.waitForTimeout(500);
-        const facts = await sheet.evaluate((el) => {
+        const facts = await measureLocator(sheet, (el) => {
           const root = getComputedStyle(document.documentElement);
           const probe = document.createElement("span");
           probe.style.display = "inline-block";

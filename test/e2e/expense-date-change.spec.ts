@@ -14,6 +14,7 @@ import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
 import { loginPage, makePerson, type Person } from "./leave-org";
 import { archiveTempRoles, insertTempRole, setupExpenseE2E, type ExpenseE2E } from "./expense-fixture";
 import { approvedDoc, payTargetsUrl } from "./pay-schedule-e2e";
+import { measurePage } from "./helpers/measure";
 
 // 07.2-18 S16(X4 · D-7290~D-7296): 승인 뒤 희망 지급일 변경 요청 — 기안자 입구 · 요청 화면 · 대기 줄 · 철회 / 경영관리 처리 줄 · 승인 토스트 `되돌리기` ·
 // 거절 창 · 이력 표 · 지급 대상 행 아래 줄 · 계급별 입구 노출 · 320 가로 넘침. 화면 검증 재료로 4폭 캡처를 test-results/07.2-18/에 남긴다.
@@ -65,7 +66,7 @@ function kvValue(page: Page, label: string): Locator {
 }
 
 async function noOverflow(page: Page): Promise<void> {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 }
 

@@ -4,6 +4,7 @@ import { loginAsAdmin } from "./people-list-helpers";
 import { setupExpenseE2E, archiveTempRoles } from "./expense-fixture";
 import { makeTeamPayer, payCalendar, payTargetsUrl, pushedDoc, targetsGrid } from "./pay-schedule-e2e";
 
+import { measureLocator } from "./helpers/measure";
 // 07.1-18 Task 1 (W1 머리글 · S3) — 머리글 높이는 글자가 정한다. 선택 열(체크박스 머리글)이 있어도 없어도 같다.
 // 한 줄 머리글 표(지급 대상 보기 · 목록 보기)는 `thead tr` ≤ 47(1280 · 1024 · 768 · 700), 머리글이 줄바꿈하는 표(/admin/people 768)는
 // 가장 높은 th 글자 상자 + 그 th 위아래 padding · 테두리 + 1px 이하다(머리글 글자 크기 · 칸 폭을 줄여 맞추지 않는다).
@@ -13,7 +14,7 @@ test.afterAll(archiveTempRoles);
 const WIDTHS = [1280, 1024, 768, 700] as const;
 
 async function headerHeight(page: Page, table: string): Promise<{ trHeight: number; selectLabelMinHeight: string | null; lineCounts: number[] }> {
-  return page.locator(table).first().evaluate((node) => {
+  return measureLocator(page.locator(table).first(), (node) => {
     const tr = node.querySelector("thead tr") as HTMLElement;
     const label = node.querySelector("thead label");
     const lines = [...tr.querySelectorAll("th")]
@@ -65,7 +66,7 @@ test("/admin/people 768 — 머리글이 줄바꿈해도 thead tr 높이는 가�
   await loginAsAdmin(page);
   await page.setViewportSize({ width: 768, height: 900 });
   await page.goto("/admin/people");
-  const measured = await page.locator("table").first().evaluate((table) => {
+  const measured = await measureLocator(page.locator("table").first(), (table) => {
     const tr = table.querySelector("thead tr") as HTMLElement;
     const ths = [...tr.querySelectorAll("th")].filter((th) => getComputedStyle(th).display !== "none") as HTMLElement[];
     const perTh = ths.map((th) => {

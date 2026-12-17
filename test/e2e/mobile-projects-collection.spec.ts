@@ -11,6 +11,7 @@ import { insertTempRole } from "./temp-roles";
 import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { createProject } from "@/domain/projects";
 import { addDays, kstToday } from "@/lib/kst-date";
+import { measureLocator, measurePage } from "./helpers/measure";
 
 // 07-22(U15 · SC-20) — 폰(375)은 상태 칸 둘째 줄이 숨으므로 같은 한 값(종료일 지남 > 수금 지연)을 접힌 줄 기간 뒤 ` · `에 둔다.
 
@@ -82,7 +83,7 @@ test("폰 접힌 줄 기간 뒤에 상태 2행 한 값 — 지연이면 수금 �
   await expect(ended.getByText("수금 지연", { exact: true })).toHaveCount(0);
 
   // 가로 넘침 없음.
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await measurePage(page, () => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 // 07.1-18 게이트 2차 — 접힌 줄은 한 줄로 잘리므로 경고(종료일 지남 · 수금 지연)는 줄 맨 앞에 와야 긴 클라이언트 이름에 밀려 잘리지 않는다.
@@ -101,7 +102,7 @@ for (const width of [375, 320] as const) {
     const folded = group.locator("tr").nth(1);
     const warning = folded.getByText("종료일 지남", { exact: true });
     await expect(warning).toBeVisible();
-    const box = await warning.evaluate((el) => {
+    const box = await measureLocator(warning, (el) => {
       const clip = el.closest("[data-cell-text]")!.getBoundingClientRect();
       const rect = el.getBoundingClientRect();
       return { top: rect.top, bottom: rect.bottom, right: rect.right, clipTop: clip.top, clipBottom: clip.bottom, clipRight: clip.right, text: el.textContent };
@@ -120,6 +121,6 @@ for (const width of [375, 320] as const) {
       return { actual: getComputedStyle(el).color, expected };
     });
     expect(colors.actual, "경고 색 = --status-warning").toBe(colors.expected);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await measurePage(page, () => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }

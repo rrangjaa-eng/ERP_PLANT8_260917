@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 
@@ -32,10 +33,9 @@ test.describe("폰 375 시스템 상태 목록 (02-08 Task 1)", () => {
 
     await page.goto("/admin/system-status");
     const firstDt = page.locator("main dt").first();
-    const box = await firstDt.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThanOrEqual(83);
-    expect(box!.width).toBeLessThanOrEqual(85);
+    const box = await visibleBox(firstDt);
+    expect(box.width).toBeGreaterThanOrEqual(83);
+    expect(box.width).toBeLessThanOrEqual(85);
   });
 });
 
@@ -85,14 +85,12 @@ test.describe("폰 375 설정 체크박스 터치 목표 (F-05)", () => {
     expect(count).toBeGreaterThan(0);
 
     for (let i = 0; i < count; i += 1) {
-      const labelBox = await checkboxLabels.nth(i).boundingBox();
-      expect(labelBox).not.toBeNull();
-      expect(labelBox!.height).toBeGreaterThanOrEqual(44);
+      const labelBox = await visibleBox(checkboxLabels.nth(i));
+      expect(labelBox.height).toBeGreaterThanOrEqual(44);
 
-      const checkboxBox = await checkboxLabels.nth(i).locator('input[type="checkbox"]').boundingBox();
-      expect(checkboxBox).not.toBeNull();
-      expect(checkboxBox!.width).toBeCloseTo(20, 0);
-      expect(checkboxBox!.height).toBeCloseTo(20, 0);
+      const checkboxBox = await visibleBox(checkboxLabels.nth(i).locator('input[type="checkbox"]'));
+      expect(checkboxBox.width).toBeCloseTo(20, 0);
+      expect(checkboxBox.height).toBeCloseTo(20, 0);
     }
   });
 });

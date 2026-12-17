@@ -19,6 +19,7 @@ import { firstSelectableSubcategory } from "@/test/support/quote-subcategory";
 import { loginPage, makePerson, waitForHydration, type Person } from "./leave-org";
 import { insertTempRole, setupExpenseE2E, submitLineExpense } from "./expense-fixture";
 import { E2E_ONLINE_VENDOR_NAME, enableOnlineVendorSetting } from "./online-vendor";
+import { visibleBox, measureLocator } from "./helpers/measure";
 
 // 06-25(EVID-01 카드 몫 · UI-SPEC S7 · S8 · S9 · S13): 카드 전표 — 수정 패널 `증빙` 줄 · 새 건 첫 저장 · S13 첨부 없음 · 폰 사진 축소.
 // 사람 · 팀 · 카드는 도메인 함수로 만든다. 업로드는 05 테스트 모드(브라우저 → 서명 PUT → 완료 통보)를 그대로 지난다.
@@ -482,7 +483,7 @@ test.describe("카드 전표 (06-25 DOM 감사 후 수정)", () => {
     for (const width of [1280, 375, 320]) {
       await page.setViewportSize({ width, height: 800 });
       const name = row.locator("span[id]").first();
-      const measure = await name.evaluate((element: HTMLElement) => {
+      const measure = await measureLocator(name, (element: HTMLElement) => {
         const style = getComputedStyle(element);
         const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5;
         return { title: element.getAttribute("title"), whiteSpace: style.whiteSpace, textOverflow: style.textOverflow, height: element.getBoundingClientRect().height, lineHeight, text: element.textContent };
@@ -492,8 +493,8 @@ test.describe("카드 전표 (06-25 DOM 감사 후 수정)", () => {
       expect(measure.whiteSpace).toBe("nowrap");
       expect(measure.textOverflow).toBe("ellipsis");
       expect(measure.height).toBeLessThan(measure.lineHeight * 1.5);
-      const remove = await row.getByRole("button", { name: "삭제" }).boundingBox();
-      const rowBox = await row.boundingBox();
+      const remove = await visibleBox(row.getByRole("button", { name: "삭제" }));
+      const rowBox = await visibleBox(row);
       expect(remove && rowBox && remove.x + remove.width <= rowBox.x + rowBox.width + 0.5).toBe(true);
     }
     await page.context().close();

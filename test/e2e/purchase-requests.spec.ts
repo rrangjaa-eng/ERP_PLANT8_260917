@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
 import { test, expect, type Browser, type Page } from "@playwright/test";
+import { measurePage, visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { corpCardUsages, projects, purchaseRequests, quoteLines } from "@/db/schema";
@@ -301,10 +302,10 @@ test.describe("구매 요청 신청 (06-08)", () => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto("/cards/purchases");
       await expect(page.getByRole("link", { name: `${longName} 링크 열기` })).toBeVisible();
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, `scrollWidth 초과 @${width}`).toBeLessThanOrEqual(0);
-      const box = await page.getByRole("link", { name: `${longName} 링크 열기` }).boundingBox();
-      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+      const box = await visibleBox(page.getByRole("link", { name: `${longName} 링크 열기` }));
+      expect(box.width).toBeGreaterThanOrEqual(44);
       await expect(page.locator(`[title="${longName}"]`).first()).toHaveCount(1);
     }
     await page.context().close();
@@ -339,9 +340,9 @@ test.describe("구매 요청 신청 (06-08)", () => {
     const rel = (await icon.getAttribute("rel")) ?? "";
     expect(rel).toContain("noopener");
     expect(rel).toContain("noreferrer");
-    const box = await icon.boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const box = await visibleBox(icon);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
     await page.context().close();
   });
 
@@ -574,7 +575,7 @@ test.describe("구매 완료 (06-12)", () => {
         await page.goto(path);
         // 07.1-18 — 폰에서는 주 행 셀 아래 줄이 숨고 같은 글자가 접힌 줄에 선다 — 보이는 첫 글자를 본다.
         await expect(page.getByText("USD 100.00", { exact: false }).filter({ visible: true }).first()).toBeVisible();
-        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(overflow, `scrollWidth 초과 ${path} @${width}`).toBeLessThanOrEqual(0);
       }
     }

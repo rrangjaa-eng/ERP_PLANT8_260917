@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { createAccount } from "@/domain/auth/accounts";
@@ -32,9 +33,7 @@ test.beforeAll(async () => {
 
 async function box(locator: Locator, label: string) {
   await expect(locator, label).toBeVisible();
-  const b = await locator.boundingBox();
-  if (!b) throw new Error(`${label}: bounding box 없음`);
-  return b;
+  return visibleBox(locator);
 }
 
 // 편집 행(열린 form)의 입력 둘 · 버튼 둘. 값 입력은 사람 상세 = 팀 select, 부가세율 = number.
@@ -115,7 +114,7 @@ test.describe("§7-14 이력 목록 터치 목표 — 폰 3차 44 · 편집 행 
 // 04.6 최종 DOM 감사 D1: 폰 320에서 값 칸에 긴 팀 이름이 있으면 날짜 칸(「2026-01-01」)이 하이픈에서 꺾이고
 // 「동작」 머리글이 두 줄로 쪼개졌다. 날짜·짧은 낱말 머리글은 어떤 폭에서도 한 줄이어야 한다(SYSTEM §2-4). 값 칸이 줄바꿈을 맡는 건 괜찮다.
 async function lineCount(locator: Locator): Promise<number> {
-  return locator.evaluate((element) => {
+  return measureLocator(locator, (element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
     return new Set(Array.from(range.getClientRects()).map((rect) => Math.round(rect.top))).size;
@@ -156,7 +155,7 @@ test.describe("§7-14 이력 목록 — 폰 320 긴 팀 이름에서도 날짜 �
         expect.soft(await lineCount(table.locator("thead th", { hasText: new RegExp(`^${name}$`) })), `머리글 ${name} 줄 수`).toBe(1);
       }
 
-      const overflow = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+      const overflow = await measurePage(page, () => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
       expect(overflow.scroll, "문서 가로 넘침").toBeLessThanOrEqual(overflow.client);
     });
   }
@@ -171,7 +170,7 @@ test.describe("§7-14 이력 목록 — 표 면 (07.1-18 PA8)", () => {
       await page.goto(`/admin/settings?group=${encodeURIComponent("세율")}`);
       const tables = page.locator("main table");
       await expect(tables.first()).toBeVisible();
-      const surfaces = await page.evaluate(() => {
+      const surfaces = await measurePage(page, () => {
         const probe = document.createElement("div");
         probe.style.cssText = "background: var(--surface-base); border-radius: var(--radius-surface);";
         document.body.append(probe);

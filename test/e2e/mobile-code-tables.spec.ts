@@ -4,6 +4,7 @@ import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { loginAsSysadmin, tokenNumber } from "./row-actions-helpers";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { insertCodeItem, listCodeItems, setCodeItemActive } from "@/repositories/code-tables";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 
 // §3 터치 목표: 폰에서 모든 행동 요소 최소 44×44. code-tables.module.css의
 // .toggle은 밑줄 링크라 글자 줄 높이(20px 안팎)로 찌그러져 있다 — 공유
@@ -26,13 +27,12 @@ test.describe("폰 375 /admin/code-tables 터치 목표 (§3)", () => {
     ];
 
     for (const target of targets) {
-      const box = await target.boundingBox();
-      expect(box).not.toBeNull();
-      expect(box!.width).toBeGreaterThanOrEqual(44);
-      expect(box!.height).toBeGreaterThanOrEqual(44);
+      const box = await visibleBox(target);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
     }
 
-    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    const { scrollWidth, clientWidth } = await measurePage(page, () => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     }));
@@ -91,12 +91,10 @@ test.describe("폰 375 /admin/code-tables 설명 접힌 줄 (S14 overflow)", () 
     await expect(nameText).toBeVisible();
 
     // P2: 설명은 이름 칸 아래 줄에 있고, 행 폭 전체를 쓴다.
-    const nameBox = await nameText.boundingBox();
-    const descriptionBox = await descriptionText.boundingBox();
-    expect(nameBox).not.toBeNull();
-    expect(descriptionBox).not.toBeNull();
-    expect(descriptionBox!.y).toBeGreaterThanOrEqual(nameBox!.y + nameBox!.height);
-    expect(descriptionBox!.width).toBeGreaterThan(nameBox!.width);
+    const nameBox = await visibleBox(nameText);
+    const descriptionBox = await visibleBox(descriptionText);
+    expect(descriptionBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height);
+    expect(descriptionBox.width).toBeGreaterThan(nameBox.width);
 
     // P3: 값·정렬 열(머리글과 칸)이 숨는다. P1 머리글(이름·상태·동작)이 보이는 것부터 확인해 표 역할이 살아 있음을 고정한다.
     // 04.6-15 Q4 A · SYSTEM 876 — 동작 열은 폰에서도 P1로 보이고 두 버튼은 44px 이상이다(편집 칸 · 추가 행만 폰에 없다).
@@ -104,15 +102,15 @@ test.describe("폰 375 /admin/code-tables 설명 접힌 줄 (S14 overflow)", () 
       await expect(page.getByRole("columnheader", { name: header, exact: true })).toBeVisible();
     }
     for (const button of await page.locator("tbody button").filter({ visible: true }).all()) {
-      const box = await button.boundingBox();
-      expect(box!.height).toBeGreaterThanOrEqual(44);
+      const box = await visibleBox(button);
+      expect(box.height).toBeGreaterThanOrEqual(44);
     }
     for (const header of ["값", "설명", "정렬"]) {
       await expect(page.getByRole("columnheader", { name: header, exact: true })).toBeHidden();
     }
     await expect(page.getByText(value, { exact: true })).toBeHidden();
 
-    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    const { scrollWidth, clientWidth } = await measurePage(page, () => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     }));
@@ -131,7 +129,7 @@ const CLS_INIT = `
 `;
 
 async function textGap(row: Locator): Promise<{ gap: number; sameLine: boolean }> {
-  return row.evaluate((tr) => {
+  return measureLocator(row, (tr) => {
     const textBox = (button: Element): DOMRect => {
       const range = document.createRange();
       // 05-15 — 쉬는 버튼은 보이지 않는 「…」 자리(.pendingSlot)를 라벨 뒤에 둔다. 글자 상자는 라벨 span만 잰다.
@@ -155,12 +153,12 @@ async function assertOneLine(page: Page, tableKey: string): Promise<number> {
   expect(count, `${tableKey} 삭제가 보이는 행`).toBeGreaterThan(0);
   for (let index = 0; index < count; index += 1) {
     const row = rows.nth(index);
-    const toggle = await row.getByRole("button", { name: /^(비활성화|활성화)$/ }).boundingBox();
-    const remove = await row.getByRole("button", { name: "삭제" }).boundingBox();
+    const toggle = await visibleBox(row.getByRole("button", { name: /^(비활성화|활성화)$/ }));
+    const remove = await visibleBox(row.getByRole("button", { name: "삭제" }));
     expect(toggle, `${tableKey} ${index}행 토글 상자`).not.toBeNull();
     expect(remove, `${tableKey} ${index}행 삭제 상자`).not.toBeNull();
-    expect(Math.abs(remove!.y - toggle!.y), `${tableKey} ${index}행 삭제와 토글이 한 줄(Δy)`).toBeLessThan(1);
-    expect(remove!.x, `${tableKey} ${index}행 삭제는 토글 오른쪽`).toBeGreaterThan(toggle!.x + toggle!.width - 0.5);
+    expect(Math.abs(remove.y - toggle.y), `${tableKey} ${index}행 삭제와 토글이 한 줄(Δy)`).toBeLessThan(1);
+    expect(remove.x, `${tableKey} ${index}행 삭제는 토글 오른쪽`).toBeGreaterThan(toggle.x + toggle.width - 0.5);
   }
   return count;
 }
@@ -187,7 +185,7 @@ test.describe("폰 320 /admin/code-tables 동작 칸 줄바꿈 (W7 O1)", () => {
     await page.goto("/admin/code-tables?tableKey=evidence_type");
     await page.evaluate(() => document.fonts.ready);
     for (const label of ["세금계산서", "현금영수증"]) {
-      const lines = await page.locator("tbody tr > :is(td, th)").filter({ visible: true, hasText: new RegExp(`^${label}$`) }).first().evaluate((cell) => {
+      const lines = await measureLocator(page.locator("tbody tr > :is(td, th)").filter({ visible: true, hasText: new RegExp(`^${label}$`) }).first(), (cell) => {
         // 글자 노드의 줄 상자만 센다(감싼 div 상자는 빼고).
         const tops = new Set<number>();
         const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
@@ -249,16 +247,14 @@ test.describe("폰 320 /admin/code-tables 동작 칸 줄바꿈 (W7 O1)", () => {
       const cls = await fresh.evaluate(() => (window as unknown as { __cls: number }).__cls);
       console.log(`CLS ${width}: ${cls}`);
       const longRow = fresh.locator("tbody tr").filter({ hasText: label }).first();
-      const toggle = await longRow.getByRole("button", { name: /^(비활성화|활성화)$/ }).boundingBox();
-      const remove = await longRow.getByRole("button", { name: "삭제" }).boundingBox();
-      console.log(`long row height ${width}: ${(await longRow.boundingBox())?.height}`);
-      expect(toggle).not.toBeNull();
-      expect(remove).not.toBeNull();
+      const toggle = await visibleBox(longRow.getByRole("button", { name: /^(비활성화|활성화)$/ }));
+      const remove = await visibleBox(longRow.getByRole("button", { name: "삭제" }));
+      console.log(`long row height ${width}: ${(await visibleBox(longRow)).height}`);
       // 긴 이름 행은 동작 칸이 좁아져 두 줄이 될 수 있다(사용자 결정은 보통 행) — 줄바꿈되면 들여쓰지 않는다.
-      if (Math.abs(remove!.y - toggle!.y) >= 1) {
-        expect(Math.abs(remove!.x - toggle!.x), `${width} 줄바꿈 시 삭제 x · 토글 x`).toBeLessThanOrEqual(0.5);
+      if (Math.abs(remove.y - toggle.y) >= 1) {
+        expect(Math.abs(remove.x - toggle.x), `${width} 줄바꿈 시 삭제 x · 토글 x`).toBeLessThanOrEqual(0.5);
       }
-      const overflow = await fresh.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+      const overflow = await measurePage(fresh, () => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
       expect(overflow.s, `${width} 가로 넘침`).toBeLessThanOrEqual(overflow.c);
       expect(cls, `${width} CLS`).toBeLessThan(0.1);
       await context.close();

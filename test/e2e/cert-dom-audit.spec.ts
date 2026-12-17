@@ -9,6 +9,7 @@ import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { insertRole, setRoleArchived } from "@/repositories/roles";
 import { createFixtureUser } from "./fixtures";
 import { createCertEvent, seedIpSubmissionsForTest, seedSubmittedCert, setCertPrizeValueForTest } from "./helpers/cert";
+import { visibleBox, measureLocator, measurePage } from "./helpers/measure";
 
 // 04.3-13 Task 2 — 독립 DOM 감사(데스크톱). 스크린샷 육안 판정 없이 DOM 수치(scrollWidth/clientWidth · getBoundingClientRect ·
 // aria 속성 · PDF 쪽수)로만 판정한다. 요청을 늦추는 항목은 서버 액션 POST를 route에서 붙잡아 진행 중 상태를 잰다.
@@ -65,7 +66,7 @@ function record(label: string, value: unknown): void {
 }
 
 async function docOverflow(page: Page): Promise<{ vw: number; sw: number }> {
-  return page.evaluate(() => ({ vw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth }));
+  return measurePage(page, () => ({ vw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth }));
 }
 
 async function expectDocFits(page: Page, width: number, label: string): Promise<void> {
@@ -76,7 +77,7 @@ async function expectDocFits(page: Page, width: number, label: string): Promise<
 }
 
 async function scrollFits(locator: Locator, label: string): Promise<void> {
-  const m = await locator.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
+  const m = await measureLocator(locator, (el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
   record(label, m);
   expect(m.sw, `${label} — scrollWidth`).toBeLessThanOrEqual(m.cw);
 }
@@ -181,7 +182,7 @@ test("I′2 옆 패널(오른쪽 480) — 목록 표가 밀리지 않는다 · �
   const primary = page.getByRole("link", { name: "QR 생성 신청" });
   await expect(primary).toBeVisible();
   const table = page.locator("table").first();
-  const before = await table.boundingBox();
+  const before = await visibleBox(table);
 
   await primary.click();
   await expect(page).toHaveURL(/\/certs\/events\?new=1$/);
@@ -189,15 +190,15 @@ test("I′2 옆 패널(오른쪽 480) — 목록 표가 밀리지 않는다 · �
   await expect(panel).toBeVisible();
   // 04.6-04: 열림 모션(--dur-sheet 200ms)이 끝난 뒤에 잰다.
   await expect.poll(() => panel.evaluate((el) => el.getAnimations().length)).toBe(0);
-  const after = await table.boundingBox();
+  const after = await visibleBox(table);
   record("I′2 목록 표 열기 전·후", { before, after });
-  expect(after?.x, "I′2 — 목록 표 x").toBe(before?.x);
-  expect(after?.y, "I′2 — 목록 표 y").toBe(before?.y);
-  expect(after?.width, "I′2 — 목록 표 너비").toBe(before?.width);
-  const panelBox = await panel.boundingBox();
+  expect(after.x, "I′2 — 목록 표 x").toBe(before.x);
+  expect(after.y, "I′2 — 목록 표 y").toBe(before.y);
+  expect(after.width, "I′2 — 목록 표 너비").toBe(before.width);
+  const panelBox = await visibleBox(panel);
   record("I′2 패널", panelBox);
-  expect(panelBox?.width, "I′2 — 패널 너비").toBe(480);
-  expect((panelBox?.x ?? 0) + (panelBox?.width ?? 0), "I′2 — 패널 오른쪽 끝 = 뷰포트").toBe(1280);
+  expect(panelBox.width, "I′2 — 패널 너비").toBe(480);
+  expect(panelBox.x + panelBox.width, "I′2 — 패널 오른쪽 끝 = 뷰포트").toBe(1280);
 
   await panel.getByLabel("행사 이름").fill(`감사 신청-${randomUUID().slice(0, 8)}`);
   await panel.getByLabel("당첨일").fill(kstToday());
@@ -235,7 +236,7 @@ for (const width of [1280, 1024]) {
 
     // 경품 편집 표 — 표 · 격자 컨테이너 · 문서 · 80자 이름 칸.
     await scrollFits(prizeGrid(page), `I′3 ${width} 경품 표`);
-    const wrappers = await prizeGrid(page).evaluate((table) => {
+    const wrappers = await measureLocator(prizeGrid(page), (table) => {
       const out: Array<{ sw: number; cw: number }> = [];
       for (let el = table.parentElement; el && el !== document.body; el = el.parentElement) out.push({ sw: el.scrollWidth, cw: el.clientWidth });
       return out;
@@ -406,12 +407,12 @@ for (const width of [1024, 375]) {
     await expect(print).toBeVisible();
     await expectDocFits(page, width, `I4 ${width}`);
 
-    const [a, b] = [await exclude.boundingBox(), await print.boundingBox()];
+    const [a, b] = [await visibleBox(exclude), await visibleBox(print)];
     const overlap =
       !!a && !!b && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
     record(`I4 ${width} 머리 버튼`, { exclude: a, print: b });
     expect(overlap, `I4 ${width} — 「대조 제외」 · 「인쇄」 겹침`).toBe(false);
-    const title = await page.getByRole("heading", { level: 1 }).boundingBox();
+    const title = await visibleBox(page.getByRole("heading", { level: 1 }));
     for (const box of [a, b]) {
       const titleOverlap = !!box && !!title && box.x < title.x + title.width && title.x < box.x + box.width && box.y < title.y + title.height && title.y < box.y + box.height;
       expect(titleOverlap, `I4 ${width} — 머리 버튼과 제목 겹침`).toBe(false);
@@ -421,7 +422,7 @@ for (const width of [1024, 375]) {
     const dialog = page.getByRole("dialog", { name: "대조 제외" });
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText(`${seeded.name} · ${LONG80}`);
-    const m = await dialog.evaluate((el) => {
+    const m = await measureLocator(dialog, (el) => {
       const rect = el.getBoundingClientRect();
       return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, sw: el.scrollWidth, cw: el.clientWidth, vw: innerWidth, vh: innerHeight };
     });

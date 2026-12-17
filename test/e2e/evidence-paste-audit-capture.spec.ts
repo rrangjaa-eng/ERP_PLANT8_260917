@@ -9,6 +9,7 @@ import { lotteFixture } from "@/test/fixtures/evidence-import/build";
 import { setRecordVisibilityFixture } from "@/test/integration/fixtures/evidence";
 import { createFixtureUser } from "./fixtures";
 import { addLotteCard, attachRecordFixture, clearEvidence, EVIDENCE_COL, evidenceCell, evidenceRows, focusGridCell, loginIntake, lotteLines, registerFile } from "./helpers/evidence";
+import { measurePage } from "./helpers/measure";
 
 // 06.1-13 Task 4 ④ 캡처 쌍(비교 기록 — 판정에 쓰지 않는다). BASE worktree와 이 가지에서 같은 스펙을 돌려 4폭 PNG를 CAPTURE_DIR에 남긴다.
 // BASE에도 있는 API만 쓴다(helpers/evidence는 BASE와 같다). 판정은 evidence-paste-audit.spec.ts의 DOM 실측이다.
@@ -18,7 +19,7 @@ const DIR = process.env.CAPTURE_DIR ?? "test-results/evidence-paste-capture";
 
 // 그림과 나란히 둘 DOM 사실(판정용) — 필터 줄 버튼 · 힌트 줄 · 합계 행 · dirty · 오류 칸 · 쇼케이스 표본 목록.
 async function facts(page: Page, name: string, width: number): Promise<void> {
-  const data = await page.evaluate(() => {
+  const data = await measurePage(page, () => {
     const text = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
     const main = document.querySelector("main");
     return {

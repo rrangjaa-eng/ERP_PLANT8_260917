@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page, type Request } from "@playwright/test";
+import { measureAll, measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { codeItems, projects, quoteLines } from "@/db/schema";
@@ -690,8 +691,8 @@ test.describe("폭 규칙 — 1024 미만 보기 전용 · 좁은 PC 열 접기 
 
     const amountHeader = page.getByRole("columnheader", { name: "견적가" });
     await expect(amountHeader).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const box = await amountHeader.boundingBox();
+    expect(await measurePage(page, () => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const box = await visibleBox(amountHeader);
     expect(box ? box.x + box.width <= 700 : false).toBe(true);
   });
 
@@ -724,12 +725,12 @@ test.describe("폭 규칙 — 1024 미만 보기 전용 · 좁은 PC 열 접기 
     await expect(page.locator("p").getByText("저장 안 한 편집 1칸")).toBeVisible();
     const restore = page.getByRole("button", { name: "복원", exact: true });
     const discard = page.getByRole("button", { name: "버림", exact: true });
-    const restoreBox = await restore.boundingBox();
-    const discardBox = await discard.boundingBox();
+    const restoreBox = await visibleBox(restore);
+    const discardBox = await visibleBox(discard);
     expect(restoreBox && discardBox ? restoreBox.y === discardBox.y : false).toBe(true);
-    expect(restoreBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect(discardBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(restoreBox.height).toBeGreaterThanOrEqual(44);
+    expect(discardBox.height).toBeGreaterThanOrEqual(44);
+    expect(await measurePage(page, () => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     await restore.click();
     await expect(page.locator("#period-end")).toHaveValue(newEnd);
@@ -753,9 +754,9 @@ test.describe("폭 규칙 — 1024 미만 보기 전용 · 좁은 PC 열 접기 
     const toast = page.getByRole("status").filter({ hasText: "편집을 버렸습니다" });
     await expect(toast).toBeVisible();
     // /design-review FINDING-004 — 폰에서 되돌리기도 터치 목표 44×44(SYSTEM.md §3).
-    const undoBox = await toast.getByRole("button", { name: "되돌리기" }).boundingBox();
-    expect(undoBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect(undoBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+    const undoBox = await visibleBox(toast.getByRole("button", { name: "되돌리기" }));
+    expect(undoBox.height).toBeGreaterThanOrEqual(44);
+    expect(undoBox.width).toBeGreaterThanOrEqual(44);
     await toast.getByRole("button", { name: "되돌리기" }).click();
     await expect(page.locator("#period-end")).toHaveValue(newEnd);
     await expect(primarySave(page)).toContainText("일괄 저장 1");
@@ -912,13 +913,13 @@ test.describe("폭 규칙 — 1024 미만 보기 전용 · 좁은 PC 열 접기 
     await page.keyboard.press("ArrowLeft");
     await expect(lineCell(page, "폭 첫 줄", COL.execution)).toBeFocused();
     await expect(page.locator("tfoot").getByText(/차익 \d/)).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await measurePage(page, () => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 
   test("(n) 1024 — 외화 단가 2행은 두 묶음 사이에서만 줄바꾸고 단가 열이 원화만 있을 때 폭 근처로 묶인다 (DR-14)", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 800 });
     await openAsPm(page, "in_progress", addDays(TODAY, 10), TWO_LINES);
-    const krwWidth = await page.getByRole("columnheader", { name: "단가" }).evaluate((el) => el.getBoundingClientRect().width);
+    const krwWidth = await measureLocator(page.getByRole("columnheader", { name: "단가" }), (el) => el.getBoundingClientRect().width);
 
     await page.context().clearCookies();
     await openAsPm(page, "in_progress", addDays(TODAY, 10), [
@@ -926,11 +927,10 @@ test.describe("폭 규칙 — 1024 미만 보기 전용 · 좁은 PC 열 접기 
       { itemName: "외화 줄", unitPrice: 4400, execution: 3_000_000, unitPriceFx: { currency: "USD", fxRate: 1318.1818 } },
     ]);
 
-    const fxWidth = await page.getByRole("columnheader", { name: "단가" }).evaluate((el) => el.getBoundingClientRect().width);
+    const fxWidth = await measureLocator(page.getByRole("columnheader", { name: "단가" }), (el) => el.getBoundingClientRect().width);
     // 두 묶음(`USD 4,400.00` · `@1,318.1818`)이 같은 줄이면 열이 그 합친 길이로 넓어진다 — 감사 FAIL(253px 대 145px).
-    const [group1, group2] = await lineCell(page, "외화 줄", COL.unitPrice)
-      .locator(`span > span`)
-      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+    const [group1, group2] = await measureAll(lineCell(page, "외화 줄", COL.unitPrice)
+      .locator(`span > span`), (els) => els.map((el) => el.getBoundingClientRect().top));
     expect(group1).not.toEqual(group2);
     expect(fxWidth).toBeLessThanOrEqual(krwWidth + 40);
   });

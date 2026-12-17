@@ -99,6 +99,26 @@ const eslintConfig = defineConfig([
   },
   // 04.6: app/**의 <table>·<dialog> 직접 그리기 금지(이관 전 파일은 첫 줄 표시로 뺀다)
   ...restrictions,
+  // E2E: boundingBox() 직접 호출 금지 — 스트리밍 숨은 사본이면 null. 공용 도우미 visibleBox()를 쓴다.
+  // no-restricted-syntax는 위 restrictions(app/**)와 파일이 겹치지 않아 합치지 않아도 된다(겹치면 뒤가 앞을 교체).
+  {
+    files: ["test/e2e/**/*.ts"],
+    ignores: ["test/e2e/helpers/measure.ts", "test/e2e/measure-helpers.spec.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.property.name='boundingBox']",
+          message: "boundingBox() 직접 호출 금지 — test/e2e/helpers/measure.ts visibleBox()를 쓴다(스트리밍 숨은 사본 null 방지)",
+        },
+        {
+          selector:
+            "CallExpression[callee.property.name=/^(evaluate|evaluateAll|evaluateHandle)$/] MemberExpression[property.name=/^(getBoundingClientRect|getClientRects|offsetWidth|offsetHeight|offsetTop|offsetLeft|clientWidth|clientHeight|scrollWidth|scrollHeight)$/]",
+          message: "evaluate 안 크기·위치 재기 금지 — measure.ts measurePage/measureLocator/measureAll을 쓴다(스트리밍 숨은 조각에서 0 방지)",
+        },
+      ],
+    },
+  },
   // *.mjs는 tsconfig project service 밖(타입 정보 없음) — type-checked 규칙 제외.
   // money-boundary·no-row-type-escape는 타입 정보가 필수라 그 자체를 끈다
   // (설정 오류로 오인되지 않게).

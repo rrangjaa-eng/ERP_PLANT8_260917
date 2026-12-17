@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { measureLocator, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { isStrict } from "./design-principles";
 import { checkPrinciples } from "./principles-check";
@@ -500,7 +501,7 @@ test.describe("리저브 대장 — 그룹 머리글 오른쪽 굵은 잔액(리
       await openLedger(page, roles.finance, width);
       await expectGroupBalance(page, client.name, "950,000");
 
-      const measured = await groupHeader(page, client.name).evaluate((td) => {
+      const measured = await measureLocator(groupHeader(page, client.name), (td) => {
         const aside = td.querySelector(":scope > span");
         const padRight = parseFloat(getComputedStyle(td).paddingRight);
         const tdRect = td.getBoundingClientRect();
@@ -1144,8 +1145,7 @@ test.describe("리저브 대장 — 폰 복원 줄 44 (DR-104-01)", () => {
     for (const width of [375, 320]) {
       await page.setViewportSize({ width, height: 800 });
       for (const [label, locator] of [["복원", restore], ["버림", discard]] as const) {
-        const b = await locator.boundingBox();
-        if (!b) throw new Error(`${label} @${width}: bounding box 없음`);
+        const b = await visibleBox(locator);
         expect.soft(b.height, `${label} @${width} 높이`).toBeGreaterThanOrEqual(44);
         expect.soft(b.width, `${label} @${width} 폭`).toBeGreaterThanOrEqual(44);
       }

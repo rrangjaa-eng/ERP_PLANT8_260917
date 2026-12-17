@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createFixtureUser } from "./fixtures";
 import { SYSADMIN_ROLE_ID, DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
+import { visibleBox } from "./helpers/measure";
 
 // 2026-09-21 스테이징 QA: "한 화면에 왜 이렇게 값과 입력하는 페이지가 길어" —
 // 거래처·코드표·사람·법인카드 관리 화면이 항상 열려 있는 등록 폼을 목록
@@ -33,11 +34,10 @@ const PANEL = "dialog:modal";
 async function expectReachableWithoutScrolling(page: Page, linkName: string): Promise<void> {
   const link = page.getByRole("link", { name: linkName });
   await expect(link).toBeVisible();
-  const box = await link.boundingBox();
+  const box = await visibleBox(link);
   const viewport = page.viewportSize();
-  expect(box).not.toBeNull();
   expect(viewport).not.toBeNull();
-  expect(box!.y).toBeLessThan(viewport!.height);
+  expect(box.y).toBeLessThan(viewport!.height);
   const scrollY = await page.evaluate(() => window.scrollY);
   expect(scrollY).toBe(0);
 }

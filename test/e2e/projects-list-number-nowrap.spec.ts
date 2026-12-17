@@ -10,6 +10,7 @@ import { teams, users } from "@/db/schema";
 import { createProject } from "@/domain/projects";
 import { getCurrentQuoteRevision, saveQuoteLines } from "@/domain/quotes/lines";
 
+import { measureLocator, measurePage } from "./helpers/measure";
 async function findUserIdByEmail(email: string): Promise<string> {
   const [row] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
   if (!row) throw new Error(`fixture user ${email}를 찾지 못했습니다`);
@@ -72,7 +73,7 @@ test.describe("숫자 열 nowrap — /projects 견적 (S15 backstop)", () => {
     const amountCell = page.locator("td").filter({ hasText: "4,318,181,799" }).first();
     await expect(amountCell).toBeVisible();
 
-    const rectCount = await amountCell.evaluate((el) => {
+    const rectCount = await measureLocator(amountCell, (el) => {
       // 04.6-10 — 금액은 Num 칸 안 `span`에 있다. 칸 전체를 재면 상자(span)와 글자가 따로 잡혀 2가 되므로 글자 노드만 잰다.
       const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode();
       if (!text) return 0;
@@ -88,7 +89,7 @@ test.describe("숫자 열 nowrap — /projects 견적 (S15 backstop)", () => {
       // 웹폰트가 늦게 바뀌면 자간이 달라져 폭 측정이 흔들린다 — 폰트가
       // 자리 잡은 뒤 잰다(실측: 대기 없이 재면 간헐적으로 어긋났다).
       await page.evaluate(() => document.fonts.ready);
-      const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+      const { scrollWidth, clientWidth } = await measurePage(page, () => ({
         scrollWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth,
       }));

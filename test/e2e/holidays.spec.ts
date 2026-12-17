@@ -12,6 +12,7 @@ import { setPermissionCell } from "@/domain/permissions/matrix";
 import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { insertRole, setRoleArchived } from "@/repositories/roles";
+import { measureLocator, visibleBox } from "./helpers/measure";
 
 // 04.2-11 — 공휴일 관리 화면(ADMN-11). 확정 상태를 바꾸는 E2E는 이 파일 밖에 두지
 // 않는다 — 같은 파일 안에서 직렬로 돌고, 확정을 누르는 테스트는 시작할 때 다음 해
@@ -191,7 +192,7 @@ test.describe("공휴일 표·확정 버튼의 상태", () => {
 
       const cell = page.getByRole("cell", { name: LONG_NAME, exact: true });
       await expect(cell).toBeVisible();
-      const metrics = await cell.evaluate((el) => {
+      const metrics = await measureLocator(cell, (el) => {
         const style = getComputedStyle(el);
         return {
           textOverflow: style.textOverflow,
@@ -339,8 +340,8 @@ test.describe("공휴일 추가(04.2-12)", () => {
     await expect(addSecondary).toHaveCount(1);
     await expect(addSecondary).not.toHaveAttribute("data-ui", "primary-button");
     // 2차 링크는 필터 줄(연도 목록과 같은 줄)에 있다.
-    const [yearsBox, addBox] = await Promise.all([page.getByRole("navigation", { name: "연도" }).boundingBox(), addSecondary.boundingBox()]);
-    expect(Math.abs((yearsBox?.y ?? 0) - (addBox?.y ?? 0))).toBeLessThan(80);
+    const [yearsBox, addBox] = await Promise.all([visibleBox(page.getByRole("navigation", { name: "연도" })), visibleBox(addSecondary)]);
+    expect(Math.abs(yearsBox.y - addBox.y)).toBeLessThan(80);
 
     // 확정을 누르면 버튼이 사라지고 「공휴일 추가」가 1차가 된다.
     await page.getByRole("button", { name: `${NEXT_YEAR}년 공휴일 확정` }).click();
@@ -788,7 +789,7 @@ test.describe("공휴일 추가 폼의 상태(04.2-12)", () => {
     await loginAsSysadmin(page);
     await page.goto(`/admin/holidays?year=${NEXT_YEAR}&new=1`);
     const panel = page.locator(PANEL);
-    expect((await page.locator("form#holiday-form").boundingBox())!.width).toBeLessThanOrEqual(720);
+    expect((await visibleBox(page.locator("form#holiday-form"))).width).toBeLessThanOrEqual(720);
 
     await panel.getByLabel("날짜").fill(`${NEXT_YEAR}-07-14`);
     await panel.getByLabel("이름").fill("끊김 확인");

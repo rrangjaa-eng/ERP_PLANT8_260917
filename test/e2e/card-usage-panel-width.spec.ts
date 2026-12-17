@@ -6,6 +6,7 @@ import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { seoulToday } from "@/lib/dates";
 import { loginPage, makePerson } from "./leave-org";
+import { measureLocator } from "./helpers/measure";
 
 // Regression: /design-review(PR #180, 2026-10-06) — PC(≥700) 카드 사용 등록 패널에서 Form.Field 칸이 내용 폭으로 줄었다
 // (증빙 종류 select 113px · 통화 · 결제 합계 362px, 패널 본문 432px). 옆 패널 배치는 칸 전폭(SYSTEM §6-3)이다.
@@ -23,7 +24,7 @@ test("PC 1280 · 768 카드 사용 등록 패널 — Form.Field 칸(통화 · �
     await expect(sheet).toBeVisible();
     await expect(sheet.getByLabel("증빙 종류")).toBeVisible();
     // 패널이 열리며 미끄러져 들어오는 동안 칸마다 따로 재면 x가 어긋난다 — 한 번에 잰다.
-    const boxes = await sheet.evaluate((root) =>
+    const boxes = await measureLocator(sheet, (root) =>
       ["#card-usage-used-on", 'select[name="currency"]', "#card-amount", "#card-usage-evidence"].map((selector) => {
         const rect = root.querySelector(selector)?.getBoundingClientRect();
         return { selector, x: rect?.x ?? NaN, width: rect?.width ?? NaN };

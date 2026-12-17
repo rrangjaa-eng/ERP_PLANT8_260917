@@ -5,6 +5,7 @@ import { detachOwnEvidence } from "@/domain/evidence-records/attach";
 import { createIntakeManager, insertLinkFixture, insertRecordFixture } from "@/test/integration/fixtures/evidence";
 import { loginPage, waitForHydration } from "./leave-org";
 import { setupExpenseE2E, submitLineExpense, uniqueReceipt, type ExpenseE2E, type LineKey } from "./expense-fixture";
+import { measureAttached, measureLocator, measurePage, visibleBox } from "./helpers/measure";
 
 // 05-05 Task 2 — 폰(UX-03 · D-69): 견적 줄 행 시트의 문서 행동 3차 하나(U2) · 폰 폼 고정 제출 줄 · 사진 축소 업로드. 파일 이름이 `mobile-*`라
 // mobile-375 프로젝트가 잡는다. 크기 · 간격 기대 값은 계산된 토큰 값과 비교한다(px 리터럴 없음).
@@ -16,7 +17,7 @@ const FAILURE_LINE = "지출결의 만들기 실패 · 다시 시도";
 
 // CSS 토큰(`--touch-min` · `--s-4`)을 그 화면에서 픽셀로 푼다.
 async function tokenPx(page: Page, name: string): Promise<number> {
-  return page.evaluate((token) => {
+  return measurePage(page, (token) => {
     const probe = document.createElement("div");
     probe.style.cssText = `position:absolute;visibility:hidden;height:var(${token})`;
     document.body.append(probe);
@@ -68,10 +69,9 @@ test.describe("폰 행 시트 문서 행동 3차 하나 (05-05 U2 · R6-07)", ()
     const action = sheet.getByRole("button", { name: OPEN_LABEL });
     await expect(action).toHaveCount(1);
     await action.scrollIntoViewIfNeeded();
-    const [box, listBox, touchMin, space] = [await action.boundingBox(), await sheet.locator("dl").boundingBox(), await tokenPx(page, "--touch-min"), await tokenPx(page, "--s-4")];
-    expect(box && listBox, "3차 · 본문 상자").toBeTruthy();
-    expect(box!.height).toBeGreaterThanOrEqual(touchMin - 0.5);
-    expect(box!.y - (listBox!.y + listBox!.height), "본문과 3차 사이").toBeGreaterThanOrEqual(space - 0.5);
+    const [box, listBox, touchMin, space] = [await visibleBox(action), await visibleBox(sheet.locator("dl")), await tokenPx(page, "--touch-min"), await tokenPx(page, "--s-4")];
+    expect(box.height).toBeGreaterThanOrEqual(touchMin - 0.5);
+    expect(box.y - (listBox.y + listBox.height), "본문과 3차 사이").toBeGreaterThanOrEqual(space - 0.5);
     // 3차 모양 — 1차 면 색이 아니다.
     await expect(action).not.toHaveAttribute("data-ui", "primary-button");
     await expect(action).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -122,8 +122,8 @@ test.describe("폰 행 시트 문서 행동 3차 하나 (05-05 U2 · R6-07)", ()
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole("button", { name: "다시 시도" })).toHaveCount(0);
     await expect(sheet.getByRole("button")).toHaveCount(2);
-    const [failureBox, actionBox] = [await failure.boundingBox(), await action.boundingBox()];
-    expect(failureBox!.y + failureBox!.height, "실패 줄이 3차 바로 위").toBeLessThanOrEqual(actionBox!.y + 0.5);
+    const [failureBox, actionBox] = [await visibleBox(failure), await visibleBox(action)];
+    expect(failureBox.y + failureBox.height, "실패 줄이 3차 바로 위").toBeLessThanOrEqual(actionBox.y + 0.5);
 
     await release();
     await action.click();
@@ -150,19 +150,18 @@ test.describe("폰 폼 — 고정 제출 줄 · 사진 축소", () => {
     const submit = page.getByRole("button", { name: /^지출결의 제출/ });
 
     await expect(bar).toHaveCSS("position", "fixed");
-    const [barBox, tabsBox] = [await bar.boundingBox(), await page.getByRole("navigation", { name: "하단 탭" }).boundingBox()];
-    expect(barBox && tabsBox, "제출 줄 · 하단 탭 상자").toBeTruthy();
-    expect(barBox!.y + barBox!.height, "제출 줄이 하단 탭 위").toBeLessThanOrEqual(tabsBox!.y + 1);
+    const [barBox, tabsBox] = [await visibleBox(bar), await visibleBox(page.getByRole("navigation", { name: "하단 탭" }))];
+    expect(barBox.y + barBox.height, "제출 줄이 하단 탭 위").toBeLessThanOrEqual(tabsBox.y + 1);
 
     // 결재선(마지막 값 칸) 아래끝 ≤ 제출 줄 위끝 — 스크롤 끝에서.
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const routeBox = await page.locator("dl dd").last().boundingBox();
-    const barAfter = await bar.boundingBox();
-    expect(routeBox!.y + routeBox!.height, "결재선이 제출 줄에 가려지지 않는다").toBeLessThanOrEqual(barAfter!.y + 1);
+    await measurePage(page, () => window.scrollTo(0, document.documentElement.scrollHeight));
+    const routeBox = await visibleBox(page.locator("dl dd").last());
+    const barAfter = await visibleBox(bar);
+    expect(routeBox.y + routeBox.height, "결재선이 제출 줄에 가려지지 않는다").toBeLessThanOrEqual(barAfter.y + 1);
 
     // 보이는 순서: 2차 왼쪽 · 1차 오른쪽. 수화 뒤 DOM · Tab 순서도 같다.
-    const [saveBox, submitBox] = [await save.boundingBox(), await submit.boundingBox()];
-    expect(saveBox!.x, "2차가 1차 왼쪽").toBeLessThan(submitBox!.x);
+    const [saveBox, submitBox] = [await visibleBox(save), await visibleBox(submit)];
+    expect(saveBox.x, "2차가 1차 왼쪽").toBeLessThan(submitBox.x);
     const saveFirst = await save.evaluate((node, target) => Boolean(node.compareDocumentPosition(target as Node) & Node.DOCUMENT_POSITION_FOLLOWING), await submit.elementHandle());
     expect(saveFirst, "DOM에서 `임시 저장`이 1차보다 앞").toBe(true);
     await save.focus();
@@ -179,7 +178,7 @@ test.describe("폰 폼 — 고정 제출 줄 · 사진 축소", () => {
     await expect(region).toHaveCount(1);
     expect(await region.evaluate((el) => getComputedStyle(el).display)).not.toBe("contents");
 
-    const measured = await region.evaluate((el) => {
+    const measured = await measureAttached(region, (el) => {
       const actions = el.parentElement;
       if (!actions) throw new Error("행동 줄 없음");
       const measure = () => ({
@@ -203,10 +202,10 @@ test.describe("폰 폼 — 고정 제출 줄 · 사진 축소", () => {
     await save.click();
     const saved = region.getByText(/^임시 저장됨 /);
     await expect(saved).toBeVisible();
-    const [line, saveBox, submitBox] = [await saved.boundingBox(), await save.boundingBox(), await submit.boundingBox()];
-    expect(Math.round(saveBox!.y), "두 버튼이 한 줄").toBe(Math.round(submitBox!.y));
-    expect(line!.y, "결과 줄이 두 버튼 아래").toBeGreaterThanOrEqual(submitBox!.y + submitBox!.height - 1);
-    expect(line!.width, "결과 줄이 제 줄 전체 폭").toBeGreaterThanOrEqual(submitBox!.x + submitBox!.width - saveBox!.x - 1);
+    const [line, saveBox, submitBox] = [await visibleBox(saved), await visibleBox(save), await visibleBox(submit)];
+    expect(Math.round(saveBox.y), "두 버튼이 한 줄").toBe(Math.round(submitBox.y));
+    expect(line.y, "결과 줄이 두 버튼 아래").toBeGreaterThanOrEqual(submitBox.y + submitBox.height - 1);
+    expect(line.width, "결과 줄이 제 줄 전체 폭").toBeGreaterThanOrEqual(submitBox.x + submitBox.width - saveBox.x - 1);
     await page.context().close();
   });
 
@@ -263,16 +262,16 @@ test.describe("폰 시트 3차 자리 — 375×667 · 320×568", () => {
         }
 
         // 스크롤 전 — 3차가 시트의 보이는 영역 안에 있는가(시트 상자 = dialog).
-        const [beforeAction, sheetBox] = [await action.boundingBox(), await sheet.boundingBox()];
+        const [beforeAction, sheetBox] = [await visibleBox(action), await visibleBox(sheet)];
         const visibleBefore = Boolean(beforeAction && sheetBox && beforeAction.y >= sheetBox.y && beforeAction.y + beforeAction.height <= sheetBox.y + sheetBox.height);
         testInfo.annotations.push({ type: "3차 스크롤 전 보임", description: `${size.width}x${size.height} ${kind}: ${visibleBefore}` });
 
         // 본문을 끝까지 스크롤한 뒤 — 높이 · 가로 넘침.
         await action.scrollIntoViewIfNeeded();
         const touchMin = await tokenPx(page, "--touch-min");
-        const finalBox = await action.boundingBox();
-        expect(finalBox!.height).toBeGreaterThanOrEqual(touchMin - 0.5);
-        const overflow = await sheet.evaluate((node) => {
+        const finalBox = await visibleBox(action);
+        expect(finalBox.height).toBeGreaterThanOrEqual(touchMin - 0.5);
+        const overflow = await measureLocator(sheet, (node) => {
           const body = node.querySelector("dl")?.parentElement;
           return {
             page: document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -335,10 +334,10 @@ test.describe("웨이브 6 화면 검토 수정 — 증빙 · 문서 · 폼", ()
     test(`${size.width}×${size.height} D6 분할 지급 체크 칸이 --touch-min`, async ({ browser, baseURL }) => {
       const fx = await setupExpenseE2E();
       const page = await openDraftForm(browser, baseURL, fx, size);
-      const box = await page.locator("#installment").boundingBox();
+      const box = await visibleBox(page.locator("#installment"));
       const touchMin = await tokenPx(page, "--touch-min");
-      expect(box!.width, "체크 칸 너비").toBeGreaterThanOrEqual(touchMin - 0.5);
-      expect(box!.height, "체크 칸 높이").toBeGreaterThanOrEqual(touchMin - 0.5);
+      expect(box.width, "체크 칸 너비").toBeGreaterThanOrEqual(touchMin - 0.5);
+      expect(box.height, "체크 칸 높이").toBeGreaterThanOrEqual(touchMin - 0.5);
     });
 
     test(`${size.width}×${size.height} D5 문서 화면 프로젝트 3차 링크가 --touch-min`, async ({ browser, baseURL }) => {
@@ -348,9 +347,9 @@ test.describe("웨이브 6 화면 검토 수정 — 증빙 · 문서 · 폼", ()
       await page.goto(`/expenses/${expenseId}`);
       const link = page.locator(`main a[href="/projects/${fx.projectId}"]`).first();
       await expect(link).toBeVisible();
-      const box = await link.boundingBox();
+      const box = await visibleBox(link);
       const touchMin = await tokenPx(page, "--touch-min");
-      expect(box!.height, "프로젝트 링크 높이").toBeGreaterThanOrEqual(touchMin - 0.5);
+      expect(box.height, "프로젝트 링크 높이").toBeGreaterThanOrEqual(touchMin - 0.5);
     });
   }
 });
@@ -393,7 +392,7 @@ test.describe("증빙일 칸 숨김 · 다시 (07.1-16 C-91 폰)", () => {
 
       const page = await loginPage(browser, baseURL, fx.pm);
       await page.setViewportSize({ width, height: PHONE.height });
-      const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      const overflow = () => measurePage(page, () => document.documentElement.scrollWidth - window.innerWidth);
       await page.goto(`/expenses/${expenseId}`);
       await waitForHydration(page.getByRole("button", { name: /^임시 저장/ }));
       await expect(page.locator("#evidenceDate")).toHaveCount(0);

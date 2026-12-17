@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { measureAll, measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { orgUnits, users } from "@/db/schema";
@@ -130,9 +131,9 @@ test.describe("사람 목록 로그인 상태 배지 · 행 머리글 (04.4-05, 
     await expect(row.getByRole("rowheader", { name: "배지한줄대상" })).toBeVisible();
     const status = statusCell(row);
     await expect(status).toHaveText("첫 로그인 전 · 임시 비밀번호 사용 중");
-    const first = await status.getByText("첫 로그인 전", { exact: true }).boundingBox();
-    const second = await status.getByText("임시 비밀번호 사용 중", { exact: true }).boundingBox();
-    expect(first!.y).toBe(second!.y);
+    const first = await visibleBox(status.getByText("첫 로그인 전", { exact: true }));
+    const second = await visibleBox(status.getByText("임시 비밀번호 사용 중", { exact: true }));
+    expect(first.y).toBe(second.y);
 
     // 두 배지 사이 구분자는 배지와 같은 크기·색이다(본문 크기·색이면 배지보다 크고 진하다, /review 디자인 지적).
     const glyph = (el: Element) => ({ fontSize: getComputedStyle(el).fontSize, color: getComputedStyle(el).color });
@@ -208,7 +209,7 @@ test.describe("사람 목록 로그인 상태 배지 · 행 머리글 (04.4-05, 
     expect(ratio(cell)).toBeCloseTo(lhTable, 2);
     expect(Number(head.fontWeight)).toBe(fwMedium);
     expect(parseFloat(head.borderBottomWidth)).toBe(line);
-    const headerLines = await page.locator("table thead th").evaluateAll((cells) =>
+    const headerLines = await measureAll(page.locator("table thead th"), (cells) =>
       cells.map((th) => {
         const range = document.createRange();
         range.selectNodeContents(th);
@@ -232,13 +233,13 @@ test.describe("PC 1280 — 「상세」와 「삭제」 사이가 --s-4 이상�
     const gapToken = await tokenNumber(page, "--s-4");
 
     const row = personRow(page, email);
-    const detail = await row.getByRole("link", { name: "상세" }).boundingBox();
-    const remove = await row.getByRole("button", { name: "삭제" }).boundingBox();
+    const detail = await visibleBox(row.getByRole("link", { name: "상세" }));
+    const remove = await visibleBox(row.getByRole("button", { name: "삭제" }));
     if (!detail || !remove) throw new Error("「상세」 또는 「삭제」 상자를 잴 수 없다");
     const gap = remove.x - (detail.x + detail.width);
     expect(gap, `「상세」↔「삭제」 간격 ${gap}px`).toBeGreaterThanOrEqual(gapToken - 0.5);
     // 칸이 눌려도 「상세」 글자가 두 줄(「상」/「세」)로 쪼개지지 않는다.
-    const detailLines = await row.getByRole("link", { name: "상세" }).evaluate((element) => {
+    const detailLines = await measureLocator(row.getByRole("link", { name: "상세" }), (element) => {
       const range = document.createRange();
       range.selectNodeContents(element);
       return new Set(Array.from(range.getClientRects()).map((rect) => Math.round(rect.top))).size;
@@ -262,13 +263,13 @@ test.describe("PC — 「삭제」 확인 줄이 표를 가로로 넘치게 하�
       const row = personRow(page, email);
       await row.getByRole("button", { name: "삭제" }).click();
       await expect(row.getByRole("button", { name: "취소" })).toBeVisible();
-      const overflow = await page.evaluate(() => {
+      const overflow = await measurePage(page, () => {
         const scroller = document.scrollingElement ?? document.documentElement;
         return scroller.scrollWidth - scroller.clientWidth;
       });
       expect(overflow, `${width}px 가로 넘침 ${overflow}px`).toBeLessThanOrEqual(0);
       // 조상이 넘침을 가려도 잡히게 표 오른쪽 끝이 부모 안에 있는지 본다.
-      const tableOverflow = await row.evaluate((element) => {
+      const tableOverflow = await measureLocator(row, (element) => {
         const table = element.closest("table");
         const parent = table?.parentElement;
         if (!table || !parent) return Number.POSITIVE_INFINITY;
@@ -287,8 +288,7 @@ function sidePanel(page: Page): Locator {
 }
 
 async function firstRowTop(page: Page): Promise<number> {
-  const box = await page.locator("main tbody tr, main ul > li").first().boundingBox();
-  if (!box) throw new Error("첫 행 상자를 잴 수 없다");
+  const box = await visibleBox(page.locator("main tbody tr, main ul > li").first());
   return box.y;
 }
 
@@ -456,9 +456,9 @@ test.describe("사람 · 조직 · 계급 옆 패널 (04.6-14)", () => {
       // 패널은 수화 뒤에 열린다 — boundingBox()는 기다리지 않아 부하가 큰 묶음에서 null이었다.
       // CI 공유 DB에 시험용 사람이 1,000명 넘게 쌓이면 /admin/people 목록이 다 그려진 뒤에야 패널이 열린다(4.5~5.7초) — 기본 5초 대신 15초를 기다린다.
       await expect(page.locator(`${form} ${select}`)).toBeVisible({ timeout: 15_000 });
-      const label = await page.locator(`${form} label[for="${select.slice(1)}"]`).boundingBox();
-      const box = await page.locator(`${form} ${select}`).boundingBox();
-      const body = await page.locator(`${form} [data-ui="field-row"] input`).first().boundingBox();
+      const label = await visibleBox(page.locator(`${form} label[for="${select.slice(1)}"]`));
+      const box = await visibleBox(page.locator(`${form} ${select}`));
+      const body = await visibleBox(page.locator(`${form} [data-ui="field-row"] input`).first());
       if (!label || !box || !body) throw new Error(`${form} ${select} 상자를 잴 수 없다`);
       expect(label.y + label.height, `${select} 라벨 아래`).toBeLessThanOrEqual(box.y + 0.5);
       expect(Math.abs(box.width - body.width), `${select} 폭 ${box.width} · 칸 폭 ${body.width}`).toBeLessThanOrEqual(1);

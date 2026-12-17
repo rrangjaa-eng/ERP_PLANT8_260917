@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 
@@ -24,18 +25,16 @@ test.describe("폰 375 상단 바 워드마크 = 「내 차례」 홈 링크 (/d
     await page.goto("/projects");
 
     const header = page.getByRole("banner");
-    const headerBox = await header.boundingBox();
-    expect(headerBox).not.toBeNull();
+    const headerBox = await visibleBox(header);
     const barH = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bar-h").trim());
-    expect(headerBox!.height).toBeCloseTo(Number.parseFloat(barH), 0);
+    expect(headerBox.height).toBeCloseTo(Number.parseFloat(barH), 0);
 
     const wordmark = header.getByRole("link", { name: WORDMARK, exact: true });
-    const box = await wordmark.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThanOrEqual(44);
-    expect(box!.height).toBeGreaterThanOrEqual(44);
-    expect(box!.y).toBeGreaterThanOrEqual(headerBox!.y);
-    expect(box!.y + box!.height).toBeLessThanOrEqual(headerBox!.y + headerBox!.height);
+    const box = await visibleBox(wordmark);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.y).toBeGreaterThanOrEqual(headerBox.y);
+    expect(box.y + box.height).toBeLessThanOrEqual(headerBox.y + headerBox.height);
 
     await wordmark.click();
     await page.waitForURL((url) => url.pathname === "/");

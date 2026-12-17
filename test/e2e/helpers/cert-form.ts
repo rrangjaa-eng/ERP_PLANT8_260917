@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { measurePage, visibleBox } from "./measure";
 
 // 04.3-15 Task 1 ①(eng-review newflow E14) — E′4 폼 채우기 · 서명 공용 도우미. 04.3-13 · 04.3-14 · 04.3-16 감사
 // 스펙도 이것을 import한다. 수집 안내 확인 체크의 라벨은 이 파일 한 곳에만 둔다(04.3-14가 여기서만 바꾼다).
@@ -13,9 +14,8 @@ export const CONSENT_BLOCKED_WORD = "안내 확인 체크";
 export async function drawSignature(page: Page): Promise<void> {
   const canvas = page.getByRole("application", { name: /^서명/ });
   // 폰 폭에서는 sticky 제출 줄이 캔버스 아래쪽과 겹칠 수 있다 — 맨 아래로 스크롤한 뒤 그린다.
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const box = await canvas.boundingBox();
-  if (!box) throw new Error("서명 캔버스를 찾지 못했다");
+  await measurePage(page, () => window.scrollTo(0, document.documentElement.scrollHeight));
+  const box = await visibleBox(canvas);
   const startX = box.x + box.width * 0.2;
   const startY = box.y + box.height * 0.5;
   await page.mouse.move(startX, startY);

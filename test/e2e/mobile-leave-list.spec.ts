@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
+import { measurePage, visibleBox } from "./helpers/measure";
 import { rejectDocument } from "@/domain/approvals";
 import { submitLeave } from "@/domain/leave";
 import { leaveWeekdayRange, onStableSeoulDay } from "./leave-dates";
@@ -19,7 +20,7 @@ async function login(browser: Browser, baseURL: string | undefined, person: Pers
 }
 
 async function noHorizontalScroll(page: Page): Promise<void> {
-  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+  const { scrollWidth, clientWidth } = await measurePage(page, () => ({
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
   }));
@@ -46,8 +47,8 @@ test.describe("폰 375 연차 목록 (04.1-06 · S1 · S10)", () => {
       await expect(table.getByRole("link", { name: `반차 오후 ${range.startDate.slice(5)}` })).toBeVisible();
       await expect(table.getByText(`신청 ${today.slice(5)}`, { exact: true })).toBeVisible();
       // 폰 행 높이 ≥ 44(행 전체가 탭 대상).
-      const rowBox = await table.getByRole("link", { name: `반차 오후 ${range.startDate.slice(5)}` }).boundingBox();
-      expect(rowBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+      const rowBox = await visibleBox(table.getByRole("link", { name: `반차 오후 ${range.startDate.slice(5)}` }));
+      expect(rowBox.height).toBeGreaterThanOrEqual(44);
       await noHorizontalScroll(page);
 
       // 접힌 줄을 눌러도 그 문서로 간다 — 행 전체가 링크(DOM 감사 #6 · UI-SPEC S1).
@@ -73,27 +74,27 @@ test.describe("폰 375 연차 목록 (04.1-06 · S1 · S10)", () => {
       const bar = page.getByTestId("leave-form-actions");
       // 사용자 결정 2026-09-29 A(PR #90 5894348076) — 폰 고정 제출 줄도 취소 왼쪽 · 1차 오른쪽, DOM · Tab 순서도 취소 → 연차 신청.
       const [cancelBox, submitBox] = [
-        await bar.getByRole("button", { name: /^취소/ }).boundingBox(),
-        await bar.getByRole("button", { name: /^연차 신청/ }).boundingBox(),
+        await visibleBox(bar.getByRole("button", { name: /^취소/ })),
+        await visibleBox(bar.getByRole("button", { name: /^연차 신청/ })),
       ];
-      expect(cancelBox?.x ?? 0).toBeLessThan(submitBox?.x ?? 0);
+      expect(cancelBox.x).toBeLessThan(submitBox.x);
       expect(
         await bar.evaluate((node) =>
           [...node.querySelectorAll("button")].map((button) => button.textContent?.trim() ?? "").filter((text) => /^(취소|연차 신청)/.test(text)),
         ),
       ).toEqual([expect.stringMatching(/^취소/), expect.stringMatching(/^연차 신청/)]);
       const tabs = page.getByRole("navigation", { name: "하단 탭" });
-      const barBox = await bar.boundingBox();
-      const tabsBox = await tabs.boundingBox();
+      const barBox = await visibleBox(bar);
+      const tabsBox = await visibleBox(tabs);
       if (!barBox || !tabsBox) throw new Error("행동 줄 · 하단 탭 상자 없음");
       expect(await bar.evaluate((node) => getComputedStyle(node).position)).toBe("fixed");
       expect(barBox.y + barBox.height).toBeLessThanOrEqual(tabsBox.y + 1);
 
       const note = page.getByLabel("비고");
       await note.scrollIntoViewIfNeeded();
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      const noteBox = await note.boundingBox();
-      const barAfter = await bar.boundingBox();
+      await measurePage(page, () => window.scrollTo(0, document.documentElement.scrollHeight));
+      const noteBox = await visibleBox(note);
+      const barAfter = await visibleBox(bar);
       if (!noteBox || !barAfter) throw new Error("비고 · 행동 줄 상자 없음");
       expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(barAfter.y);
       await expect(bar.locator("kbd").filter({ visible: true })).toHaveCount(0);
@@ -115,9 +116,9 @@ test.describe("폰 375 연차 목록 (04.1-06 · S1 · S10)", () => {
 
       const route = page.getByTestId("approval-route-line");
       await expect(route).toBeVisible();
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      const routeBox = await route.boundingBox();
-      const barBox = await page.getByTestId("leave-form-actions").boundingBox();
+      await measurePage(page, () => window.scrollTo(0, document.documentElement.scrollHeight));
+      const routeBox = await visibleBox(route);
+      const barBox = await visibleBox(page.getByTestId("leave-form-actions"));
       if (!routeBox || !barBox) throw new Error("결재선 · 행동 줄 상자 없음");
       expect(routeBox.y + routeBox.height).toBeLessThanOrEqual(barBox.y);
       await page.context().close();
@@ -151,13 +152,13 @@ test.describe("폰 사람별 연차 잔여 (07.2-08 · S20)", () => {
         await expect(tap).toHaveText(/^[^·]+ · -?\d+(\.\d+)?일$/);
         await expect(tap).not.toContainText("사용");
         await expect(tap).not.toContainText("결재 중");
-        expect((await tap.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect((await visibleBox(tap)).height).toBeGreaterThanOrEqual(44);
 
         // 40자 이름 — 표 칸은 한 줄(말줄임), 시트 제목은 전체 글자.
         const longCell = table.getByRole("cell", { name: new RegExp(`^${longName.name}`) });
         const lineHeight = await longCell.evaluate((node) => parseFloat(getComputedStyle(node).lineHeight));
-        const textBox = await longCell.locator("[data-cell-text]").boundingBox();
-        expect(textBox?.height ?? 0).toBeLessThan(lineHeight * 2);
+        const textBox = await visibleBox(longCell.locator("[data-cell-text]"));
+        expect(textBox.height).toBeLessThan(lineHeight * 2);
         await noHorizontalScroll(page);
 
         await table.getByRole("button", { name: `${longName.name} 상세 보기` }).click();

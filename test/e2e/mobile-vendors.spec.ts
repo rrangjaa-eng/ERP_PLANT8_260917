@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { measureAll, measurePage, visibleBox } from "./helpers/measure";
 import { createFixtureUser, uniqueBusinessNo } from "./fixtures";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { randomUUID } from "node:crypto";
@@ -42,16 +43,14 @@ test.describe("폰 375 /admin/vendors 3차 버튼 터치 목표 (defect 2)", () 
 
     // 07-20 SC-16: 폰 P1은 이름 · 갈래 · 상태 — 계좌(「번호 보기」)는 바로 아래 접힘 줄(P2)에 있다.
     const revealButton = row.locator("xpath=following-sibling::tr[1]").getByRole("button", { name: "번호 보기" });
-    const revealBox = await revealButton.boundingBox();
-    expect(revealBox).not.toBeNull();
-    expect(revealBox!.width).toBeGreaterThanOrEqual(44);
-    expect(revealBox!.height).toBeGreaterThanOrEqual(44);
+    const revealBox = await visibleBox(revealButton);
+    expect(revealBox.width).toBeGreaterThanOrEqual(44);
+    expect(revealBox.height).toBeGreaterThanOrEqual(44);
 
     const hideButton = row.getByRole("button", { name: "숨기기" });
-    const hideBox = await hideButton.boundingBox();
-    expect(hideBox).not.toBeNull();
-    expect(hideBox!.width).toBeGreaterThanOrEqual(44);
-    expect(hideBox!.height).toBeGreaterThanOrEqual(44);
+    const hideBox = await visibleBox(hideButton);
+    expect(hideBox.width).toBeGreaterThanOrEqual(44);
+    expect(hideBox.height).toBeGreaterThanOrEqual(44);
 
     // 정리 — 계좌번호 있는 거래처를 기본 목록에 남기지 않는다.
     // 남기면 mobile-admin-master-list-first.spec.ts:56의 375px 가로 오버플로
@@ -92,9 +91,9 @@ async function measureRowActionsOnPhone(page: Page, withGaps: boolean): Promise<
     if (withGaps) {
       await expectGapsAtLeastToken(page, [edit, hide, remove], "폰");
       for (const action of [edit, hide, remove]) {
-        const box = await action.boundingBox();
-        expect(box!.width).toBeGreaterThanOrEqual(44);
-        expect(box!.height).toBeGreaterThanOrEqual(44);
+        const box = await visibleBox(action);
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
       }
     }
     await remove.click();
@@ -134,7 +133,7 @@ test.describe("폰 390 /admin/vendors 수정 패널 가로 넘침 없음 (04.6-1
       await page.goto(`/admin/vendors?editId=${vendor.id}`);
       const dialog = page.locator('dialog[data-ui="side-panel"]');
       await expect(dialog.getByLabel("새 계좌번호")).toBeVisible();
-      const overflow = await page.evaluate(() => {
+      const overflow = await measurePage(page, () => {
         const scroller = document.scrollingElement ?? document.documentElement;
         const panel = document.querySelector('dialog[data-ui="side-panel"]');
         return { doc: scroller.scrollWidth - scroller.clientWidth, panel: panel ? panel.scrollWidth - panel.clientWidth : 0 };
@@ -154,10 +153,9 @@ test.describe("폰 375 /admin/vendors 구분 링크 터치 목표 (261006-biv)",
     await page.goto("/admin/vendors");
     const nav = page.getByRole("navigation", { name: "갈래" });
     for (const name of ["전체", "클라이언트", "협력사"]) {
-      const box = await nav.getByRole("link", { name, exact: true }).boundingBox();
-      expect(box, name).not.toBeNull();
-      expect(box!.width, name).toBeGreaterThanOrEqual(44);
-      expect(box!.height, name).toBeGreaterThanOrEqual(44);
+      const box = await visibleBox(nav.getByRole("link", { name, exact: true }));
+      expect(box.width, name).toBeGreaterThanOrEqual(44);
+      expect(box.height, name).toBeGreaterThanOrEqual(44);
     }
   });
 });
@@ -169,7 +167,7 @@ test.describe("폰 375 /admin/vendors 파일 받기 없음 · 검색칸 (07-20 K
     await page.goto("/admin/vendors");
     await expect(page.getByRole("searchbox", { name: "검색" })).toBeVisible();
     await expect(page.getByRole("button", { name: "파일 받기" })).toHaveCount(0);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });
 });
@@ -185,7 +183,7 @@ test.describe("/admin/vendors 갈래 링크 줄 (07.1-18 PA9)", () => {
       await expect(nav).toBeVisible();
       const links = nav.getByRole("link");
       const count = await links.count();
-      for (let i = 0; i < count; i += 1) expect((await links.nth(i).boundingBox())?.height ?? 0, `링크 ${i} 높이`).toBeGreaterThanOrEqual(44);
+      for (let i = 0; i < count; i += 1) expect((await visibleBox(links.nth(i))).height, `링크 ${i} 높이`).toBeGreaterThanOrEqual(44);
       // 셋 이하: 한 줄 흐름(flex) — 격자 아님.
       expect(await nav.evaluate((el) => getComputedStyle(el).display)).not.toBe("grid");
       // 넷째 링크를 더한 상태(같은 CSS 규칙을 받는다): 2열 격자.
@@ -196,7 +194,7 @@ test.describe("/admin/vendors 갈래 링크 줄 (07.1-18 PA9)", () => {
       const grid = await nav.evaluate((el) => ({ display: getComputedStyle(el).display, columns: getComputedStyle(el).gridTemplateColumns.split(" ").length }));
       expect(grid.display).toBe("grid");
       expect(grid.columns).toBe(2);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     });
   }
 
@@ -205,7 +203,7 @@ test.describe("/admin/vendors 갈래 링크 줄 (07.1-18 PA9)", () => {
     await loginAsSysadmin(page);
     await page.goto("/admin/vendors");
     const nav = page.getByRole("navigation", { name: "갈래" });
-    const tops = await nav.getByRole("link").evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size);
+    const tops = await measureAll(nav.getByRole("link"), (els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size);
     expect(tops).toBe(1);
   });
 });

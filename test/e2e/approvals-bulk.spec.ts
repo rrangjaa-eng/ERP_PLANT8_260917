@@ -14,6 +14,7 @@ import { seoulToday } from "@/lib/dates";
 import { leaveWeekdayRange } from "./leave-dates";
 import { documentLabel, loginPage, makePerson, setupLeaveOrg, waitForHydration, type Person } from "./leave-org";
 import { setupExpenseE2E, submitLineExpense } from "./expense-fixture";
+import { measureLocator, measurePage } from "./helpers/measure";
 
 // 07.2-16(S13 · PU15 · 16 · 17 · D-7266~7273 · DC-8): 결재함 일괄 승인 · 반려. 1차는 필터 줄 오른쪽 끝 `승인 N`(늘 렌더 · 0건이면 aria-disabled),
 // 선택 막대는 요약 + 2차 `반려 N`만, 확인 1회, 결과 글자는 필터 줄 필터 자리(aria-live). 막힌 행은 자리를 지키고 이유를 단다.
@@ -240,7 +241,7 @@ test.describe("결재함 일괄 승인 · 반려 (07.2-16 S13)", () => {
     for (const width of [768, 700]) {
       await page.setViewportSize({ width, height: 900 });
       for (const box of [head, row]) {
-        const size = await box.locator("xpath=..").evaluate((label) => {
+        const size = await measureLocator(box.locator("xpath=.."), (label) => {
           const rect = label.getBoundingClientRect();
           return { tag: label.tagName, width: rect.width, height: rect.height };
         });
@@ -435,7 +436,7 @@ test.describe("결재함 일괄 승인 · 반려 (07.2-16 S13)", () => {
       await expect(primary(page)).toBeHidden();
       await expect(bar(page)).toBeHidden();
       expect(await page.locator('input[type="checkbox"]').evaluateAll((elements) => elements.filter((element) => (element as HTMLElement).offsetParent !== null).length)).toBe(0);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+      expect(await measurePage(page, () => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     }
     await page.setViewportSize(DESKTOP);
 

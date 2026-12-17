@@ -21,6 +21,7 @@ import { testVendorAccount, type ExpenseFixture } from "@/test/integration/fixtu
 import { approvedExpenseWithEvidence } from "@/test/integration/fixtures/payments";
 import { insertTempRole } from "./temp-roles";
 
+import { measureLocator } from "./helpers/measure";
 // 13-03 S1 E2E 공용 — 손익 보기 계급(B) · 시드 프로젝트 · 블록 DOM 읽기. 공용 설정(수익률 기준선)은 건드리지 않는다(N7 — 시드 기본 15).
 
 export type Account = { userId: string; email: string; password: string };
@@ -162,7 +163,7 @@ export function tokenAsColor(page: Page, name: string): Promise<string> {
  */
 export async function tapReach(link: Locator): Promise<{ width: number; height: number; box: { width: number; height: number } }> {
   await link.scrollIntoViewIfNeeded();
-  return link.evaluate((el) => {
+  return measureLocator(link, (el) => {
     const rect = el.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
     const y = rect.top + rect.height / 2;
@@ -187,7 +188,7 @@ export async function tapReach(link: Locator): Promise<{ width: number; height: 
  * 히트 영역이 겹쳐(DECISIONS 2026-10-29 — 보이는 크기 불변) elementFromPoint 구간은 줄 간격으로 줄어든다 — 그래서 영역 자체를 잰다.
  */
 export async function hitBox(link: Locator): Promise<{ width: number; height: number }> {
-  return link.evaluate((el) => {
+  return measureLocator(link, (el) => {
     const rect = el.getBoundingClientRect();
     const after = getComputedStyle(el, "::after");
     const px = (value: string) => Number.parseFloat(value) || 0;

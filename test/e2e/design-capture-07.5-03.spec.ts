@@ -7,6 +7,7 @@ import { fieldDefinitions } from "@/db/schema";
 import { countLines } from "../../scripts/codex-design-review/lib";
 import { runSeed, type SeedResult } from "../../scripts/codex-design-review/seeds";
 import { waitForCardUsageSection } from "./fixtures";
+import { measureAll, measurePage } from "./helpers/measure";
 
 // 07.5-03 디자인 검토 증거(S4 · design F19): Codex 경로 캡처는 화면을 열자마자 찍어 편집 · 오류 · 행 시트 상태에 닿지 못한다.
 // 시드 custom-fields-filled-pm(담당 PM 프로젝트 · 견적 줄 넷 · 견적 줄 칸 넷 + 보관 칸)을 부르고 상태마다 폭에 맞춰
@@ -65,14 +66,14 @@ async function columnOf(page: Page, name: string): Promise<number> {
 // 표 넘침(가로 스크롤 상자) · 머리글 순서 · 보이는 머리글 · 추가 칸 머리글 줄 수 · 셀 폭(계산 width · 실측 내용 폭) · 상태 신호 · 행 시트 항목.
 async function measure(page: Page, width: number) {
   const lineRects = async (selector: string) =>
-    page.locator(selector).evaluateAll((nodes) =>
+    measureAll(page.locator(selector), (nodes) =>
       nodes.map((node) => {
         const range = document.createRange();
         range.selectNodeContents(node);
         return { text: (node.textContent ?? "").trim(), rects: [...range.getClientRects()].filter((r) => r.width > 0).map((r): [number, number] => [r.top, r.bottom]) };
       }),
     );
-  const dom = await page.evaluate((labels) => {
+  const dom = await measurePage(page, (labels) => {
     const table = [...document.querySelectorAll("table")].find((node) => node.querySelector("caption")?.textContent?.trim() === "견적 줄") ?? null;
     let box: HTMLElement | null = table?.parentElement ?? null;
     while (box && !["auto", "scroll"].includes(getComputedStyle(box).overflowX)) box = box.parentElement;

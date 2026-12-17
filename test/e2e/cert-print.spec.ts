@@ -10,6 +10,7 @@ import { findUserByEmail } from "@/repositories/users";
 import { getSignatureStore } from "@/lib/storage/signature-store";
 import { createFixtureUser } from "./fixtures";
 import { seedSubmittedCert, withCertFeatureOff } from "./helpers/cert";
+import { measurePage } from "./helpers/measure";
 
 // 04.3-11 Task 2 · 3 — 인쇄 라우트 `/print/certs/[id]`(P1) · I4 머리 「인쇄」. 묶음 둘: `인쇄 라우트`(주소를 바로 연다) ·
 // `I4 인쇄 버튼`. 전제: 이 권한은 시드 기본값이 아니라 cert.setup이 켠 것이다(E3-13) — role-sysadmin의 certs.submissions
@@ -102,7 +103,7 @@ async function measureA4(page: Page): Promise<{
 }> {
   await page.setViewportSize({ width: 794, height: 1123 });
   await page.emulateMedia({ media: "print" });
-  const box = await page.evaluate(() => {
+  const box = await measurePage(page, () => {
     const sheet = document.querySelector("main > section");
     if (!sheet) throw new Error("인쇄 본문 없음");
     const top = sheet.getBoundingClientRect().top;

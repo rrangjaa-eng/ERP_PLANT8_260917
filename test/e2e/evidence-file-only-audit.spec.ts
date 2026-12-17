@@ -15,6 +15,7 @@ import { submitReadyDraft } from "../integration/fixtures/expenses";
 import { loginPage, makePerson, waitForHydration, type Person } from "./leave-org";
 import { payTargetsUrl } from "./pay-schedule-e2e";
 import { archiveTempRoles, insertTempRole, setupExpenseE2E, type ExpenseE2E, type LineKey } from "./expense-fixture";
+import { measureLocator, measurePage } from "./helpers/measure";
 
 // 06.1-10 독립 DOM 감사(실행자가 아닌 별도 에이전트). 판정은 CI=true 프로덕션 빌드의 DOM 실측값으로만 한다(스크린샷 육안 금지).
 // 자격 둘: wide = 전사 업무 · 전사 보는 범위 지급 계급, narrow = 06.2 행 범위가 팀인 지급 계급(팀 1 발령). EMPTY는 팀 3(붙임 있는 문서만) narrow 계급.
@@ -111,7 +112,7 @@ function has(rows: string[], name: string): boolean {
 }
 
 async function overflow(page: Page) {
-  return page.evaluate(() => {
+  return measurePage(page, () => {
     const doc = document.documentElement;
     const select = document.getElementById("expense-filter-evidence") as HTMLSelectElement | null;
     const form = select?.closest("form") ?? null;
@@ -205,7 +206,7 @@ async function measureRole(page: Page, role: "wide" | "narrow", width: number): 
   record("필터 폼 scrollWidth <= clientWidth", width, role, TF, ov1.form?.join("/"), "scrollWidth <= clientWidth", !!ov1.form && ov1.form[0] <= ov1.form[1]);
   const sel = ov1.select;
   record("선택 칸이 폼 · 부모 폭 안", width, role, TF, sel, "left >= formLeft · right <= formRight · width <= 부모", !!sel && sel.left >= sel.formLeft && sel.right <= sel.formRight && sel.width <= sel.holderW + 1);
-  const selectText = await page.getByLabel("증빙", { exact: true }).evaluate((el) => { const s = el as HTMLSelectElement; return { shown: s.options[s.selectedIndex]?.text ?? "", sw: s.scrollWidth, cw: s.clientWidth }; });
+  const selectText = await measureLocator(page.getByLabel("증빙", { exact: true }), (el) => { const s = el as HTMLSelectElement; return { shown: s.options[s.selectedIndex]?.text ?? "", sw: s.scrollWidth, cw: s.clientWidth }; });
   record("고른 글자 `파일만 있음` 안 넘침", width, role, TF, selectText, "shown 파일만 있음 · scrollWidth <= clientWidth", selectText.shown === "파일만 있음" && selectText.sw <= selectText.cw);
   const c1 = await counts(page);
   record("1차 버튼 DOM 수(필터 전 = 후)", width, role, TF, `${c0.primary} → ${c1.primary}`, width >= 1024 ? "1 → 1" : "0 → 0", c0.primary === c1.primary && c1.primary === (width >= 1024 ? 1 : 0));

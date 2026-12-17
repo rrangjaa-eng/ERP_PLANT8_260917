@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Response } from "@playwright/test";
 import { createFixtureUser } from "./fixtures";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
+import { measurePage } from "./helpers/measure";
 
 // 02-VERIFICATION 사람 판정 1(D-32) 해소. "Windows Chrome에서 Pretendard가 렌더되는가"는
 // OS 문제가 아니다 — Pretendard는 /fonts/pretendard/의 자체 호스팅 웹폰트라 로드만
@@ -61,7 +62,7 @@ test.describe("Pretendard 웹폰트 (D-32)", () => {
   test("tabular-nums가 로드된 글꼴에서 실제로 동작한다 — 1과 0의 자릿수 폭이 같다", async ({ page }) => {
     await page.goto("/login");
 
-    const widths = await page.evaluate(async () => {
+    const widths = await measurePage(page, async () => {
       await document.fonts.ready;
       const measure = (text: string, numeric: string) => {
         const span = document.createElement("span");

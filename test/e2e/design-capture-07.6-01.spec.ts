@@ -6,6 +6,7 @@ import { db } from "@/db/client";
 import { revenueEntries } from "@/db/schema";
 import { countLines, VIEWPORTS } from "../../scripts/codex-design-review/lib";
 import { runSeed, type SeedResult } from "../../scripts/codex-design-review/seeds";
+import { visibleBox, measureAll, measureLocator, measurePage } from "./helpers/measure";
 
 // 07.6-01 디자인 검토 증거: Codex 경로 캡처는 화면을 열자마자 찍어 지우기 뒤 상태(결과 줄 · 행 실패 · 대기 중 1차 · 10분 뒤)에 닿지 못한다.
 // 이 스펙이 그 상태에 닿은 뒤 폭마다(375 · 320 · 768 · 1280 + 1024) 전체 화면 PNG `state-<이름>-<폭>.png`와 DOM 표 `measurements-state-<이름>.json`을
@@ -42,10 +43,9 @@ async function openAs(browser: Browser, baseURL: string | undefined, seed: SeedR
 }
 
 async function measure(page: Page, width: number, surface: Locator) {
-  const page_ = await page.evaluate(() => ({ innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth }));
-  const tables = await page
-    .locator("table:has(caption)")
-    .evaluateAll((nodes) =>
+  const page_ = await measurePage(page, () => ({ innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth }));
+  const tables = await measureAll(page
+    .locator("table:has(caption)"), (nodes) =>
       nodes.map((node) => {
         // 표를 감싼 가로 스크롤 상자(overflow-x auto · scroll)의 넘침 — 없으면 문서.
         let box: HTMLElement | null = node.parentElement;
@@ -56,12 +56,12 @@ async function measure(page: Page, width: number, surface: Locator) {
     );
   let found: { absent: true } | { absent: false; box: { x: number; y: number; width: number; height: number } | null; lines: number | null } = { absent: true };
   if ((await surface.count()) > 0 && (await surface.first().isVisible())) {
-    const rects = await surface.first().evaluate((node) => {
+    const rects = await measureLocator(surface.first(), (node) => {
       const range = document.createRange();
       range.selectNodeContents(node);
       return [...range.getClientRects()].filter((rect) => rect.width > 0).map((rect): [number, number] => [rect.top, rect.bottom]);
     });
-    found = { absent: false, box: await surface.first().boundingBox(), lines: countLines(rects) };
+    found = { absent: false, box: await visibleBox(surface.first()), lines: countLines(rects) };
   }
   return { width, ...page_, tables, surface: found };
 }

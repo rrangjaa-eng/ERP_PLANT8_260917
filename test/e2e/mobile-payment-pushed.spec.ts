@@ -5,6 +5,7 @@ import { projects, vendors } from "@/db/schema";
 import { loginPage } from "./leave-org";
 import { setupExpenseE2E, archiveTempRoles } from "./expense-fixture";
 import { approvingDoc, payTargetsUrl, makeTeamPayer, payCalendar, pushedDoc, targetsGrid } from "./pay-schedule-e2e";
+import { measureLocator } from "./helpers/measure";
 
 // 07-16 Task 1(K5): 폰 375 — 밀린 건의 `마감 지나 밀림`은 그 행 P2 접힌 줄의 첫 요소이고 행은 두 줄(주 행 + 접힌 줄)이다.
 // PC의 제목 아래 2행은 폰에서 숨는다(같은 말을 두 번 보이지 않는다 — SYSTEM §7-3 폰 전략).
@@ -25,7 +26,7 @@ test("폰 375 — `마감 지나 밀림`이 P2 접힌 줄 맨 앞 · 행 두 줄
   await expect(table).toBeVisible();
   const rowGroup = table.locator("tbody").filter({ has: page.getByRole("link", { name: itemName }) });
   await expect(rowGroup).toHaveCount(1);
-  const shape = await rowGroup.evaluate((tbody) => {
+  const shape = await measureLocator(rowGroup, (tbody) => {
     const visible = [...tbody.querySelectorAll(":scope > tr")].filter((tr) => tr instanceof HTMLElement && tr.offsetParent !== null);
     const collapsed = visible.at(-1)?.querySelector("td");
     const first = collapsed?.querySelector("[data-cell-text] > div > span");
@@ -70,7 +71,7 @@ test("폰 375 · 320 — 결재 중 행은 제목 한 줄 말줄임 · 빈 접�
     await expect(table).toBeVisible();
     const rowGroup = table.locator("tbody").filter({ hasText: itemName });
     await expect(rowGroup).toHaveCount(1);
-    const shape = await rowGroup.evaluate((tbody, name) => {
+    const shape = await measureLocator(rowGroup, (tbody, name) => {
       const visible = [...tbody.querySelectorAll(":scope > tr")].filter((tr) => tr instanceof HTMLElement && tr.offsetParent !== null);
       const title = [...tbody.querySelectorAll("span")].find((span) => span.children.length === 0 && span.textContent?.includes(name));
       const style = title ? getComputedStyle(title) : null;
@@ -108,7 +109,7 @@ test("폰 375 · 320 — 확인 전 거래처 + 밀림 행은 접힌 줄에 계�
     await expect(table).toBeVisible();
     const rowGroup = table.locator("tbody").filter({ has: page.getByRole("link", { name: itemName }) });
     await expect(rowGroup).toHaveCount(1);
-    const shape = await rowGroup.evaluate((tbody) => {
+    const shape = await measureLocator(rowGroup, (tbody) => {
       const visible = [...tbody.querySelectorAll(":scope > tr")].filter((tr) => tr instanceof HTMLElement && tr.offsetParent !== null);
       const collapsed = visible.at(-1)?.querySelector("td") as HTMLElement | undefined;
       const style = collapsed ? getComputedStyle(collapsed) : null;

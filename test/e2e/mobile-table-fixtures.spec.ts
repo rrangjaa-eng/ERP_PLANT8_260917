@@ -26,6 +26,7 @@ import { loginPage, makePerson, setupLeaveOrg } from "./leave-org";
 import { setupExpenseE2E } from "./expense-fixture";
 import { loginAsSysadmin } from "./row-actions-helpers";
 
+import { measureLocator } from "./helpers/measure";
 // 07.1-18 게이트 반영(#326 review ③ · 플랜 :187 · :188) — 빠진 폰 픽스처 스펙. 7자리 금액 · 긴 이름 · 긴 상태 글자 같은 실제 길이 데이터로
 // 행 시트 표(/pnl/reserves · 견적 표)와 행 링크 표(휴가 · 발행 요청 · 지급 완료 · 지급 대상), 접힌 줄 탭 칸의 :active 면을 375 · 320에서 DOM으로 잰다.
 
@@ -83,7 +84,7 @@ for (const width of [375, 320] as const) {
       await expect(table).toBeVisible({ timeout: 30_000 });
       const shape = await expectPhoneRows(page, table, `/pnl/reserves @${width}`, { minRows: 3 });
       // 날짜는 말줄임하지 않는다 — 날짜 글자 칸이 글자 전체를 담는다.
-      const dates = await table.evaluate((node) =>
+      const dates = await measureLocator(table, (node) =>
         Array.from(node.querySelectorAll<HTMLElement>("[data-cell-text]"))
           .filter((box) => /^\d{4}-\d{2}-\d{2}$/.test((box.textContent ?? "").trim()))
           .map((box) => ({ text: box.textContent, fits: box.scrollWidth <= box.clientWidth && box.scrollHeight <= box.clientHeight })),
@@ -125,7 +126,7 @@ for (const width of [375, 320] as const) {
       const shape = await expectPhoneRows(page, table, `견적 표 @${width}`, { minRows: 4 });
       expect(shape.foldedTexts.some((text) => text.includes("증빙 2일 경과")), `메모가 접힌 줄 글자에 있다 ${JSON.stringify(shape.foldedTexts)}`).toBe(true);
       // 상태 칸 주 행은 태그만 — 메모 글자가 주 행 셀 안에 없다.
-      const memoInMain = await table.evaluate((node) => Array.from(node.querySelectorAll("tbody > tr")).filter((tr) => !String(tr.className).includes("collapsedRow")).some((tr) => (tr.textContent ?? "").includes("증빙 2일 경과") && getComputedStyle(tr).display !== "none" && Array.from(tr.querySelectorAll("*")).some((el) => el.children.length === 0 && (el.textContent ?? "").includes("증빙 2일 경과") && (el as HTMLElement).getClientRects().length > 0)));
+      const memoInMain = await measureLocator(table, (node) => Array.from(node.querySelectorAll("tbody > tr")).filter((tr) => !String(tr.className).includes("collapsedRow")).some((tr) => (tr.textContent ?? "").includes("증빙 2일 경과") && getComputedStyle(tr).display !== "none" && Array.from(tr.querySelectorAll("*")).some((el) => el.children.length === 0 && (el.textContent ?? "").includes("증빙 2일 경과") && (el as HTMLElement).getClientRects().length > 0)));
       expect(memoInMain, "주 행에 보이는 메모 글자").toBe(false);
       await page.context().close();
     });

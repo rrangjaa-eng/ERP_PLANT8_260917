@@ -5,6 +5,7 @@ import { createIntakeManager, insertRecordFixture, setRecordVisibilityFixture } 
 import { setupExpenseE2E } from "./expense-fixture";
 import { loginPage, waitForHydration } from "./leave-org";
 import { clearEvidence } from "./helpers/evidence";
+import { measurePage } from "./helpers/measure";
 
 // 06.1-15 Task 2 ④ 캡처 쌍(BASE 9d411f2 · 이 가지) — 같은 시드 · 같은 흐름을 375 · 320 · 768 · 1280에서 찍는다. BASE에도 있는 API만 쓴다.
 // 상태 셋: 붙이기 전 · 붙인 직후 · 붙은 채 연 문서에서 뗀 직후. 사진은 비교 기록용이고 판정은 evidence-pick-audit.spec.ts의 DOM 실측으로만 한다.
@@ -17,7 +18,7 @@ const WIDTHS = [375, 320, 768, 1280] as const;
 test.use({ actionTimeout: 15_000 });
 
 async function state(page: Page): Promise<unknown> {
-  return page.evaluate(() => {
+  return measurePage(page, () => {
     const submit = document.getElementById("expense-submit");
     const ids = (submit?.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
     const rect = (el: Element | null) => {

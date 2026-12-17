@@ -3,6 +3,7 @@ import { AxeBuilder } from "@axe-core/playwright";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { STATUS_KIND } from "@/ui/status-tag/status-map";
+import { visibleBox, measureAll, measureLocator } from "./helpers/measure";
 
 // 04.6-06 — /dev/components 뼈대: 로그인 필요 · DetailScreen 틀 · 버튼 3위계 구역 · actions 순서(D4).
 // 운영(prod) 404는 서버 게이트라 단위 테스트(dev-tools.test.ts)가 판정하고, E2E 서버는 APP_ENV=local이다.
@@ -51,12 +52,11 @@ test.describe("로그인한 뒤", () => {
     const order = await head.locator("button").evaluateAll((els) => els.map((e) => e.textContent?.trim()));
     expect(order).toEqual(["표본 2차", "표본 1차"]);
 
-    const s = await secondary.boundingBox();
-    const p = await primary.boundingBox();
+    const s = await visibleBox(secondary);
+    const p = await visibleBox(primary);
     if (!s || !p) throw new Error("버튼 상자를 잴 수 없다");
     expect(p.x).toBeGreaterThan(s.x);
-    const headBox = await head.boundingBox();
-    if (!headBox) throw new Error("머리 상자를 잴 수 없다");
+    const headBox = await visibleBox(head);
     expect(Math.abs(p.x + p.width - (headBox.x + headBox.width))).toBeLessThanOrEqual(1);
 
     await secondary.focus();
@@ -131,7 +131,7 @@ test.describe("로그인한 뒤", () => {
     await expect(bulk.getByText(/상쇄 없음|짝 없음 0|상쇄 0쌍/)).toHaveCount(0);
     await expect(bulk.locator('[aria-live="polite"]')).toHaveCount(1);
     const long = bulk.locator('li[data-row="long"]');
-    expect(await long.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await measureLocator(long, (el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 
   // 06.1-03 Round 2 G5 — Codex 캡처용 표본 경로 셋(`page.goto`만으로 열린 채 선다).
@@ -217,7 +217,7 @@ test.describe("로그인한 뒤", () => {
     await expect(sample).toContainText("고른 건 없음");
 
     // 선택 열 칸 폭 44px(1280) — calc(var(--row-number-w) + 2 * var(--cell-pad-x)).
-    const selectCellWidth = await bodyRows.first().locator("td").first().evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    const selectCellWidth = await measureLocator(bodyRows.first().locator("td").first(), (el) => Math.round(el.getBoundingClientRect().width));
     expect(selectCellWidth).toBe(44);
 
     // 탭 정지(감사 D1) — 행 체크박스는 tabindex -1, 표 앞 머리글 체크박스 + 격자 칸만 탭으로 닿는다.
@@ -301,7 +301,7 @@ test.describe("로그인한 뒤", () => {
     await expect(dialog).toHaveAttribute("data-ui", "side-panel");
     await expect
       .poll(async () => {
-        const box = await dialog.boundingBox();
+        const box = await visibleBox(dialog);
         return box ? [Math.round(box.x + box.width), Math.round(box.width)] : null;
       })
       .toEqual([1280, 480]);
@@ -394,17 +394,17 @@ test.describe("로그인한 뒤", () => {
     await expect(dialog.locator("[aria-busy='true']")).toHaveCount(0, { timeout: 5000 });
     await search.fill("많음");
     await expect(dialog.locator('[data-pick-id="m120"]')).toHaveCount(1);
-    const before = await primary.boundingBox();
+    const before = await visibleBox(primary);
     const body = dialog.locator("[aria-busy] , div:has(> ul[role='listbox'])").first();
-    await body.evaluate((el) => {
+    await measureLocator(body, (el) => {
       el.scrollTop = el.scrollHeight;
     });
-    expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-    const after = await primary.boundingBox();
-    expect(after?.y).toBe(before?.y);
+    expect(await measureLocator(body, (el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    const after = await visibleBox(primary);
+    expect(after.y).toBe(before.y);
     // 모달 자체는 화면 높이 안에 선다(목록만 스크롤).
-    const dialogBox = await dialog.boundingBox();
-    expect(dialogBox && dialogBox.y >= 0 && dialogBox.y + dialogBox.height <= page.viewportSize()!.height).toBe(true);
+    const dialogBox = await visibleBox(dialog);
+    expect(dialogBox.y >= 0 && dialogBox.y + dialogBox.height <= page.viewportSize()!.height).toBe(true);
   });
 
   // PR #253 CI(evidence-attach-audit S4) — 목록이 넘쳐 스크롤되는데 가리키는 행이 없으면 목록 안에 탭 정지가 없어 axe scrollable-region-focusable.
@@ -418,7 +418,7 @@ test.describe("로그인한 뒤", () => {
     await expect(dialog.locator('[data-pick-id="m120"]')).toHaveCount(1);
     await expect(dialog.locator("[aria-busy='true']")).toHaveCount(0, { timeout: 5000 });
     const body = dialog.locator("div:has(> ul[role='listbox'])").first();
-    expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    expect(await measureLocator(body, (el) => el.scrollHeight > el.clientHeight)).toBe(true);
     const results = await new AxeBuilder({ page }).include("dialog").withRules(["scrollable-region-focusable"]).analyze();
     expect(results.violations.map((v) => v.id)).toEqual([]);
     // 탭 정지는 목록 안에 정확히 하나.
@@ -648,13 +648,13 @@ test.describe("로그인한 뒤", () => {
       await optionOf(page, "u1").click();
       await optionOf(page, "u2").click();
       const primary = primaryOf(page);
-      const before = await primary.boundingBox();
+      const before = await visibleBox(primary);
       const body = dialog.locator("div:has(> ul[role='listbox'])").first();
-      await body.evaluate((el) => {
+      await measureLocator(body, (el) => {
         el.scrollTop = el.scrollHeight;
       });
-      expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-      expect((await primary.boundingBox())?.y).toBe(before?.y);
+      expect(await measureLocator(body, (el) => el.scrollHeight > el.clientHeight)).toBe(true);
+      expect((await visibleBox(primary)).y).toBe(before.y);
       await body.evaluate((el) => {
         el.scrollTop = 0;
       });
@@ -888,20 +888,20 @@ test.describe("로그인한 뒤", () => {
     await expect(cell.getByText("세금계산서.pdf")).toBeVisible();
     await expect(primary).not.toHaveAttribute("aria-disabled", "true");
     await expect(cell.locator('a[target="_blank"]')).toHaveCount(4);
-    const heights = await cell.locator("li").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+    const heights = await measureAll(cell.locator("li"), (els) => els.map((el) => el.getBoundingClientRect().height));
     const firstThree = heights.slice(0, 3).reduce((sum, h) => sum + h, 0);
-    const cellHeight = await cell.evaluate((el) => el.clientHeight);
+    const cellHeight = await measureLocator(cell, (el) => el.clientHeight);
     expect(Math.abs(cellHeight - firstThree)).toBeLessThanOrEqual(2);
-    expect(await cell.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    expect(await measureLocator(cell, (el) => el.scrollHeight > el.clientHeight)).toBe(true);
     // 칸만 스크롤 — 제목 · 행동 줄 위치 불변.
     const title = dialog.getByRole("heading", { name: "증빙 확인" });
-    const titleBefore = await title.boundingBox();
-    const primaryBefore = await primary.boundingBox();
-    await cell.evaluate((el) => {
+    const titleBefore = await visibleBox(title);
+    const primaryBefore = await visibleBox(primary);
+    await measureLocator(cell, (el) => {
       el.scrollTop = el.scrollHeight;
     });
-    expect(await title.boundingBox()).toEqual(titleBefore);
-    expect(await primary.boundingBox()).toEqual(primaryBefore);
+    expect(await visibleBox(title)).toEqual(titleBefore);
+    expect(await visibleBox(primary)).toEqual(primaryBefore);
 
     // 첫 확인 = 동시성 거부 → 새로 고침이 모달을 닫지 않고 다른 파일 목록으로 다시 세운다. 포커스는 1차.
     await primary.click();
@@ -935,13 +935,13 @@ test.describe("로그인한 뒤 · 폰 375 — 시트 두 3차(SP-6107)", () => 
     await expect(dialog).toBeVisible();
     const cancel = dialog.getByRole("button", { name: "요청 취소" });
     const pick = dialog.getByRole("button", { name: "증빙 고르기 3" });
-    const a = await cancel.boundingBox();
-    const b = await pick.boundingBox();
+    const a = await visibleBox(cancel);
+    const b = await visibleBox(pick);
     if (!a || !b) throw new Error("3차 상자를 잴 수 없다");
     expect(a.height).toBeGreaterThanOrEqual(44);
     expect(b.height).toBeGreaterThanOrEqual(44);
     expect(a.y).toBeGreaterThanOrEqual(b.y + b.height);
-    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await measureLocator(dialog, (el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 });
 
@@ -960,7 +960,7 @@ test.describe("로그인한 뒤 · 폰 390", () => {
     await expect(dialog).toBeVisible();
     await expect
       .poll(async () => {
-        const box = await dialog.boundingBox();
+        const box = await visibleBox(dialog);
         return box ? [Math.round(box.x), Math.round(box.width), Math.round(box.y + box.height)] : null;
       })
       .toEqual([0, 390, 844]);

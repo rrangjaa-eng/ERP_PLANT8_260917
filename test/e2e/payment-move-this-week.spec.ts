@@ -8,14 +8,11 @@ import { payWeekGroupLabel, resolvePaySchedule } from "@/domain/payments/pay-sch
 import { loginPage } from "./leave-org";
 import { setupExpenseE2E, archiveTempRoles } from "./expense-fixture";
 import {
-  addDays,
-  approvedDoc,
   expectTokenColor,
   groupOf,
   makeTeamPayer,
   payCalendar,
   pushedDoc,
-  setVendorTerm,
   targetRow,
   payTargetsUrl,
   targetsGrid,
@@ -216,47 +213,8 @@ test.describe("이번 주로 · 마감 지나 밀림 (07-16 Task 1)", () => {
     await page.context().close();
   });
 
-  test("K6 — 이번 주 지급일이 지났으면 행 · 일괄 행동 어디에도 `이번 주로` 없음", async ({ browser, baseURL }) => {
-    const cal = await payCalendar();
-    test.skip(cal.today <= cal.thisPay, "이번 주 지급일 전 — 옮기기 갈래가 덮는다");
-    const fx = await setupExpenseE2E();
-    const payer = await makeTeamPayer(fx);
-    await pushedDoc(fx, "tracer", payer, cal);
-    const itemName = fx.lines.tracer.itemName;
-
-    const page = await loginPage(browser, baseURL, payer, { width: 1280, height: 900 });
-    await openTargets(page, fx.teamId);
-    await expect(targetRow(page, itemName).getByText("마감 지나 밀림", { exact: true })).toBeVisible();
-    await targetsGrid(page).getByRole("checkbox", { name: `${itemName} 고르기` }).check();
-    await expect(page.getByRole("button", { name: /이번 주로/ })).toHaveCount(0);
-    await page.context().close();
-  });
-
-  test("D-741 — 기한 안 금요일이 없는 건(기한 6일 · 금요일 기준)은 실제 요일 머리글 아래 · `마감 지나 밀림` · `이번 주로` 없음", async ({ browser, baseURL }) => {
-    const cal = await payCalendar();
-    const fx = await setupExpenseE2E();
-    const payer = await makeTeamPayer(fx);
-    await setVendorTerm(fx, 6);
-    // 기준일 = 지급 요일(기한 창 (기준, 기준+6]에 지급 요일 없음) — 마감이 지금보다 한 시간 넘게 남은 첫 주.
-    const now = Date.now();
-    let base = cal.today;
-    for (let step = 0; step < 21; step += 1) {
-      const probe = resolvePaySchedule({ baseDate: base, termDays: 6, manualDate: null, approvedAt: null, now: new Date(), lookup: cal.lookup, cfg: cal.cfg });
-      if (probe.pushReason === "no-slot" && probe.cutoffAt.getTime() > now + 3_600_000) break;
-      base = addDays(base, 1);
-    }
-    const { approvedAt } = await approvedDoc(fx, "worst", payer, { issuedOn: base });
-    const schedule = resolvePaySchedule({ baseDate: base, termDays: 6, manualDate: null, approvedAt, now: new Date(), lookup: cal.lookup, cfg: cal.cfg });
-    expect(schedule.pushReason).toBe("no-slot");
-    const itemName = fx.lines.worst.itemName;
-
-    const page = await loginPage(browser, baseURL, payer, { width: 1280, height: 900 });
-    await openTargets(page, fx.teamId);
-    expect(await groupOf(page, itemName)).toBe(payWeekGroupLabel(schedule, cal.today).label);
-    await expect(targetRow(page, itemName).getByText("마감 지나 밀림", { exact: true })).toHaveCount(0);
-    await expect(targetRow(page, itemName).getByRole("button", { name: /이번 주로/ })).toHaveCount(0);
-    await page.context().close();
-  });
+  // K6(이번 주 지급일이 지났으면 `이번 주로` 없음)과 D-741(기한 안 금요일이 없는 건 — no-slot은 `마감 지나 밀림` 아님)의 판단은 날짜마다 달라
+  // 통합 시험으로 옮겼다 — test/integration/payments/pay-week-clock.test.ts 「K6」 · 「D-741」(고정 시계 deps.today · deps.now).
 
   test("지급 권한 없는 계정 → 지급 대상 보기 없음 · 이번 주로 서버 거부", async ({ browser, baseURL }) => {
     const cal = await payCalendar();

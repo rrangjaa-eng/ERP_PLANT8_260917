@@ -1140,6 +1140,32 @@ git -C "$projE3" update-ref refs/remotes/origin/main "$(git -C "$projE3" rev-par
 stage_file "$projE3" "app/page.tsx" "export default function P(){return null}"
 hook plant8-skill-gate.sh bash "$(payload_bash "$SE3" 'git commit -m "feat: o"' "$projE3")" "$projE3"
 expect_rc "DG22 commit: main에 있던 옛 E2E 스펙만 -> exit 2" 2 "$HOOK_RC"
+# DG23: 브랜치에서 커밋한 유일한 E2E 스펙을 이번 커밋에서 지우면 증거가 아니다(Codex 리뷰 #417)
+projE4="$(new_project)"
+SE4="sid-e2e4-$$"
+record_skill "$projE4" "$SE4" test-driven-development
+record_skill "$projE4" "$SE4" verification-before-completion
+git -C "$projE4" update-ref refs/remotes/origin/main "$(git -C "$projE4" rev-parse HEAD)"
+stage_file "$projE4" "test/e2e/only.spec.ts" "test('o', async () => {})"
+git -C "$projE4" commit -q -m "test: 스펙"
+git -C "$projE4" rm -q test/e2e/only.spec.ts
+stage_file "$projE4" "app/page.tsx" "export default function P(){return null}"
+hook plant8-skill-gate.sh bash "$(payload_bash "$SE4" 'git commit -m "feat: d"' "$projE4")" "$projE4"
+expect_rc "DG23 commit: 유일한 E2E 스펙을 지우며 화면 커밋 -> exit 2" 2 "$HOOK_RC"
+# DG24: 브랜치에 다른 화면의 점검표가 있어도, 이번 화면은 E2E 스펙으로 통과한다(Codex 리뷰 #417)
+projE5="$(new_project)"
+SE5="sid-e2e5-$$"
+record_skill "$projE5" "$SE5" test-driven-development
+record_skill "$projE5" "$SE5" verification-before-completion
+git -C "$projE5" update-ref refs/remotes/origin/main "$(git -C "$projE5" rev-parse HEAD)"
+stage_file "$projE5" "ui/button/a.css" ".a{}"
+stage_file "$projE5" "docs/design/checks/2026-12-17-button.md" "화면: ui/button/
+- [x] 안내 문구"
+git -C "$projE5" commit -q -m "feat: 버튼"
+stage_file "$projE5" "app/page.tsx" "export default function P(){return null}"
+stage_file "$projE5" "test/e2e/page.spec.ts" "test('p', async () => {})"
+hook plant8-skill-gate.sh bash "$(payload_bash "$SE5" 'git commit -m "feat: p"' "$projE5")" "$projE5"
+expect_rc "DG24 commit: 다른 화면 점검표 + 이번 화면 E2E 스펙 -> exit 0" 0 "$HOOK_RC"
 
 # ---------------------------------------------------------------------------
 # Isolation: real gate logs unchanged

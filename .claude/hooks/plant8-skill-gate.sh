@@ -177,14 +177,16 @@ case "$event" in
         checks="$( { printf '%s\n' "$design_files";
                      [ -z "$branch_base" ] || git -C "$cwd" -c core.quotePath=false diff --name-only --diff-filter=d "$branch_base" HEAD -- docs/design/checks/ 2>/dev/null || true; } \
                    | grep -E '^docs/design/checks/[^/]+\.md$' | sort -u || true)"
-        # 점검표 대신 DOM 실측 E2E 스펙(test/e2e/*.spec.ts)을 이번 커밋이나 이 브랜치에서 더하거나 고쳤으면 통과(사용자 승인 2026-12-17 R3)
+        # DOM 실측 E2E 스펙(test/e2e/*.spec.ts)을 이번 커밋이나 이 브랜치에서 더하거나 고쳤으면 점검표 대신 증거로 인정한다(사용자 승인 2026-12-17 R3).
+        # 점검표 유무와 따로 찾고, 이번 커밋 결과(인덱스)에 남는 스펙만 센다.
         e2e_specs=""
-        if [ -z "$checks" ]; then
-          e2e_specs="$( { printf '%s\n' "$design_files";
-                          [ -z "$branch_base" ] || git -C "$cwd" -c core.quotePath=false diff --name-only --diff-filter=d "$branch_base" HEAD -- test/e2e/ 2>/dev/null || true; } \
-                        | grep -E '^test/e2e/.*\.spec\.ts$' | sort -u || true)"
-          [ -n "$e2e_specs" ] || deny "화면 코드(app/·ui/의 .tsx·.css) 커밋에는 점검표나 E2E 스펙이 함께 있어야 한다 — design-gate 스킬의 점검표를 docs/design/checks/<날짜>-<작업>.md로 채워 스테이징하거나, 이 화면을 DOM으로 실측하는 E2E 스펙(test/e2e/*.spec.ts)을 더하거나 고쳐라(같은 브랜치에서 이미 커밋한 것도 인정)."
-        fi
+        while IFS= read -r f; do
+          [ -n "$f" ] || continue
+          git -C "$cwd" cat-file -e ":$f" 2>/dev/null && e2e_specs="$e2e_specs $f"
+        done < <( { printf '%s\n' "$design_files";
+                    [ -z "$branch_base" ] || git -C "$cwd" -c core.quotePath=false diff --name-only --diff-filter=d "$branch_base" HEAD -- test/e2e/ 2>/dev/null || true; } \
+                  | grep -E '^test/e2e/.*\.spec\.ts$' | sort -u || true)
+        [ -n "$checks" ] || [ -n "$e2e_specs" ] || deny "화면 코드(app/·ui/의 .tsx·.css) 커밋에는 점검표나 E2E 스펙이 함께 있어야 한다 — design-gate 스킬의 점검표를 docs/design/checks/<날짜>-<작업>.md로 채워 스테이징하거나, 이 화면을 DOM으로 실측하는 E2E 스펙(test/e2e/*.spec.ts)을 더하거나 고쳐라(같은 브랜치에서 이미 커밋한 것도 인정)."
         covered=""
         while IFS= read -r c; do
           [ -n "$c" ] || continue

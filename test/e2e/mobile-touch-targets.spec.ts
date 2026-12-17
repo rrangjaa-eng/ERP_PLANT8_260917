@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { createProject } from "@/domain/projects";
 import { CEO_ROLE_ID, DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID, TEAM_LEAD_ROLE_ID } from "@/domain/permissions/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
@@ -76,12 +77,6 @@ async function login(page: Page, who: Credentials) {
   await expect(page).toHaveURL(/\/account$/);
 }
 
-async function box(locator: Locator, label: string) {
-  const b = await locator.boundingBox();
-  if (!b) throw new Error(`${label}: bounding box 없음`);
-  return b;
-}
-
 async function expectNoOverflow(page: Page, label: string) {
   const { scrollWidth, clientWidth } = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -121,7 +116,7 @@ test.describe("폰 터치 목표 44 (quick 260929-npq · 04-UI-REVIEW 지적 1·
         const locator = detailButtons(page)[pick];
         const label = pick === "status" ? "상태 바꾸기" : "더보기";
         await expect(locator).toBeVisible();
-        const b = await box(locator, `${label} @${width}`);
+        const b = await visibleBox(locator);
         expect.soft(b.height, `${label} @${width} 높이`).toBeGreaterThanOrEqual(TOUCH_MIN);
         expect.soft(b.width, `${label} @${width} 폭`).toBeGreaterThanOrEqual(TOUCH_MIN);
         await expectNoOverflow(page, `상세 ${label} @${width}`);
@@ -137,8 +132,8 @@ test.describe("폰 터치 목표 44 (quick 260929-npq · 04-UI-REVIEW 지적 1·
       const links = sortLinks(page);
       for (const [label, { cell, link }] of [["프로젝트명", links.name], ["견적", links.quote]] as const) {
         await expect(link).toBeVisible();
-        const lb = await box(link, `${label} 링크 @${width}`);
-        const cb = await box(cell, `${label} 머리글 셀 @${width}`);
+        const lb = await visibleBox(link);
+        const cb = await visibleBox(cell);
         expect.soft(lb.height, `${label} @${width} 링크 높이`).toBeGreaterThanOrEqual(TOUCH_MIN);
         expect.soft(lb.width, `${label} @${width} 링크 폭`).toBeGreaterThanOrEqual(TOUCH_MIN);
         expect.soft(cb.height - lb.height, `${label} @${width} 셀−링크 높이`).toBeLessThanOrEqual(2.5);
@@ -166,7 +161,7 @@ test.describe("폰 터치 목표 44 (quick 260929-npq · 04-UI-REVIEW 지적 1·
     for (const width of WIDTHS_PHONE) {
       await page.setViewportSize({ width, height: 800 });
       for (const [label, locator] of [["일괄 저장", save], ["복사해 새 차수", copyRevision], ["프로젝트 복사", copyProject]] as const) {
-        const b = await box(locator, `${label} @${width}`);
+        const b = await visibleBox(locator);
         expect.soft(b.height, `${label} @${width} 높이`).toBeGreaterThanOrEqual(TOUCH_MIN);
         expect.soft(b.width, `${label} @${width} 폭`).toBeGreaterThanOrEqual(TOUCH_MIN);
       }
@@ -189,14 +184,14 @@ test.describe("폰 터치 목표 44 (quick 260929-npq · 04-UI-REVIEW 지적 1·
       await page.goto(`/projects/${seed.projectId}`);
       const status = detailButtons(page).status;
       await expect(status).toBeVisible();
-      const sb = await box(status, `상태 바꾸기 @${width}`);
+      const sb = await visibleBox(status);
       expect.soft(sb.height, `상태 바꾸기 @${width} 높이`).toBeCloseTo(32, 0);
 
       await page.goto(listUrl());
       const links = sortLinks(page);
       await expect(links.name.link).toBeVisible();
-      const nb = await box(links.name.link, `프로젝트명 링크 @${width}`);
-      const qb = await box(links.quote.link, `견적 링크 @${width}`);
+      const nb = await visibleBox(links.name.link);
+      const qb = await visibleBox(links.quote.link);
       expect.soft(nb.height, `프로젝트명 @${width} 링크 높이`).toBeCloseTo(PC_SORT_LINK_HEIGHT[width].name, 0);
       expect.soft(qb.height, `견적 @${width} 링크 높이`).toBeCloseTo(PC_SORT_LINK_HEIGHT[width].quote, 0);
 
@@ -205,11 +200,11 @@ test.describe("폰 터치 목표 44 (quick 260929-npq · 04-UI-REVIEW 지적 1·
       await page.goto(`/projects/${seed.projectId}`);
       const copyProjectLink = page.getByRole("main").getByRole("link", { name: "프로젝트 복사", exact: true });
       await expect(copyProjectLink).toBeVisible();
-      const cpb = await box(copyProjectLink, `프로젝트 복사 @${width}`);
+      const cpb = await visibleBox(copyProjectLink);
       expect.soft(cpb.height, `프로젝트 복사 @${width} 높이`).toBeCloseTo(32, 0);
       const copyRevisionButton = page.getByRole("main").getByRole("button", { name: "복사해 새 차수", exact: true });
       await expect(copyRevisionButton).toBeVisible();
-      const crb = await box(copyRevisionButton, `복사해 새 차수 @${width}`);
+      const crb = await visibleBox(copyRevisionButton);
       expect.soft(crb.height, `복사해 새 차수 @${width} 높이`).toBeCloseTo(32, 0);
       await expect.soft(detailButtons(page).more, `더보기 @${width} 숨김`).toBeHidden();
     }
@@ -225,7 +220,7 @@ test.describe("폰 터치 목표 44 (quick 260929-npq · 04-UI-REVIEW 지적 1·
     await expect(save).toBeVisible();
     for (const width of WIDTHS_PC) {
       await page.setViewportSize({ width, height: 800 });
-      const svb = await box(save, `일괄 저장 @${width}`);
+      const svb = await visibleBox(save);
       expect.soft(svb.height, `일괄 저장 @${width} 높이`).toBeCloseTo(32, 0);
     }
   });
@@ -251,7 +246,7 @@ test.describe("목록 머리 1차 높이 — 폰 44 · PC 변함 없음 (사용�
       await page.goto(listUrl());
       const primary = page.locator('[data-ui="primary-button"]');
       await expect(primary).toBeVisible();
-      const b = await box(primary, `프로젝트 등록 @${width}`);
+      const b = await visibleBox(primary);
       expect.soft(b.height, `프로젝트 등록 @${width} 높이`).toBeCloseTo(await tokenHeight(page, "--touch-min"), 1);
       await expectNoOverflow(page, `목록 머리 1차 @${width}`);
     }
@@ -260,7 +255,7 @@ test.describe("목록 머리 1차 높이 — 폰 44 · PC 변함 없음 (사용�
       await page.goto(listUrl());
       const primary = page.locator('[data-ui="primary-button"]');
       await expect(primary).toBeVisible();
-      const b = await box(primary, `프로젝트 등록 @${width}`);
+      const b = await visibleBox(primary);
       expect.soft(b.height, `프로젝트 등록 @${width} 높이`).toBeCloseTo(await tokenHeight(page, "--control-h"), 1);
     }
   });
@@ -289,7 +284,7 @@ test.describe("PR #104 후속 — 폰 복원 줄 44 (DR-104-01) · 머리 줄 Ta
     for (const width of WIDTHS_PHONE) {
       await page.setViewportSize({ width, height: 800 });
       for (const [label, locator] of [["복원", restore], ["버림", discard]] as const) {
-        const b = await box(locator, `${label} @${width}`);
+        const b = await visibleBox(locator);
         expect.soft(b.height, `${label} @${width} 높이`).toBeGreaterThanOrEqual(TOUCH_MIN);
         expect.soft(b.width, `${label} @${width} 폭`).toBeGreaterThanOrEqual(TOUCH_MIN);
       }
@@ -330,7 +325,7 @@ test.describe("PR #104 후속 — 폰 복원 줄 44 (DR-104-01) · 머리 줄 Ta
         ["참여자 더하기", memberAdd],
         ["일괄 저장", save],
       ] as const;
-      const placed = await Promise.all(named.map(async ([name, locator]) => ({ name, b: await box(locator, `${name} @${width}`) })));
+      const placed = await Promise.all(named.map(async ([name, locator]) => ({ name, b: await visibleBox(locator) })));
       // 보이는 순서 — 위에서 아래, 같은 줄이면 왼쪽에서 오른쪽(반올림한 y, x). RED에서도 통과해야 하는 가드.
       const visual = placed.sort((a, b) => Math.round(a.b.y) - Math.round(b.b.y) || a.b.x - b.b.x).map((item) => item.name);
       expect(visual, `보이는 순서 @${width}`).toEqual(["상태 바꾸기", "더보기", "복사해 새 차수", "프로젝트 복사", "참여자 더하기", "일괄 저장"]);

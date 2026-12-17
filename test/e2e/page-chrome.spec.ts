@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { createVendor } from "@/domain/vendors";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
@@ -159,10 +160,9 @@ test.describe("시스템 상태 라벨·값 목록 — KvList (02-08 Task 1, §6
     await expect(firstDt).toHaveCSS("border-bottom-style", "dotted");
     await expect(firstDt).toHaveCSS("border-bottom-color", await tokenAsColor(page, "--border-row"));
 
-    const box = await firstDt.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThanOrEqual(95);
-    expect(box!.width).toBeLessThanOrEqual(97);
+    const box = await visibleBox(firstDt);
+    expect(box.width).toBeGreaterThanOrEqual(95);
+    expect(box.width).toBeLessThanOrEqual(97);
 
     const firstDd = page.locator("main dd").first();
     await expect(firstDd).toHaveCSS("margin-left", "0px");
@@ -261,9 +261,9 @@ test.describe("§6-0 왼쪽 레일 — 스킨 A (04.6-08 · 2026-10-26 레일)",
     await expect(bar).toHaveCSS("width", await tokenValue(page, "--rail-w"));
     await expect(bar).toHaveCSS("height", `${page.viewportSize()!.height}px`);
     await expect(bar).toHaveCSS("background-color", await tokenAsColor(page, "--bar-bg"));
-    const main = await page.locator("main").boundingBox();
-    expect(main!.x).toBeGreaterThanOrEqual(176);
-    expect(main!.y).toBeLessThan(1);
+    const main = await visibleBox(page.locator("main"));
+    expect(main.x).toBeGreaterThanOrEqual(176);
+    expect(main.y).toBeLessThan(1);
   });
 
   test("1000: 바 높이가 --bar-h이고 아래 선이 없고 면이 --bar-bg다", async ({ page }) => {
@@ -340,11 +340,10 @@ test.describe("로그인 틀 폭 (F-09)", () => {
     await page.goto("/login");
 
     const form = page.locator("form").first();
-    const box = await form.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.width).toBeLessThanOrEqual(360);
-    expect(box!.width).toBeGreaterThan(300);
-    expect(Math.abs(box!.x + box!.width / 2 - 640)).toBeLessThanOrEqual(1);
+    const box = await visibleBox(form);
+    expect(box.width).toBeLessThanOrEqual(360);
+    expect(box.width).toBeGreaterThan(300);
+    expect(Math.abs(box.x + box.width / 2 - 640)).toBeLessThanOrEqual(1);
   });
 });
 

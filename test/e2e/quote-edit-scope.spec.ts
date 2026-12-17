@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page, type Request } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { codeItems, projects, quoteLines } from "@/db/schema";
@@ -691,7 +692,7 @@ test.describe("폭 규칙 — 1024 미만 보기 전용 · 좁은 PC 열 접기 
     const amountHeader = page.getByRole("columnheader", { name: "견적가" });
     await expect(amountHeader).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const box = await amountHeader.boundingBox();
+    const box = await visibleBox(amountHeader);
     expect(box ? box.x + box.width <= 700 : false).toBe(true);
   });
 
@@ -724,11 +725,11 @@ test.describe("폭 규칙 — 1024 미만 보기 전용 · 좁은 PC 열 접기 
     await expect(page.locator("p").getByText("저장 안 한 편집 1칸")).toBeVisible();
     const restore = page.getByRole("button", { name: "복원", exact: true });
     const discard = page.getByRole("button", { name: "버림", exact: true });
-    const restoreBox = await restore.boundingBox();
-    const discardBox = await discard.boundingBox();
+    const restoreBox = await visibleBox(restore);
+    const discardBox = await visibleBox(discard);
     expect(restoreBox && discardBox ? restoreBox.y === discardBox.y : false).toBe(true);
-    expect(restoreBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect(discardBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(restoreBox.height).toBeGreaterThanOrEqual(44);
+    expect(discardBox.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     await restore.click();
@@ -753,9 +754,9 @@ test.describe("폭 규칙 — 1024 미만 보기 전용 · 좁은 PC 열 접기 
     const toast = page.getByRole("status").filter({ hasText: "편집을 버렸습니다" });
     await expect(toast).toBeVisible();
     // /design-review FINDING-004 — 폰에서 되돌리기도 터치 목표 44×44(SYSTEM.md §3).
-    const undoBox = await toast.getByRole("button", { name: "되돌리기" }).boundingBox();
-    expect(undoBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect(undoBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+    const undoBox = await visibleBox(toast.getByRole("button", { name: "되돌리기" }));
+    expect(undoBox.height).toBeGreaterThanOrEqual(44);
+    expect(undoBox.width).toBeGreaterThanOrEqual(44);
     await toast.getByRole("button", { name: "되돌리기" }).click();
     await expect(page.locator("#period-end")).toHaveValue(newEnd);
     await expect(primarySave(page)).toContainText("일괄 저장 1");

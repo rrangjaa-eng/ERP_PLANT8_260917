@@ -15,6 +15,7 @@ import { seoulToday } from "@/lib/dates";
 import { countLines, VIEWPORTS } from "../../scripts/codex-design-review/lib";
 import { loginAsAdmin } from "./people-list-helpers";
 import { loginPage, makePerson, waitForHydration } from "./leave-org";
+import { visibleBox } from "./helpers/measure";
 
 // 07.1-14 디자인 검토 증거(최종 검토 F4): Codex 경로 캡처는 화면을 열자마자 찍어 팀을 비운 등록 패널 · 팀 없는 사람 상세 · 보관 본부 사람 상세 ·
 // 꺼진 코드가 저장된 지출결의 상세에 닿지 못한다. 이 스펙이 그 상태에 닿은 뒤 폭마다(375 · 320 · 768 · 1280) 전체 화면 PNG `state-<이름>-<폭>.png`와
@@ -30,7 +31,7 @@ async function measureState(page: Page, width: number, surface: Locator) {
   const page_ = await page.evaluate(() => ({ innerWidth: window.innerWidth, innerHeight: window.innerHeight, scrollWidth: document.documentElement.scrollWidth }));
   let found: Surface = { absent: true };
   if ((await surface.count()) > 0 && (await surface.first().isVisible())) {
-    const box = await surface.first().boundingBox();
+    const box = await visibleBox(surface.first());
     const rects = await surface.first().evaluate((node) => {
       const label = node.id ? document.querySelector(`label[for="${node.id}"]`) : null;
       if (!label) return [];

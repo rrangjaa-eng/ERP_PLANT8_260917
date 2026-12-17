@@ -16,6 +16,7 @@ import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { insertVendor, updateVendor, updateVendorAccountNumber } from "@/repositories/vendors";
 import { delayServerActions, loginPage, waitForHydration, type Person } from "./leave-org";
 import { setupExpenseE2E, submitLineExpense, uniqueReceipt, type ExpenseE2E, type LineKey } from "./expense-fixture";
+import { visibleBox } from "./helpers/measure";
 
 // 05-06(EXP-15 · UX-06 · UI-SPEC S5 · S6): 지출결의 폼의 즉시 재계산 한 줄과 제출 막힘 이유. 계산 · 판정은 서버 하나 — 화면은 서버가 보낸
 // 문자열만 그린다. 색은 DOM 실측(계산된 color = 토큰 값)으로 판정한다.
@@ -94,9 +95,9 @@ test.describe("계산 한 줄 폭 (D1)", () => {
     // 07-16(D-714): 계산 줄 아래 날짜 칸은 희망 지급일(지급 예정일은 읽기 줄).
     const below = page.getByLabel("희망 지급일");
     const metrics = async () => ({
-      lineHeight: (await line.boundingBox())?.height ?? 0,
+      lineHeight: (await visibleBox(line)).height,
       lineHeightOne: await line.evaluate((element) => Math.round(parseFloat(getComputedStyle(element).lineHeight))),
-      belowY: Math.round((await below.boundingBox())?.y ?? 0),
+      belowY: Math.round((await visibleBox(below)).y),
     });
     await expect(line).toHaveText(/세금계산서 규칙$/);
     const vat = await metrics();
@@ -341,9 +342,9 @@ test.describe("결과 줄 라이브 영역 상자 (05 /review C8)", () => {
     await page.getByRole("button", { name: /^임시 저장/ }).click();
     const saved = region.getByText(/^임시 저장됨 /);
     await expect(saved).toBeVisible();
-    const [line, submit] = [await saved.boundingBox(), await page.getByRole("button", { name: /^지출결의 제출/ }).boundingBox()];
-    expect(line!.y, "결과 줄이 1차와 같은 줄").toBeLessThan(submit!.y + submit!.height);
-    expect(line!.y + line!.height, "결과 줄이 1차와 같은 줄").toBeGreaterThan(submit!.y);
+    const [line, submit] = [await visibleBox(saved), await visibleBox(page.getByRole("button", { name: /^지출결의 제출/ }))];
+    expect(line.y, "결과 줄이 1차와 같은 줄").toBeLessThan(submit.y + submit.height);
+    expect(line.y + line.height, "결과 줄이 1차와 같은 줄").toBeGreaterThan(submit.y);
     await page.context().close();
   });
 });

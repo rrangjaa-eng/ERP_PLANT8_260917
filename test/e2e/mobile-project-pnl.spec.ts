@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { hitBox, login, makeViewer, pnlBlock, pnlProject, tapReach } from "./project-pnl-helpers";
 import { makeEvidenceViewer } from "./pnl-evidence-helpers";
 
@@ -52,9 +53,9 @@ for (const width of [375, 320]) {
       await page.goto(`/projects/${fx.projectId}`);
 
       const toggle = pnlBlock(page).getByRole("button", { name: "계산 불가 1건", exact: true });
-      const box = await toggle.boundingBox();
-      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      const box = await visibleBox(toggle);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
       const controls = await toggle.getAttribute("aria-controls");
       const reasons = page.locator(`[id="${controls}"]`);
       await expect(reasons).toBeHidden();
@@ -85,14 +86,14 @@ for (const width of [375, 320]) {
         // 가로로는 이웃 링크와 겹치지 않는다 — 실제로 눌리는 폭도 44.
         expect.soft(reach.width, `${name} 누르는 폭`).toBeGreaterThanOrEqual(44);
       }
-      const linked = (await line.boundingBox())?.height ?? 0;
+      const linked = (await visibleBox(line)).height;
 
       const other = await browser.newPage({ viewport: { width, height: 800 } });
       await login(other, await makeViewer({ pnl: true }));
       await other.goto(url);
       const plainLine = pnlBlock(other).locator("[data-pnl-line='numbers']");
       await expect(plainLine.getByRole("link")).toHaveCount(0);
-      const plain = (await plainLine.boundingBox())?.height ?? 0;
+      const plain = (await visibleBox(plainLine)).height;
       await other.close();
       expect(linked, `링크 줄 ${linked} · 링크 없는 줄 ${plain}`).toBeLessThanOrEqual(plain + 0.5);
     });

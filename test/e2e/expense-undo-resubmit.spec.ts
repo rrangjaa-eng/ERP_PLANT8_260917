@@ -8,6 +8,7 @@ import { seoulToday } from "@/lib/dates";
 import { testVendorAccount } from "../integration/fixtures/expenses";
 import { loginPage, waitForHydration } from "./leave-org";
 import { makeEvidenceManagerE2E, setupExpenseE2E, submitLineExpense, uniqueReceipt, type ExpenseE2E, type LineKey } from "./expense-fixture";
+import { visibleBox } from "./helpers/measure";
 
 // 05-09(UI-SPEC 확정 #2 · S3 「반려 · 회수 뒤」 · Copywriting 「SUCCESS — 토스트」): 제출 토스트 `되돌리기` = 확인 없는 즉시 회수 → 같은 주소가
 // 고칠 수 있는 폼 → 같은 번호로 다시 제출. 토스트 4초 자동 소멸에 기대지 않는다 — `page.clock.install()`을 `goto` 전에 두고 토스트가 보이면
@@ -268,8 +269,8 @@ test.describe("제출 뒤 증빙", () => {
     const page = await loginPage(browser, baseURL, manager, { width: 375, height: 800 });
     await page.goto(`/expenses/${expenseId}`);
     const row = page.locator(ROWS).first();
-    const view = await row.getByRole("link", { name: "크게 보기" }).boundingBox();
-    const voidBox = await row.getByRole("button", { name: "무효 처리" }).boundingBox();
+    const view = await visibleBox(row.getByRole("link", { name: "크게 보기" }));
+    const voidBox = await visibleBox(row.getByRole("button", { name: "무효 처리" }));
     if (!view || !voidBox) throw new Error("파일 행 3차가 없다");
     expect(view.height).toBeGreaterThanOrEqual(44);
     expect(voidBox.height).toBeGreaterThanOrEqual(44);

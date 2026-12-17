@@ -7,6 +7,7 @@ import { db } from "@/db/client";
 import { certSignatureUploads, certSubmissions } from "@/db/schema";
 import { createCertEvent, withCertFeatureOff } from "./helpers/cert";
 import { CONSENT_BLOCKED_WORD, CONSENT_CHECKBOX_LABEL, drawSignature, fillIntakeForm, submitButton } from "./helpers/cert-form";
+import { visibleBox } from "./helpers/measure";
 
 test.use({ viewport: { width: 375, height: 800 } });
 test.describe.configure({ mode: "serial" });
@@ -25,8 +26,7 @@ function canvasOf(page: Page) {
 async function canvasBox(page: Page) {
   // 폰 폭에서 sticky 제출 줄이 캔버스 아래쪽과 겹치지 않게 맨 아래로 스크롤한다.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const box = await canvasOf(page).boundingBox();
-  if (!box) throw new Error("서명 캔버스를 찾지 못했다");
+  const box = await visibleBox(canvasOf(page));
   return box;
 }
 
@@ -309,8 +309,8 @@ test("C1 직접 POST — 기능이 꺼진 동안 진짜 제출 요청을 보내�
 
 // DOM 감사 F1 — 외부 수령자 화면은 480 한 열이라 PC 폭에서도 라벨이 칸 위다(SYSTEM §6-5).
 async function expectLabelAbove(label: Locator, input: Locator) {
-  const l = await label.boundingBox();
-  const i = await input.boundingBox();
+  const l = await visibleBox(label);
+  const i = await visibleBox(input);
   if (!l || !i) throw new Error("라벨이나 칸을 찾지 못했다");
   expect(l.y + l.height).toBeLessThanOrEqual(i.y);
 }

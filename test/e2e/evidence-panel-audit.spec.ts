@@ -15,6 +15,7 @@ import { createIntakeManager, insertLinkFixture, insertRecordFixture } from "@/t
 import { setupExpenseE2E, submitLineExpense, type ExpenseE2E } from "./expense-fixture";
 import { loginPage } from "./leave-org";
 import { clearEvidence, evidenceTable, focusGridCell, loginAs } from "./helpers/evidence";
+import { visibleBox } from "./helpers/measure";
 
 // 06.1-07 독립 DOM 감사(실행자가 아닌 별도 에이전트). S3 증빙 패널(≥1024 옆 패널) · 1024 미만 읽기 시트를 CI=true 프로덕션 빌드의 DOM 실측값으로만 판정한다.
 // 자격(실제 권한으로 로그인 · 관리자 아님): ① 경영관리(createIntakeManager) ② 금액 못 보는 등록 계급(evidence.amount 없음) ③ 기안 PM(/expenses/evidence 404).
@@ -120,9 +121,9 @@ async function axe(page: Page): Promise<string[]> {
   return results.violations.map((v) => `${v.id}(${v.nodes.length}):${v.nodes.map((n) => n.target.join(" ")).slice(0, 2).join(" | ")}`);
 }
 
-async function box(locator: Locator): Promise<{ w: number; h: number } | null> {
-  const b = await locator.boundingBox().catch(() => null);
-  return b ? { w: Math.round(b.width), h: Math.round(b.height) } : null;
+async function box(locator: Locator): Promise<{ w: number; h: number }> {
+  const b = await visibleBox(locator);
+  return { w: Math.round(b.width), h: Math.round(b.height) };
 }
 const big = (b: { w: number; h: number } | null) => !!b && b.w >= 44 && b.h >= 44;
 

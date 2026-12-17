@@ -4,6 +4,7 @@ import { createAccount } from "@/domain/auth/accounts";
 import { SYSTEM_VIEWER, type Viewer } from "@/domain/viewer";
 import { assignTeam, createOrgUnit, createTeam, listTeams } from "@/domain/org";
 import { setPersonDivision } from "@/domain/people";
+import { visibleBox } from "./helpers/measure";
 
 // 04.1-05: 결재 화면 E2E 공용 픽스처 — 04.1-02 leave-approval.spec.ts와 같은 모양(스펙마다 전용 본부 · 팀,
 // 사람은 도메인 함수로 만든다). 3단(경영관리본부 · 본부 책임자, 07.3-02 D-7306)은 이 스펙의 경영관리 책임자, 4단 대표는
@@ -109,13 +110,9 @@ export async function expectSheetDocumentLink(panel: Locator, leaveId: string, h
   const link = panel.getByRole("link", { name: "문서 화면 열기" });
   await expect(link).toHaveCount(1);
   await expect(link).toHaveAttribute("href", href ?? `/leave/${leaveId}`);
-  const [linkBox, routeBox, approveBox] = [
-    await link.boundingBox(),
-    await panel.locator("dl dd").last().boundingBox(),
-    await panel.getByRole("button", { name: /^승인/ }).boundingBox(),
-  ];
-  expect(linkBox && routeBox && approveBox, "링크 · 결재선 · 승인 버튼 상자").toBeTruthy();
-  expect(linkBox!.y, "결재 내용 아래").toBeGreaterThanOrEqual(routeBox!.y + routeBox!.height - 1);
+  const [linkBox, routeBox] = [await visibleBox(link), await visibleBox(panel.locator("dl dd").last())];
+  await visibleBox(panel.getByRole("button", { name: /^승인/ }));
+  expect(linkBox.y, "결재 내용 아래").toBeGreaterThanOrEqual(routeBox.y + routeBox.height - 1);
   // 본문은 스크롤 칸이라 폰에서는 링크가 접힌 아래에 있을 수 있다 — 위치 대신 칸을 잰다: 링크는 본문(결재선과 같은 칸) 안, 승인은 행동 줄(그 칸 밖), DOM 순서는 링크 -> 승인.
   const placement = await link.evaluate((node, approveText) => {
     const body = node.closest("dialog")?.querySelector("dl")?.parentElement ?? null;

@@ -5,6 +5,7 @@ import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { insertRole, setRoleArchived } from "@/repositories/roles";
 import { archiveTempRoles, insertTempRole } from "./expense-fixture";
+import { visibleBox } from "./helpers/measure";
 
 // 07-21 독립 DOM 감사(0721-dom-audit) P2 수정 측정 — 비활성 이유 줄(색 · 줄 수) · 폰 권한표(결과 줄 화면 안 · 저장 중 면).
 
@@ -57,12 +58,12 @@ for (const width of WIDTHS) {
       expect.soft(await reason.evaluate((el) => getComputedStyle(el).color)).toBe(await tokenColor(page, "--text-muted", "color"));
 
       if (width < 700) {
-        const box = await reason.boundingBox();
+        const box = await visibleBox(reason);
         // 44px 링크 줄 + 글자 한 줄(13px 글자 줄 높이 약 20) — 세 줄이면 83 이상이다.
-        expect.soft(box!.height, "이유 줄 높이").toBeLessThanOrEqual(70);
-        const linkBox = await link.boundingBox();
-        expect.soft(linkBox!.width).toBeGreaterThanOrEqual(44);
-        expect.soft(linkBox!.height).toBeGreaterThanOrEqual(44);
+        expect.soft(box.height, "이유 줄 높이").toBeLessThanOrEqual(70);
+        const linkBox = await visibleBox(link);
+        expect.soft(linkBox.width).toBeGreaterThanOrEqual(44);
+        expect.soft(linkBox.height).toBeGreaterThanOrEqual(44);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect.soft(overflow).toBeLessThanOrEqual(0);
       }

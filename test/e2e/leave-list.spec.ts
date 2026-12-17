@@ -27,6 +27,7 @@ import { createFixtureUser } from "./fixtures";
 import { leaveWeekdayRange, onStableSeoulDay } from "./leave-dates";
 import { delayServerActions, makePerson as makeLeavePerson, setupLeaveOrg, type Person as LeavePerson } from "./leave-org";
 import { makeDelegatedRole } from "../integration/admin-cap-fixtures";
+import { visibleBox } from "./helpers/measure";
 
 // 04.1-06 Task 1(S1 · S10 · A1 · A4): 계정 그룹 「연차」 → `/leave` 잔고 줄 · 상태 그룹 · 연도 규칙(D6).
 // 잔고를 단언하는 사례는 이 스펙이 만든 전용 사용자(입사일 없음 · 신청 기록 없음)만 쓴다(CEO-15). 연도 · 날짜는
@@ -447,11 +448,11 @@ test.describe("연차 신청 폼 /leave/new (04.1-06 Task 2 · S2)", () => {
       const annual = formatLeaveDays((await expectedBalance(null, today)).annualDays * 4);
       await expect(balanceRow(page)).toHaveText([`연차 남음 ${annual} · 결재 중 0일`]);
       const primary = page.getByRole("button", { name: /^연차 신청/ });
-      const before = await primary.boundingBox();
+      const before = await visibleBox(primary);
 
       await page.getByLabel("시작일").fill(leaveWeekdayRange(today, { week: 15, weekdays: 1 }).startDate);
       await expect(balanceRow(page)).toHaveText([`연차 남음 ${annual} · 결재 중 0일 · 이번 신청 1일`]);
-      const after = await primary.boundingBox();
+      const after = await visibleBox(primary);
       if (!before || !after) throw new Error("1차 버튼 상자 없음");
       expect(after.y).toBe(before.y);
       await page.context().close();

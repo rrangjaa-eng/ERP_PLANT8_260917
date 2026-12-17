@@ -10,6 +10,7 @@ import { insertRole, setRoleArchived } from "@/repositories/roles";
 import { createFixtureUser } from "./fixtures";
 import { createCertEvent, seedIpSubmissionsForTest, setCertPrizeValueForTest } from "./helpers/cert";
 import { drawSignature, fillIntakeForm, submitButton } from "./helpers/cert-form";
+import { visibleBox } from "./helpers/measure";
 
 // 04.3-13 Task 2 — 독립 DOM 감사(폰). 스크린샷 육안 판정 없이 DOM 수치(scrollWidth/clientWidth · getBoundingClientRect ·
 // aria 속성 · 서버 액션 요청 수)로만 판정한다. 머리 375, 테스트 안에서 320 · 360 · 180(= 360의 200% 확대).
@@ -159,22 +160,22 @@ for (const viewport of PHONE_VIEWPORTS) {
     await expectNoOverflow(page, width, `E′4 ${width}`);
     const other = page.getByRole("button", { name: "다른 경품 고르기" });
     await expect(other).toBeVisible();
-    record(`E′4 ${width} 3차·1차 높이`, { tertiary: (await other.boundingBox())?.height, primary: (await submitButton(page).boundingBox())?.height });
-    expect((await other.boundingBox())?.height ?? 0, `E′4 ${width} — 3차 높이`).toBeGreaterThanOrEqual(44);
-    const submitH = (await submitButton(page).boundingBox())?.height ?? 0;
+    record(`E′4 ${width} 3차·1차 높이`, { tertiary: (await visibleBox(other)).height, primary: (await visibleBox(submitButton(page))).height });
+    expect((await visibleBox(other)).height, `E′4 ${width} — 3차 높이`).toBeGreaterThanOrEqual(44);
+    const submitH = (await visibleBox(submitButton(page))).height;
     expect(submitH, `E′4 ${width} — 1차 높이`).toBeGreaterThanOrEqual(48);
     const vw = (await overflowOf(page)).vw;
     for (const locator of [page.getByLabel("주민등록번호 앞 6자리"), page.getByLabel("주민등록번호 뒤 7자리"), page.locator("#address")]) {
       await expect(locator).toBeVisible();
-      const box = await locator.boundingBox();
-      expect(box?.x ?? -1, `E′4 ${width} — 입력 칸 왼쪽`).toBeGreaterThanOrEqual(0);
-      expect((box?.x ?? 0) + (box?.width ?? 0), `E′4 ${width} — 입력 칸 오른쪽`).toBeLessThanOrEqual(vw);
+      const box = await visibleBox(locator);
+      expect(box.x, `E′4 ${width} — 입력 칸 왼쪽`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `E′4 ${width} — 입력 칸 오른쪽`).toBeLessThanOrEqual(vw);
     }
     const canvas = page.getByRole("application", { name: /^서명/ });
     await expect(canvas).toBeVisible();
-    const canvasBox = await canvas.boundingBox();
-    expect((canvasBox?.x ?? -1) + (canvasBox?.width ?? 0), `E′4 ${width} — 서명 칸 오른쪽`).toBeLessThanOrEqual(vw);
-    expect(canvasBox?.x ?? -1, `E′4 ${width} — 서명 칸 왼쪽`).toBeGreaterThanOrEqual(0);
+    const canvasBox = await visibleBox(canvas);
+    expect(canvasBox.x + canvasBox.width, `E′4 ${width} — 서명 칸 오른쪽`).toBeLessThanOrEqual(vw);
+    expect(canvasBox.x, `E′4 ${width} — 서명 칸 왼쪽`).toBeGreaterThanOrEqual(0);
     // DR-21 서명 칸 좌우 여백 --s-4 · DR-16 scroll-padding-bottom ≥ sticky 제출 줄 높이.
     const gutters = await page.evaluate(() => {
       const wrap = document.querySelector('[role="application"]')?.parentElement;
@@ -387,8 +388,8 @@ test.describe("내부 화면 폰 폭", () => {
 
       const collapsed = page.locator('td[role="button"]').first();
       await expect(collapsed).toBeVisible();
-      record(`I′3 ${width} 접힌 줄 높이`, (await collapsed.boundingBox())?.height);
-      expect((await collapsed.boundingBox())?.height ?? 0, `I′3 ${width} — 접힌 줄 높이`).toBeGreaterThanOrEqual(44);
+      record(`I′3 ${width} 접힌 줄 높이`, (await visibleBox(collapsed)).height);
+      expect((await visibleBox(collapsed)).height, `I′3 ${width} — 접힌 줄 높이`).toBeGreaterThanOrEqual(44);
       await collapsed.click();
       const sheet = page.getByRole("dialog");
       await expect(sheet).toBeVisible();

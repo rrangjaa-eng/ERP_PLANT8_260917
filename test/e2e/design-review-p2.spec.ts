@@ -4,6 +4,7 @@ import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { insertVendor, setVendorHidden } from "@/repositories/vendors";
+import { visibleBox } from "./helpers/measure";
 
 // /design-review 2026-09-24(Phase 2 화면) 회귀 — 실측 결함의 재발 방지.
 //   FINDING-002: 상단 바 메뉴·사용자 트리거에 hover 상태가 없었다(§5 hover 120ms).
@@ -46,18 +47,15 @@ test.describe("Phase 2 셸·내 계정 (/design-review 2026-09-24)", () => {
 
   test("FINDING-003: PC 사용자 트리거의 히트 영역이 32px 이상이다(§10 PC 컨트롤 하한)", async ({ page }) => {
     await login(page);
-    const box = await page.getByRole("button", { name: USER_NAME }).boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.height).toBeGreaterThanOrEqual(32);
+    const box = await visibleBox(page.getByRole("button", { name: USER_NAME }));
+    expect(box.height).toBeGreaterThanOrEqual(32);
   });
 
   test("FINDING-004: 「로그아웃」은 비밀번호 변경 폼과 24px 이상 떨어진 별도 묶음이다", async ({ page }) => {
     await login(page);
-    const submit = await page.getByRole("button", { name: "비밀번호 변경" }).boundingBox();
-    const logout = await page.getByRole("main").getByRole("button", { name: "로그아웃" }).boundingBox();
-    expect(submit).not.toBeNull();
-    expect(logout).not.toBeNull();
-    expect(logout!.y - (submit!.y + submit!.height)).toBeGreaterThanOrEqual(24);
+    const submit = await visibleBox(page.getByRole("button", { name: "비밀번호 변경" }));
+    const logout = await visibleBox(page.getByRole("main").getByRole("button", { name: "로그아웃" }));
+    expect(logout.y - (submit.y + submit.height)).toBeGreaterThanOrEqual(24);
   });
 });
 
@@ -107,12 +105,12 @@ test.describe("PC 1280 공유 Button 3차(표 행 「숨기기」)의 글자 밑
       const button = await parityStyle(hide);
       expect(button).toEqual(link);
 
-      const before = await hide.boundingBox();
+      const before = await visibleBox(hide);
       await expect(hide).toHaveCSS("text-decoration-thickness", "1px");
       await hide.hover();
       await expect(hide).toHaveCSS("text-decoration-thickness", "2px");
-      const after = await hide.boundingBox();
-      expect(after!.height).toBe(before!.height);
+      const after = await visibleBox(hide);
+      expect(after.height).toBe(before.height);
     } finally {
       await setVendorHidden(SYSTEM_VIEWER, vendor.id, true);
     }

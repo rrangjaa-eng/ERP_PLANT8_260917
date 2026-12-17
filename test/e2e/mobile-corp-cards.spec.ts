@@ -6,6 +6,7 @@ import { expectGapsAtLeastToken, expectNoRowOverflow, loginAsSysadmin } from "./
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { findUserByEmail } from "@/repositories/users";
 import { insertCorpCard, setCorpCardActive } from "@/repositories/corp-cards";
+import { visibleBox } from "./helpers/measure";
 
 // defect 4(wave 5 DOM 감사, 375px):
 // 1) ui/button/Button.module.css의 .tertiary는 height: auto + padding: 0라,
@@ -53,8 +54,7 @@ test.describe("폰 375 /admin/corp-cards 3차 버튼·터치 목표 (defect 4)",
     await expect(page.getByText("폰카드1", { exact: true })).toBeVisible();
 
     const toggleButton = page.getByRole("button", { name: "비활성화" }).first();
-    const box = await toggleButton.boundingBox();
-    expect(box).not.toBeNull();
+    const box = await visibleBox(toggleButton);
     // 재현 당시 폭 19 · 높이 78 — "비활성화"가 한 글자씩 세로로 꺾인 모습이다.
     // 결함의 정체는 "텍스트가 여러 줄로 꺾였다"이므로 줄 수를 직접 잰다.
     // (이전에는 대리 지표로 버튼 높이 < 30을 썼는데, 같은 .tertiary에 §3 폰
@@ -78,10 +78,10 @@ test.describe("폰 375 /admin/corp-cards 3차 버튼·터치 목표 (defect 4)",
     });
     expect(textLines.count).toBe(1);
     expect(textLines.height).toBeLessThan(30);
-    expect(box!.width).toBeGreaterThan(30);
+    expect(box.width).toBeGreaterThan(30);
     // 줄 수를 재게 된 이상 버튼 자체의 §3 터치 목표는 여기서도 같이 지킨다
     // (대리 지표를 걷어내며 44×44 보장이 사라지지 않도록).
-    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
 
     const { scrollWidth, clientWidth } = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
@@ -95,10 +95,9 @@ test.describe("폰 375 /admin/corp-cards 3차 버튼·터치 목표 (defect 4)",
     await page.goto("/admin/corp-cards");
 
     const hideLink = page.getByRole("link", { name: /숨김 포함|숨김 제외/ });
-    const box = await hideLink.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThanOrEqual(44);
-    expect(box!.height).toBeGreaterThanOrEqual(44);
+    const box = await visibleBox(hideLink);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
   });
 });
 
@@ -144,9 +143,9 @@ async function measureRowActionsOnPhone(page: Page, withGaps: boolean): Promise<
     if (withGaps) {
       await expectGapsAtLeastToken(page, [edit, deactivate, remove], "폰");
       for (const action of [edit, deactivate, remove]) {
-        const box = await action.boundingBox();
-        expect(box!.width).toBeGreaterThanOrEqual(44);
-        expect(box!.height).toBeGreaterThanOrEqual(44);
+        const box = await visibleBox(action);
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
       }
     }
     await remove.click();

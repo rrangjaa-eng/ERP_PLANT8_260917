@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { createAccount } from "@/domain/auth/accounts";
@@ -42,8 +43,8 @@ test("폰 서류 섹션 — 붙이기 → 줄 · 터치 44 · 가로 넘침 없�
 
   const touchMin = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--touch-min")));
   const kind = section.getByLabel("종류", { exact: true });
-  expect((await kind.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(touchMin);
+  expect((await visibleBox(kind)).height).toBeGreaterThanOrEqual(touchMin);
   const more = section.getByRole("button", { name: "하나 더" });
-  expect((await more.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(touchMin);
+  expect((await visibleBox(more)).height).toBeGreaterThanOrEqual(touchMin);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

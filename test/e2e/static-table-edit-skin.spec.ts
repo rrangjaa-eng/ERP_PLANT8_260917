@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { createRole } from "@/domain/permissions/roles";
 import { loginAsSysadmin } from "./row-actions-helpers";
@@ -108,10 +109,9 @@ for (const width of PHONE_WIDTHS) {
     await expect(deactivate.first()).toBeVisible();
     await expect(remove.first()).toBeVisible();
     for (const button of [...(await deactivate.all()), ...(await remove.all())]) {
-      const box = await button.boundingBox();
-      expect(box).not.toBeNull();
-      expect(box!.height).toBeGreaterThanOrEqual(44);
-      expect(box!.width).toBeGreaterThanOrEqual(44);
+      const box = await visibleBox(button);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
     }
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(scrollWidth).toBeLessThanOrEqual(width);
@@ -125,10 +125,9 @@ for (const width of PHONE_WIDTHS) {
     const remove = page.locator("main table tbody").getByRole("button", { name: "삭제" }).locator("visible=true");
     await expect(remove.first()).toBeVisible();
     for (const button of await remove.all()) {
-      const box = await button.boundingBox();
-      expect(box).not.toBeNull();
-      expect(box!.height).toBeGreaterThanOrEqual(44);
-      expect(box!.width).toBeGreaterThanOrEqual(44);
+      const box = await visibleBox(button);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
     }
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(scrollWidth).toBeLessThanOrEqual(width);

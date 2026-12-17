@@ -18,6 +18,7 @@ import { seoulToday } from "@/lib/dates";
 import { loginPage, makePerson, waitForHydration, type Person } from "./leave-org";
 import { setupExpenseE2E, archiveTempRoles, insertTempRole } from "./expense-fixture";
 import { submitReadyDraft } from "../integration/fixtures/expenses";
+import { visibleBox } from "./helpers/measure";
 
 // 06-09(EXP-16 · O-11 · UI-SPEC S8 · S9 · S15): 경영관리 대리 등록 · 행 `수정` 옆 패널 · 삭제 · 되돌리기.
 // 사람 · 팀 · 카드 · 프로젝트는 도메인 함수로 만든다(스펙마다 전용 본부 · 팀).
@@ -646,9 +647,9 @@ test.describe("견적 줄에서 바로 카드 사용 등록", () => {
     await expect(link).toBeVisible();
     for (const width of [1024, 768]) {
       await page.setViewportSize({ width, height: 800 });
-      const linkBox = await link.boundingBox();
-      const buttonBox = await button.boundingBox();
-      const cellBox = await link.locator("xpath=ancestor::td[1]").boundingBox();
+      const linkBox = await visibleBox(link);
+      const buttonBox = await visibleBox(button);
+      const cellBox = await visibleBox(link.locator("xpath=ancestor::td[1]"));
       // 행 높이는 "다른 칸의 글이 길어서"는 허용하고 "행동 칸이 키워서"는 막는다: 한계 = max(2줄, 행동 칸을 뺀 칸 내용 높이) + 위아래 padding.
       const rowMetrics = await link.locator("xpath=ancestor::tr[1]").evaluate((el) => {
         const cells = [...el.querySelectorAll("td")];

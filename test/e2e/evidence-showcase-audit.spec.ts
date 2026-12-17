@@ -3,6 +3,7 @@ import { test, expect, type Browser, type Locator, type Page } from "@playwright
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { STATUS_KIND } from "@/ui/status-tag/status-map";
+import { visibleBox } from "./helpers/measure";
 
 // 06.1-03 Task 4 ② — 독립 DOM 감사(별도 에이전트 · 실행자 아님). 스크린샷 육안 판정 없이 DOM 수치(getComputedStyle ·
 // getBoundingClientRect · scrollWidth/clientWidth · aria 속성 · 요소 수)로만 판정한다. 기준 값은 tokens.css를 그 화면에서
@@ -102,8 +103,7 @@ async function fits(locator: Locator, item: string, route: string, width: number
 }
 
 async function box(locator: Locator): Promise<{ x: number; y: number; w: number; h: number }> {
-  const b = await locator.boundingBox();
-  if (!b) throw new Error("상자를 잴 수 없다");
+  const b = await visibleBox(locator);
   return { x: Math.round(b.x * 10) / 10, y: Math.round(b.y * 10) / 10, w: Math.round(b.width * 10) / 10, h: Math.round(b.height * 10) / 10 };
 }
 

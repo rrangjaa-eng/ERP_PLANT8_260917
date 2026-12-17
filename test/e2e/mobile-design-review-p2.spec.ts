@@ -8,6 +8,7 @@ import { createCorpCard } from "@/domain/corp-cards";
 import { createOrgUnit, createTeam } from "@/domain/org";
 import { seoulToday } from "@/lib/dates";
 import { makePerson } from "./leave-org";
+import { visibleBox } from "./helpers/measure";
 
 // /design-review 2026-09-24 FINDING-005: 폰에서 EMPTY 「다음 한 수」 링크의 밑줄이
 // border-bottom이라 44px 터치 상자 바닥에 붙어 글자에서 12px 떠 있었다. §4-4는
@@ -37,8 +38,8 @@ test.describe("폰 375 EMPTY 첫 행동의 2차 버튼 모양 (§7 빈 화면, �
     await expect(link).toHaveCSS("border-bottom-style", "solid");
     await expect(link).toHaveCSS("border-bottom-width", lineWidth);
     // 터치 목표(design-review H-1)는 그대로다.
-    const box = await link.boundingBox();
-    expect(box!.height).toBeGreaterThanOrEqual(44);
+    const box = await visibleBox(link);
+    expect(box.height).toBeGreaterThanOrEqual(44);
   });
 });
 
@@ -64,9 +65,9 @@ test.describe("폰 375 공유 Button 3차(표 행 「숨기기」)의 밑줄 (§
       await expect(hide).toHaveCSS("text-decoration-line", "underline");
       await expect(hide).toHaveCSS("text-underline-offset", "2px");
       await expect(hide).toHaveCSS("border-bottom-style", "none");
-      const box = await hide.boundingBox();
-      expect(box!.width).toBeGreaterThanOrEqual(44);
-      expect(box!.height).toBeGreaterThanOrEqual(44);
+      const box = await visibleBox(hide);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
     } finally {
       await setVendorHidden(SYSTEM_VIEWER, vendor.id, true);
     }

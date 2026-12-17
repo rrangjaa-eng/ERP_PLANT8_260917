@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { files } from "@/db/schema";
@@ -97,11 +98,9 @@ test.describe("첫 화면 [막힘] · 6줄 · 탭 수 (05-10 Task 3)", () => {
     const open = row.getByRole("link", { name: "지출결의 열기" });
     await expect(open).toHaveAttribute("href", `/expenses/${expenseId}`);
     // 폰 두 줄: 태그 · 대상이 윗줄, 숫자가 아랫줄(§7-4).
-    const labelBox = await row.getByText(targetText).first().boundingBox();
-    const amountBox = await row.getByText("12,400,000").boundingBox();
-    expect(labelBox).not.toBeNull();
-    expect(amountBox).not.toBeNull();
-    expect(amountBox!.y).toBeGreaterThan(labelBox!.y);
+    const labelBox = await visibleBox(row.getByText(targetText).first());
+    const amountBox = await visibleBox(row.getByText("12,400,000"));
+    expect(amountBox.y).toBeGreaterThan(labelBox.y);
     await expect(navTab(pm)).toHaveText("내 차례 1");
     // 승인 시트 행동은 [막힘]에 없다.
     await expect(row.getByRole("button")).toHaveCount(0);

@@ -20,6 +20,7 @@ import { attachEvidence } from "@/test/integration/fixtures/expenses";
 import { archiveTempRoles, insertTempRole, setupExpenseE2E, submitLineExpense, type ExpenseE2E } from "./expense-fixture";
 import { loginPage, makePerson, waitForHydration, type Person } from "./leave-org";
 import { clearEvidence, holdServerAction, loginAs } from "./helpers/evidence";
+import { visibleBox } from "./helpers/measure";
 
 // 06.1-08 독립 DOM 감사(실행자가 아닌 별도 에이전트). 판정은 CI=true 프로덕션 빌드의 DOM 실측값으로만 한다(스크린샷 육안 금지).
 // 케이스마다 증빙 표를 비우고 자기 자료를 만든다(케이스끼리 기대지 않는다 — 06.1-06 감사 스펙 A/B 흔들림의 교훈).
@@ -108,9 +109,9 @@ async function axe(page: Page, include?: string): Promise<string[]> {
   });
 }
 
-async function box(locator: Locator): Promise<{ x: number; y: number; w: number; h: number } | null> {
-  const b = await locator.boundingBox().catch(() => null);
-  return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) } : null;
+async function box(locator: Locator): Promise<{ x: number; y: number; w: number; h: number }> {
+  const b = await visibleBox(locator);
+  return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) };
 }
 const big = (b: { w: number; h: number } | null) => !!b && b.w >= 44 && b.h >= 44;
 

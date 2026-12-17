@@ -14,6 +14,7 @@ import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { seoulToday } from "@/lib/dates";
 import { loginPage, makePerson, waitForHydration, type Person } from "./leave-org";
+import { visibleBox } from "./helpers/measure";
 
 // 06-05 DOM 감사 D1 · O1 — 폰 카드 사용 목록 · 등록 패널 실측(DOM).
 // D1: 320에서 외화 행 2행(`USD 900.00 @1,474.89 · 공급가 1,327,401`)이 한 줄 nowrap이라 문서가 34px 넘쳤다 — 묶음 사이에서만 꺾인다.
@@ -135,11 +136,10 @@ test.describe("폰 카드 사용 (06-05 DOM 감사)", () => {
     const label = page.getByRole("dialog", { name: "카드 사용 등록" }).locator("label", { has: radio });
     // 06-07부터 `팀 비용`은 셋째 라디오라 패널 본문 접힘 아래에 있다 — 화면 안으로 굴린 뒤 잰다(mouse.click은 굴리지 않는다).
     await label.scrollIntoViewIfNeeded();
-    const box = await label.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const box = await visibleBox(label);
+    expect(box.height).toBeGreaterThanOrEqual(44);
     // 라벨 아래쪽 가장자리 근처를 눌러도 라디오가 켜진다(글자 줄 밖).
-    await page.mouse.click((box?.x ?? 0) + 4, (box?.y ?? 0) + (box?.height ?? 0) - 4);
+    await page.mouse.click(box.x + 4, box.y + box.height - 4);
     await expect(radio).toBeChecked();
     await page.context().close();
   });
@@ -609,8 +609,8 @@ test.describe("폰 카드 사용 (06-05 DOM 감사)", () => {
       const panelDelete = panel.getByRole("button", { name: deleteName, exact: true });
       await expect(panelDelete, `${width} 패널 삭제`).toBeVisible();
       // 시트가 올라오는 애니메이션이 끝날 때까지 poll로 잰다(소수점 오차 0.1 허용).
-      await expect.poll(async () => (await panelDelete.boundingBox())?.width ?? 0, { message: `${width} 패널 삭제 너비` }).toBeGreaterThanOrEqual(43.9);
-      await expect.poll(async () => (await panelDelete.boundingBox())?.height ?? 0, { message: `${width} 패널 삭제 높이` }).toBeGreaterThanOrEqual(43.9);
+      await expect.poll(async () => (await visibleBox(panelDelete)).width, { message: `${width} 패널 삭제 너비` }).toBeGreaterThanOrEqual(43.9);
+      await expect.poll(async () => (await visibleBox(panelDelete)).height, { message: `${width} 패널 삭제 높이` }).toBeGreaterThanOrEqual(43.9);
       expect(await panel.evaluate((element) => element.scrollWidth - element.clientWidth), `${width} 패널 넘침`).toBeLessThanOrEqual(0);
       await waitForHydration(panelDelete);
       await panelDelete.click();
@@ -773,9 +773,9 @@ test.describe("폰 카드 사용 (06-05 DOM 감사)", () => {
       const remove = page.getByRole("button", { name: deleteNameOf(own.name), exact: true });
       await expect(edit, `${width} 수정`).toBeVisible();
       await expect(remove, `${width} 삭제`).toBeVisible();
-      const editBox = await edit.boundingBox();
-      const removeBox = await remove.boundingBox();
-      expect(Math.abs((editBox?.y ?? 0) - (removeBox?.y ?? 99999)), `${width} 윗변 차`).toBeLessThanOrEqual(1);
+      const editBox = await visibleBox(edit);
+      const removeBox = await visibleBox(remove);
+      expect(Math.abs(editBox.y - (removeBox.y ?? 99999)), `${width} 윗변 차`).toBeLessThanOrEqual(1);
       const rowShape = await page.getByRole("row").filter({ hasText: own.name }).first().evaluate((row) => ({ rowHeight: row.getBoundingClientRect().height, actionWidth: [...row.querySelectorAll("td")].at(-1)?.getBoundingClientRect().width ?? 0 }));
       console.log(`G68 wide ${width} ${JSON.stringify(rowShape)} (G-07.1-68)`);
       await waitForHydration(edit);

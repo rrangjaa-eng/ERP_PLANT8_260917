@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { expenses } from "@/db/schema";
@@ -65,7 +66,7 @@ function rowOf(page: Page, itemName: string) {
 }
 
 const cellOf = (locator: Locator) => locator.locator("xpath=ancestor::*[self::td or self::th][1]");
-const widthOf = async (locator: Locator) => (await locator.boundingBox())?.width ?? 0;
+const widthOf = async (locator: Locator) => (await visibleBox(locator)).width;
 
 // 줄 하나에 소지자 본인 카드로 이은 카드 사용(계산서 — 공급가 = 결제 합계).
 async function cardOn(holder: Person, lineId: string, amount = 100_000): Promise<void> {

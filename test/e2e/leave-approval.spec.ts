@@ -11,6 +11,7 @@ import { documentLabel, documentTitle, expectSheetDocumentLink, loginPage as log
 import { isStrict } from "./design-principles";
 import { checkPrinciples } from "./principles-check";
 import { expectSeededReasonOptions, seedReasonOptions } from "./reason-options";
+import { visibleBox } from "./helpers/measure";
 
 // 04.1-02 Task 1 화면 트레이서(EXP-05): /leave/new 신청 → /leave/[id] → /approvals 승인 × 4 → 최종 승인.
 // 다른 스펙의 픽스처와 섞이지 않게 전용 본부 · 팀을 도메인 함수로 만들고 기안자 · 팀장 · 본부 책임자를
@@ -141,7 +142,7 @@ test.describe("결재함 — 결재 시트 PC 모양 · 뼈대 · 원칙 (04.6-1
     // 창 폭 변경 뒤 배치가 자리 잡을 때까지 기다린다.
     await expect
       .poll(async () => {
-        const box = await panel.boundingBox();
+        const box = await visibleBox(panel);
         return box ? [Math.round(box.x + box.width), `${box.width}px`] : null;
       })
       .toEqual([1280, await resolveToken(lead, "--panel-w", "width")]);
@@ -157,9 +158,9 @@ test.describe("결재함 — 결재 시트 PC 모양 · 뼈대 · 원칙 (04.6-1
         [...node.querySelectorAll("button")].map((button) => button.textContent?.trim() ?? "").filter((text) => /^(취소|반려|승인)/.test(text)),
       ),
     ).toEqual(["반려", expect.stringMatching(/^승인/)]);
-    const [rejectBox, approveBox] = [await panel.getByRole("button", { name: "반려" }).boundingBox(), await panel.getByRole("button", { name: /^승인/ }).boundingBox()];
-    expect((rejectBox?.x ?? 0) + (rejectBox?.width ?? 0)).toBeLessThan(approveBox?.x ?? 0);
-    expect(Math.abs((approveBox?.width ?? 0) - 2 * (rejectBox?.width ?? 0))).toBeLessThanOrEqual(1);
+    const [rejectBox, approveBox] = [await visibleBox(panel.getByRole("button", { name: "반려" })), await visibleBox(panel.getByRole("button", { name: /^승인/ }))];
+    expect(rejectBox.x + rejectBox.width).toBeLessThan(approveBox.x);
+    expect(Math.abs(approveBox.width - 2 * rejectBox.width)).toBeLessThanOrEqual(1);
     await expect(panel.getByRole("button", { name: /^취소/ })).toHaveCount(0);
 
     await lead.keyboard.press("Escape");
@@ -202,13 +203,12 @@ test.describe("결재함 — 결재 시트 PC 모양 · 뼈대 · 원칙 (04.6-1
       const panel = lead.locator('dialog[data-ui="side-panel"]');
 
       // 문서 칸 밖(일수 칸) 클릭도 연다 — 행 전체가 대상이다.
-      const daysBox = await row.getByRole("cell").nth(2).boundingBox();
-      if (!daysBox) throw new Error("일수 칸 없음");
+      const daysBox = await visibleBox(row.getByRole("cell").nth(2));
       await lead.mouse.click(daysBox.x + daysBox.width / 2, daysBox.y + daysBox.height / 2);
       await expect(panel).toBeVisible();
       await panel.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
-      const box = await panel.boundingBox();
-      expect([Math.round((box?.x ?? 0) + (box?.width ?? 0)), `${box?.width}px`]).toEqual([width, await resolveToken(lead, "--panel-w", "width")]);
+      const box = await visibleBox(panel);
+      expect([Math.round(box.x + box.width), `${box.width}px`]).toEqual([width, await resolveToken(lead, "--panel-w", "width")]);
       await expect(panel.getByRole("button", { name: "승인" })).toBeFocused();
       await expect(panel.getByRole("heading", { level: 2 })).toHaveText(documentTitle(range));
       // 뒤 목록은 막힌다(Q1 A) — 패널 왼쪽 점은 목록이 아니라 dialog(가림막)가 받는다.

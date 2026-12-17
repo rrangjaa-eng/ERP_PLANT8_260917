@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { settingsSimple } from "@/db/schema";
@@ -446,8 +447,7 @@ test.describe("설정 화면 연차 결재선 (ADMN-04)", () => {
     for (const width of [375, 320]) {
       await page.setViewportSize({ width, height: 800 });
       for (const [label, locator] of [["복원", restore], ["버림", discard]] as const) {
-        const b = await locator.boundingBox();
-        if (!b) throw new Error(`${label} @${width}: bounding box 없음`);
+        const b = await visibleBox(locator);
         expect.soft(b.height, `${label} @${width} 높이`).toBeGreaterThanOrEqual(44);
         expect.soft(b.width, `${label} @${width} 폭`).toBeGreaterThanOrEqual(44);
       }
@@ -841,9 +841,8 @@ test.describe("설정 화면 연차 결재선 (ADMN-04)", () => {
       expect(await getSettingValue(APPROVAL_ROUTE_LEAVE_LIGHT_KINDS_STOP_AFTER)).toBe(original);
 
       await page.setViewportSize({ width: 320, height: 800 });
-      const box = await light.boundingBox();
-      expect(box).not.toBeNull();
-      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(320);
+      const box = await visibleBox(light);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     } finally {
       await setSettingValue(SYSTEM_VIEWER, APPROVAL_ROUTE_LEAVE_LIGHT_KINDS_STOP_AFTER, original);

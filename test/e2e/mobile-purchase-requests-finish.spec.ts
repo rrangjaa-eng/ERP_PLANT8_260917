@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
 import { test, expect } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { db } from "@/db/client";
 import { purchaseRequests } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
@@ -79,8 +80,8 @@ test.describe("폰 구매 요청 (06-14)", () => {
     // 시트가 닫힌 뒤 포커스는 `되돌리기`(PC와 같게 — DOM D-2).
     await expect(undo).toBeFocused();
     // 되돌리기 누르는 영역 44px(--touch-min).
-    const box = await undo.boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const box = await visibleBox(undo);
+    expect(box.height).toBeGreaterThanOrEqual(44);
     expect(await overflow()).toBeLessThanOrEqual(0);
 
     // 되돌리기 → 행이 돌아오고 포커스는 그 행(폰은 행동 칸이 숨어 행 탭 자리)으로(DOM D-3a).

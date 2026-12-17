@@ -3,6 +3,7 @@ import { approveDocument, getApprovalView } from "@/domain/approvals";
 import { EXPENSE_DOCUMENT_KIND } from "@/domain/expenses";
 import { loginPage, waitForHydration } from "./leave-org";
 import { makeEvidenceManagerE2E, setupExpenseE2E, submitLineExpense, type ExpenseE2E } from "./expense-fixture";
+import { visibleBox } from "./helpers/measure";
 
 // 05-09 웨이브 11 화면 검토 수정(폰 375 × 667 — 검토 실측과 같은 창):
 // D1 확인 시트 행동 줄에 kbd(Esc · Ctrl+Enter)를 그리지 않는다(UI-SPEC :313).
@@ -66,8 +67,8 @@ test.describe("05-09 웨이브 11 검토 수정 · 폰", () => {
     const withdraw = page.getByRole("button", { name: /^회수/ });
     await waitForHydration(withdraw);
 
-    const toastBox = await toast.boundingBox();
-    const withdrawBox = await withdraw.boundingBox();
+    const toastBox = await visibleBox(toast);
+    const withdrawBox = await visibleBox(withdraw);
     if (!toastBox || !withdrawBox) throw new Error("토스트 · 회수 버튼이 없다");
     expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(withdrawBox.y);
     const hit = await page.evaluate(

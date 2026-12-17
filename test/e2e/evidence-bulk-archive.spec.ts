@@ -16,6 +16,7 @@ import {
   registerFile,
 } from "./helpers/evidence";
 import { waitForHydration } from "./leave-org";
+import { visibleBox } from "./helpers/measure";
 
 // 07.2-09(X1 · D-7281~7284 · DC-8 · UI-SPEC S23) — 증빙 목록 다중 선택 보관 · 한 번 되돌리기. 판정은 CI=true 프로덕션 빌드의 DOM 실측으로 한다.
 // 증빙 표를 비우지 않는다 — 모든 케이스가 `?batch=` 묶음 보기로 자기 줄만 본다(다른 스펙의 기록과 섞이지 않는다).
@@ -241,9 +242,9 @@ test.describe("증빙 일괄 보관 (07.2-09)", () => {
       await open(page, url, 2);
       await expect(rowBoxes(page).first()).toBeVisible();
       await rowBoxes(page).first().check();
-      const box = await bar(page).boundingBox();
-      const archive = await bar(page).getByRole("button", { name: "보관 1" }).boundingBox();
-      const count = await bar(page).getByText("선택 1건").boundingBox();
+      const box = await visibleBox(bar(page));
+      const archive = await visibleBox(bar(page).getByRole("button", { name: "보관 1" }));
+      const count = await visibleBox(bar(page).getByText("선택 1건"));
       if (!box || !archive || !count) throw new Error("막대 측정 실패");
       expect(box.height).toBeLessThan(80);
       expect(archive.x).toBeGreaterThan(count.x);

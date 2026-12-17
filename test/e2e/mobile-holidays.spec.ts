@@ -1,5 +1,6 @@
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { db } from "@/db/client";
 import { holidays, holidayYearConfirmations } from "@/db/schema";
@@ -107,14 +108,14 @@ test.describe("폰 375 /admin/holidays", () => {
     const confirm = page.getByRole("button", { name: `${NEXT_YEAR}년 공휴일 확정` });
     const status = page.getByText(/^후보 · 공휴일 \d+일$/);
     const [confirmBox, statusBox, tableBox] = await Promise.all([
-      confirm.boundingBox(),
-      status.boundingBox(),
-      page.getByRole("table", { name: `${NEXT_YEAR}년 공휴일` }).boundingBox(),
+      visibleBox(confirm),
+      visibleBox(status),
+      visibleBox(page.getByRole("table", { name: `${NEXT_YEAR}년 공휴일` })),
     ]);
     expect(confirmBox && statusBox && tableBox).toBeTruthy();
-    expect(confirmBox!.y).toBeGreaterThanOrEqual(statusBox!.y + statusBox!.height);
-    expect(confirmBox!.height).toBeGreaterThanOrEqual(40);
-    expect(Math.abs(confirmBox!.width - tableBox!.width)).toBeLessThanOrEqual(1);
+    expect(confirmBox.y).toBeGreaterThanOrEqual(statusBox.y + statusBox.height);
+    expect(confirmBox.height).toBeGreaterThanOrEqual(40);
+    expect(Math.abs(confirmBox.width - tableBox.width)).toBeLessThanOrEqual(1);
 
     await expectTouchTarget(confirm, "확정");
     await expectTouchTarget(page.getByRole("link", { name: "공휴일 추가", exact: true }), "필터 줄 공휴일 추가");
@@ -139,8 +140,8 @@ test.describe("폰 375 /admin/holidays", () => {
     const line = page.getByRole("status").filter({ hasText: "삭제됨" });
     await expect(line).toContainText(`${LONG_ROW.date} ${LONG_ROW.name} 삭제됨`);
     await expect(line.getByRole("button", { name: "되돌리기" })).toBeVisible();
-    const lineBox = await line.boundingBox();
-    expect(lineBox!.height).toBeGreaterThan(44);
+    const lineBox = await visibleBox(line);
+    expect(lineBox.height).toBeGreaterThan(44);
     await expectNoHorizontalScroll(page);
   });
 
@@ -155,15 +156,15 @@ test.describe("폰 375 /admin/holidays", () => {
       const labelEl = panel.locator("label", { hasText: new RegExp(`^${label}$`) });
       // 칸 전폭 = 칸 묶음(`form` 바로 아래 첫 `div`)의 안쪽 폭 — 좌우 안쪽 여백(--panel-pad-x)을 뺀 폭.
       const [controlBox, labelBox, fieldsInnerWidth] = await Promise.all([
-        control.boundingBox(),
-        labelEl.boundingBox(),
+        visibleBox(control),
+        visibleBox(labelEl),
         page.locator("form#holiday-form > div").first().evaluate((el) => {
           const style = getComputedStyle(el);
           return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
         }),
       ]);
-      expect(labelBox!.y + labelBox!.height, `${label} 라벨이 위`).toBeLessThanOrEqual(controlBox!.y);
-      expect(Math.abs(controlBox!.width - fieldsInnerWidth), `${label} 칸 전폭`).toBeLessThanOrEqual(1);
+      expect(labelBox.y + labelBox.height, `${label} 라벨이 위`).toBeLessThanOrEqual(controlBox.y);
+      expect(Math.abs(controlBox.width - fieldsInnerWidth), `${label} 칸 전폭`).toBeLessThanOrEqual(1);
     }
 
     await expectTouchTarget(panel.getByRole("button", { name: /^공휴일 추가/ }), "폼 1차 공휴일 추가");

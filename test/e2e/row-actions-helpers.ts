@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 
@@ -27,8 +28,7 @@ export function tokenNumber(page: Page, name: string): Promise<number> {
 export async function adjacentActionGaps(actions: Locator[]): Promise<ActionGap[]> {
   const boxes: { x: number; y: number; width: number; height: number }[] = [];
   for (const action of actions) {
-    const box = await action.boundingBox();
-    if (!box) throw new Error("행 동작 상자를 잴 수 없다");
+    const box = await visibleBox(action);
     boxes.push(box);
   }
   return boxes.slice(1).map((next, index) => {

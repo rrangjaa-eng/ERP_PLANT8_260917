@@ -14,6 +14,7 @@ import { countLines, VIEWPORTS } from "../../scripts/codex-design-review/lib";
 import { setupExpenseE2E } from "./expense-fixture";
 import { leaveWeekdayRange } from "./leave-dates";
 import { loginPage, setupLeaveOrg, waitForHydration } from "./leave-org";
+import { visibleBox } from "./helpers/measure";
 
 // 07.1-02 디자인 검토 증거(최종 검토 F4): Codex 경로 캡처는 화면을 열자마자 찍어 폰 고르기 시트(후보 3줄 · 50줄)와 휴가 문서 `더보기` 시트에 닿지 못한다.
 // 이 스펙이 그 상태에 닿은 뒤 폭마다(375 · 320 · 768 · 1280) 전체 화면 PNG `state-<이름>-<폭>.png`와 DOM 표 `measurements-state-<이름>.json`을 DESIGN_CAPTURE_DIR에 남긴다.
@@ -49,7 +50,7 @@ async function measureState(page: Page, width: number, surface: Locator | null, 
   const page_ = await page.evaluate(() => ({ innerWidth: window.innerWidth, innerHeight: window.innerHeight, scrollWidth: document.documentElement.scrollWidth }));
   let found: Surface = { absent: true };
   if (surface && (await surface.count()) > 0 && (await surface.first().isVisible())) {
-    const box = await surface.first().boundingBox();
+    const box = await visibleBox(surface.first());
     const title = titleOf ? titleOf(surface.first()) : null;
     const rects = title
       ? await title.evaluate((node) => {

@@ -13,6 +13,7 @@ import { REQUEST_UNKNOWN_TEXT } from "@/app/(app)/certs/events/request-rules";
 import { createFixtureUser } from "./fixtures";
 import { createCertEvent, seedIpSubmissionsForTest, seedSubmittedCert, withCertFeatureOff } from "./helpers/cert";
 import { collectCertResponses, leakPatternsFor, scanForLeaks } from "./helpers/cert-leak";
+import { visibleBox } from "./helpers/measure";
 
 // 04.3-04 Task 4 ⑤ · 04.3-15 — I′1 확인증 행사 목록 · I′3 상세 머리. 행사 만들기(I2)는 명단과 함께 없어졌다
 // (새 「QR 생성 신청」은 04.3-10). 전역 설정(기능 · 문의 전화)은 cert.setup.ts가 켠다 — 이 스펙은 기능 끄기를
@@ -212,14 +213,14 @@ test.describe("04.3-10 tracer — QR 생성 신청 → QR 생성(1280)", () => {
     await expect(opener).toBeVisible();
     // 패널이 열려도 목록 표는 움직이지 않는다 — 1차 자리(행동 줄)가 높이를 지킨다(DOM 감사 A-M2).
     const listTable = pmPage.locator("table").first();
-    const tableTopBefore = (await listTable.boundingBox())?.y;
+    const tableTopBefore = (await visibleBox(listTable)).y;
     await opener.click();
     await expect(pmPage).toHaveURL(/\/certs\/events\?new=1$/);
     const panel = pmPage.getByRole("dialog", { name: "QR 생성 신청" });
     await expect(panel).toBeVisible();
     // 04.6-04: 열림 모션(--dur-sheet 200ms)이 끝난 뒤에 잰다.
     await expect.poll(() => panel.evaluate((el) => el.getAnimations().length)).toBe(0);
-    expect((await listTable.boundingBox())?.y).toBe(tableTopBefore);
+    expect((await visibleBox(listTable)).y).toBe(tableTopBefore);
     await expect(panel.getByLabel("행사 이름")).toBeFocused();
     // 04.6-04(Q1 A · R4): 패널이 열려도 여는 링크는 DOM에 남는다(뒤는 모달이 막는다) — 여는 링크 하나 + 패널 안 1차 버튼 하나.
     await expect(opener).toHaveCount(1);
@@ -235,20 +236,20 @@ test.describe("04.3-10 tracer — QR 생성 신청 → QR 생성(1280)", () => {
     await expect(panelPrimary).toHaveAccessibleDescription("당첨일 비어 있음 · 당첨일 적기");
     // 막힘 이유는 행동 줄 맨 앞 전폭 한 줄 — 버튼 둘은 그 아래 2차 왼쪽 · 1차 오른쪽 끝(DOM 감사 A-M1).
     const panelCancel = panel.getByRole("button", { name: /취소/ });
-    const blockedPrimary = await panelPrimary.boundingBox();
-    const blockedCancel = await panelCancel.boundingBox();
-    const blockLine = await panel.getByText("당첨일 비어 있음 · 당첨일 적기").boundingBox();
-    expect((blockedCancel?.x ?? 0) + (blockedCancel?.width ?? 0)).toBeLessThanOrEqual(blockedPrimary?.x ?? 0);
-    expect(blockedCancel?.y).toBe(blockedPrimary?.y);
-    expect((blockLine?.y ?? 0) + (blockLine?.height ?? 0)).toBeLessThanOrEqual(blockedPrimary?.y ?? 0);
+    const blockedPrimary = await visibleBox(panelPrimary);
+    const blockedCancel = await visibleBox(panelCancel);
+    const blockLine = await visibleBox(panel.getByText("당첨일 비어 있음 · 당첨일 적기"));
+    expect(blockedCancel.x + blockedCancel.width).toBeLessThanOrEqual(blockedPrimary.x);
+    expect(blockedCancel.y).toBe(blockedPrimary.y);
+    expect(blockLine.y + blockLine.height).toBeLessThanOrEqual(blockedPrimary.y);
     await panel.getByLabel("당첨일").fill(kstToday(-1));
     await expect(panel.getByText("지난 날짜 · 당첨일 확인")).toBeVisible();
     await panel.getByLabel("당첨일").fill(today);
     await expect(panel.getByText(new RegExp(`^열림 ${today.slice(5)} 00:00 · 마감 \\d{2}-\\d{2} \\d{2}:\\d{2}$`))).toBeVisible();
     await expect(panel.getByText("지난 날짜 · 당첨일 확인")).toHaveCount(0);
     // 막힘이 풀려도 1차는 같은 오른쪽 끝에 선다(가로로 뛰지 않는다 — A-M1).
-    const openPrimary = await panelPrimary.boundingBox();
-    expect((openPrimary?.x ?? 0) + (openPrimary?.width ?? 0)).toBeCloseTo((blockedPrimary?.x ?? 0) + (blockedPrimary?.width ?? 0), 0);
+    const openPrimary = await visibleBox(panelPrimary);
+    expect(openPrimary.x + openPrimary.width).toBeCloseTo(blockedPrimary.x + blockedPrimary.width, 0);
 
     // ③ 신청 → 패널 닫힘 · 새 행 신청됨 그룹 · 포커스 = 그 행 · 토스트
     await panel.getByRole("button", { name: "QR 생성 신청" }).click();

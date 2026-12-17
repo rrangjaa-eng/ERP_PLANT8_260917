@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { actionLog, projects, quoteLines, quoteRevisions } from "@/db/schema";
@@ -259,10 +260,10 @@ test.describe("종이 — 머리 · 열 폭 · 합계", () => {
     const merged = row.locator("td").nth(1);
     await expect(merged).toBeVisible();
     expect(await merged.getAttribute("colspan")).toBe("4");
-    expect(Math.abs(mm((await merged.boundingBox())?.width ?? 0) - 94)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(mm((await visibleBox(merged)).width) - 94)).toBeLessThanOrEqual(0.5);
     const number = merged.locator("span").first();
     await expect(number).toHaveText("346,050,000");
-    const height = (await number.boundingBox())?.height ?? 0;
+    const height = (await visibleBox(number)).height;
     expect(height).toBeLessThanOrEqual(24 * 1.3 + 1);
     await context.close();
   });

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
 import { readFile } from "node:fs/promises";
 import { test, expect, type Locator, type Page, type Request } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import * as XLSX from "xlsx";
 import { db } from "@/db/client";
@@ -434,7 +435,7 @@ async function checkAll(page: Page, itemNames: readonly string[]): Promise<void>
 async function dialogTops(page: Page) {
   const dialog = page.getByRole("dialog");
   const box = dialog.locator('[data-ui="confirm-subtotals"]');
-  const top = async (locator: ReturnType<Page["locator"]>) => (await locator.boundingBox())?.y ?? Number.NaN;
+  const top = async (locator: ReturnType<Page["locator"]>) => (await visibleBox(locator)).y;
   return {
     title: await top(dialog.getByRole("heading", { name: "지급 완료" })),
     results: await top(box.locator("xpath=following-sibling::div[1]")),

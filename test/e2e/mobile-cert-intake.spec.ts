@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { certEvents, certSubmissions } from "@/db/schema";
 import { closeCertEventForTest, createCertEvent, withCertFeatureOff } from "./helpers/cert";
 import { drawSignature, fillIntakeForm, submitButton } from "./helpers/cert-form";
+import { visibleBox } from "./helpers/measure";
 
 test.use({ viewport: { width: 375, height: 800 } });
 test.describe.configure({ mode: "serial" });
@@ -257,10 +258,9 @@ async function expectTelLinkTouch(page: Page, scope: string, state: string) {
   for (const width of TEL_WIDTHS) {
     await page.setViewportSize({ width, height: 800 });
     const detail = `${state} @${width}`;
-    const box = await link.boundingBox();
-    expect(box, detail).not.toBeNull();
-    expect.soft(box!.width, detail).toBeGreaterThanOrEqual(44);
-    expect.soft(box!.height, detail).toBeGreaterThanOrEqual(44);
+    const box = await visibleBox(link);
+    expect.soft(box.width, detail).toBeGreaterThanOrEqual(44);
+    expect.soft(box.height, detail).toBeGreaterThanOrEqual(44);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect.soft(overflow, `${detail} 가로 넘침`).toBeLessThanOrEqual(0);
     if (width === 320) continue;

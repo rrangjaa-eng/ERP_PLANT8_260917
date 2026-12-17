@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { insertRole, setRoleArchived } from "@/repositories/roles";
@@ -161,8 +162,7 @@ test.describe("권한표 격자 (ADMN-01, D-40, 성공 기준 2)", () => {
       // CSS 모듈 클래스 이름에 의존하지 않고 구조로 찾는다.
       const wrap = page.locator("table").first().locator("xpath=..");
 
-      const beforeBox = await cornerHeader.boundingBox();
-      if (!beforeBox) throw new Error("스크롤 전 열 머리글 bounding box를 가져오지 못했다");
+      const beforeBox = await visibleBox(cornerHeader);
       const beforeWindowScroll = await page.evaluate(() => window.scrollY);
       const beforeWrapScroll = await wrap.evaluate((el) => el.scrollTop);
 
@@ -170,8 +170,7 @@ test.describe("권한표 격자 (ADMN-01, D-40, 성공 기준 2)", () => {
       // 메뉴(열)가 늘면 .wrap보다 훨씬 넓어져(04-20: 2,515px vs 1,240px)
       // 표 중앙이 .wrap 오른쪽 바깥(스크롤할 것이 없는 문서 여백)에 떨어지고,
       // 그러면 휠이 아무것도 스크롤하지 못해 sticky와 무관하게 실패한다.
-      const wrapBox = await wrap.boundingBox();
-      if (!wrapBox) throw new Error(".wrap bounding box를 가져오지 못했다");
+      const wrapBox = await visibleBox(wrap);
       // .wrap이 실제로 흡수할 수 있는 세로 스크롤량을 먼저 재서, 그 범위
       // 안에서만 휠을 굴린다 — 범위를 넘겨 굴리면 브라우저가 남는 양을
       // 문서로 체이닝해(정상 동작) 머리글이 아주 조금(수십 px) 같이
@@ -197,8 +196,7 @@ test.describe("권한표 격자 (ADMN-01, D-40, 성공 기준 2)", () => {
         })
         .toBeGreaterThan(100);
 
-      const afterBox = await cornerHeader.boundingBox();
-      if (!afterBox) throw new Error("세로 스크롤 후 열 머리글이 화면에서 사라졌다(DOM 이탈)");
+      const afterBox = await visibleBox(cornerHeader);
 
       // 결함(실측): 스크롤한 만큼 머리글이 화면 밖(y<0)으로 밀려난다.
       // 고정이 실제로 동작하면 화면상 y좌표가 스크롤 전후로 거의 그대로여야
@@ -284,8 +282,7 @@ test.describe("권한표 격자 (ADMN-01, D-40, 성공 기준 2)", () => {
       await expect(cell).not.toBeChecked();
       await cell.scrollIntoViewIfNeeded();
       const td = cell.locator("xpath=ancestor::td");
-      const box = await td.boundingBox();
-      if (!box) throw new Error("td bounding box를 가져오지 못했다");
+      const box = await visibleBox(td);
       await page.mouse.click(box.x + box.width - 3, box.y + box.height / 2);
       await expect(cell).toBeChecked();
     } finally {
@@ -298,8 +295,7 @@ test.describe("권한표 격자 (ADMN-01, D-40, 성공 기준 2)", () => {
     await loginAdmin(page);
     await page.goto("/admin/permissions");
     const hit = page.getByRole("checkbox", { name: /전체 선택$/ }).first().locator("xpath=..");
-    const box = await hit.boundingBox();
-    if (!box) throw new Error("감싼 요소 bounding box를 가져오지 못했다");
+    const box = await visibleBox(hit);
     expect(box.width).toBeGreaterThanOrEqual(32);
     expect(box.height).toBeGreaterThanOrEqual(32);
   });

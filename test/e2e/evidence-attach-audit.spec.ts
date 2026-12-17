@@ -21,6 +21,7 @@ import { archiveTempRoles, insertTempRole, setupExpenseE2E, submitLineExpense, t
 import { loginPage, makePerson, waitForHydration, type Person } from "./leave-org";
 import { clearEvidence, createIntakeRole, loginAs } from "./helpers/evidence";
 import { measurePhoneRows } from "./helpers/phone-rows";
+import { visibleBox } from "./helpers/measure";
 
 // 06.1-06 독립 DOM 감사(실행자가 아닌 별도 에이전트). 판정은 CI=true 프로덕션 빌드의 DOM 실측값으로만 한다(스크린샷 육안 금지).
 // 자격(실제 권한으로 로그인 · 관리자 아님): ① 경영관리 두 키(createIntakeManager) ② ①+expenses.payments ③ 기안 PM ④ evidence.intake만
@@ -109,9 +110,9 @@ async function axe(page: Page): Promise<string[]> {
   });
 }
 
-async function box(locator: Locator): Promise<{ w: number; h: number } | null> {
-  const b = await locator.boundingBox().catch(() => null);
-  return b ? { w: Math.round(b.width), h: Math.round(b.height) } : null;
+async function box(locator: Locator): Promise<{ w: number; h: number }> {
+  const b = await visibleBox(locator);
+  return { w: Math.round(b.width), h: Math.round(b.height) };
 }
 
 const big = (b: { w: number; h: number } | null) => !!b && b.w >= 44 && b.h >= 44;

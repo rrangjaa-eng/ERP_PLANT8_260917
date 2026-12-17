@@ -13,6 +13,7 @@ import { seoulToday } from "@/lib/dates";
 import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { loginPage, makePerson, waitForHydration, type Person } from "./leave-org";
 import { makeEvidenceManagerE2E, setupExpenseE2E, submitLineExpense, type ExpenseE2E, type LineKey, archiveTempRoles, insertTempRole } from "./expense-fixture";
+import { visibleBox } from "./helpers/measure";
 
 // 06-10(EXP-13 · EVID-03 · D-603 · D-611 · UI-SPEC S6 · S4 empty): 기안자가 폼에서 `선결제`를 켜고 사유를 적어 증빙 없이 제출 → 결재 통과 →
 // 증빙 필수 on에서도 지급 완료가 통과하고 증빙 섹션에 `선결제` + 2행 `증빙 기한` · `선결제 사유`가 선다. 문서는 05 폼 · 04.1 승인 도메인 함수로 만든다.
@@ -75,10 +76,10 @@ test.describe("선결제 (06-10)", () => {
     await expect(page.locator("#expense-blocked")).toContainText("선결제 사유 없음 · 사유 적기");
     await expect(page.getByRole("button", { name: /^지출결의 제출/ })).toBeDisabled();
     // must_have 1 · S6 — `선결제`는 첨부 영역 바로 아래(증빙일 칸보다 위 — 06.5 D-6520으로 증빙 금액 칸은 없다).
-    const prepaidBox = await page.getByLabel("선결제", { exact: true }).boundingBox();
-    const attachBox = await page.locator('[data-ui="attachments"]').boundingBox();
-    const dateBox = await page.getByLabel("증빙일").boundingBox();
-    expect(prepaidBox && attachBox && dateBox && attachBox.y < prepaidBox.y && prepaidBox.y < dateBox.y).toBe(true);
+    const prepaidBox = await visibleBox(page.getByLabel("선결제", { exact: true }));
+    const attachBox = await visibleBox(page.locator('[data-ui="attachments"]'));
+    const dateBox = await visibleBox(page.getByLabel("증빙일"));
+    expect(attachBox.y < prepaidBox.y && prepaidBox.y < dateBox.y).toBe(true);
 
     // 끄면 적은 사유는 버린다(S6) — 다시 켜면 빈 칸.
     await reason.fill("버릴 사유");

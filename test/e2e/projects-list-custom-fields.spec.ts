@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { projects, users } from "@/db/schema";
@@ -142,7 +143,7 @@ test.describe("프로젝트 목록 추가 칸 (S5)", () => {
 
     expect((await page.goto(url))?.status()).toBe(200);
     await expect(select).toHaveValue(longOption);
-    const wideWidth = (await select.boundingBox())?.width ?? Infinity;
+    const wideWidth = (await visibleBox(select)).width;
     expect(wideWidth, "1280 select 폭").toBeLessThanOrEqual(await cap(["--s-4"]));
 
     for (const width of [375, 320]) {
@@ -153,7 +154,7 @@ test.describe("프로젝트 목록 추가 칸 (S5)", () => {
       await page.getByRole("button", { name: "필터", exact: true }).click();
       await expect(select).toBeVisible();
       expect(await docOverflow(page), `${width} 펼침 문서 가로 넘침`).toBe(0);
-      const phoneWidth = (await select.boundingBox())?.width ?? Infinity;
+      const phoneWidth = (await visibleBox(select)).width;
       expect(phoneWidth, `${width} select 폭`).toBeLessThanOrEqual(await cap(["--s-4", "--s-1"]));
     }
   });

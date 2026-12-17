@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { seoulToday } from "@/lib/dates";
 import { findProjectById } from "@/repositories/projects";
@@ -182,7 +183,7 @@ for (const width of [375, 320] as const) {
     const primary = dialog.getByRole("button", { name: new RegExp(`^${TRIGGER}`) });
     const secondary = dialog.getByRole("button", { name: /^취소/ });
     const reason = dialog.getByText("사유 없음 · 사유 적기", { exact: true }).filter({ visible: true });
-    const [box, p, s, r] = await Promise.all([dialog.boundingBox(), primary.boundingBox(), secondary.boundingBox(), reason.boundingBox()]);
+    const [box, p, s, r] = await Promise.all([visibleBox(dialog), visibleBox(primary), visibleBox(secondary), visibleBox(reason)]);
     if (!box || !p || !s || !r) throw new Error("상자 없음");
     expect(Math.round(box.y + box.height)).toBeGreaterThanOrEqual(740 - 2);
     expect(s.x).toBeLessThan(p.x);

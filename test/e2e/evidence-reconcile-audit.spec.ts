@@ -20,6 +20,7 @@ import { insertLinkFixture, setRecordVisibilityFixture } from "@/test/integratio
 import { measurePhoneRows } from "./helpers/phone-rows";
 import { addBcCard, addLotteCard, clearEvidence, createIntakeRole, EVIDENCE_COL, evidenceCell, evidenceRows, focusGridCell, registerFile, teamIdByName, uploadFixture } from "./helpers/evidence";
 import { waitForHydration } from "./leave-org";
+import { visibleBox } from "./helpers/measure";
 
 // 06.1-09 Task 4 독립 DOM 감사(실행자가 아닌 별도 에이전트). 판정은 CI=true 프로덕션 빌드의 DOM 실측값으로만 한다(스크린샷 육안 금지).
 // 자격(실제 권한 · 관리자 아님): 경영관리(intake + cards.proxy + expenses.payments + 보임 card_usage.value · amount) · intake만 · 카드 사용을 등록한 사람(role-pm 기획1팀) ·
@@ -38,9 +39,9 @@ function record(item: string, width: number | string, role: string, url: string,
   if (pass !== null) expect.soft(pass, `${item} @${width} ${role} ${url}: measured ${line.measured} / expected ${line.expected}`).toBe(true);
 }
 
-async function box(locator: Locator): Promise<{ w: number; h: number } | null> {
-  const b = await locator.boundingBox().catch(() => null);
-  return b ? { w: Math.round(b.width), h: Math.round(b.height) } : null;
+async function box(locator: Locator): Promise<{ w: number; h: number }> {
+  const b = await visibleBox(locator);
+  return { w: Math.round(b.width), h: Math.round(b.height) };
 }
 const big = (b: { w: number; h: number } | null) => !!b && b.w >= 44 && b.h >= 44;
 

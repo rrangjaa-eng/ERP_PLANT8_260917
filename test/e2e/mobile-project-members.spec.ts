@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { projects } from "@/db/schema";
@@ -60,9 +61,9 @@ test.describe("폰 375 — 「더보기」 안 `참여자 더하기`(S4)", () =>
     const page = await openDetail(browser, baseURL, fx.projectId, fx.lead, PHONE);
     await expandMore(page);
     const add = await headerAdd(page);
-    const box = await add.boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(44);
-    expect(box?.width).toBeGreaterThanOrEqual(44);
+    const box = await visibleBox(add);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
     await add.click();
     const dialog = page.getByRole("dialog", { name: "참여자 더하기" });
     await expect(dialog).toBeVisible();
@@ -89,7 +90,7 @@ test.describe("폰 375 — 「더보기」 안 `참여자 더하기`(S4)", () =>
     const page = await openDetail(browser, baseURL, fx.emptyProjectId, fx.lead, PHONE);
     const tertiary = membersSection(page).getByRole("button", { name: "참여자 더하기" });
     await expect(tertiary).toBeVisible();
-    expect((await tertiary.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect((await visibleBox(tertiary)).height).toBeGreaterThanOrEqual(44);
     await expect(moreToggle(page)).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("button", { name: "참여자 더하기" })).toHaveCount(1);
     await tertiary.click();

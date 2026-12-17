@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { waitForCardUsageSection } from "./fixtures";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
@@ -264,8 +265,8 @@ test.describe("프로젝트 상태 생애 (04-21, PROJ-04)", () => {
     await expect(page.locator("button", { hasText: "새로 고침" })).toHaveCount(1);
     // 이유와 다음 한 수는 같은 줄이다(§7-1) — 폰 320에서 자리가 모자라도 「새로 고침」만 떨어지지 않는다.
     await page.setViewportSize({ width: 320, height: 800 });
-    const reasonBox = await reason.boundingBox();
-    const refreshBox = await refresh.boundingBox();
+    const reasonBox = await visibleBox(reason);
+    const refreshBox = await visibleBox(refresh);
     if (!reasonBox || !refreshBox) throw new Error("이유 · 「새로 고침」 상자 없음");
     const centerY = (box: { y: number; height: number }) => box.y + box.height / 2;
     expect(Math.abs(centerY(reasonBox) - centerY(refreshBox))).toBeLessThanOrEqual(4);
@@ -523,8 +524,8 @@ test.describe("프로젝트 상태 생애 (04-21, PROJ-04)", () => {
     // 막힘 이유는 1차 왼쪽에 한 번만 보이고(§7-17), 1차의 aria-describedby로 읽힌다.
     const reason = confirm.getByText("시작일 없음 · 기간 적기", { exact: true }).filter({ visible: true });
     await expect(reason).toHaveCount(1);
-    const reasonBox = await reason.boundingBox();
-    const primaryBox = await primary.boundingBox();
+    const reasonBox = await visibleBox(reason);
+    const primaryBox = await visibleBox(primary);
     expect(reasonBox && primaryBox && reasonBox.x + reasonBox.width <= primaryBox.x).toBe(true);
     await expect(primary).toHaveAccessibleDescription("시작일 없음 · 기간 적기");
 
@@ -568,8 +569,8 @@ test.describe("프로젝트 상태 생애 (04-21, PROJ-04)", () => {
     await expect(reason).toHaveCount(1);
     await expect(confirm.getByRole("button", { name: "새로 고침" })).toBeVisible();
     await expect(primary).toHaveAttribute("aria-disabled", "true");
-    const reasonBox = await reason.boundingBox();
-    const primaryBox = await primary.boundingBox();
+    const reasonBox = await visibleBox(reason);
+    const primaryBox = await visibleBox(primary);
     expect(reasonBox && primaryBox && reasonBox.x + reasonBox.width <= primaryBox.x).toBe(true);
     await expect(page.getByText(/진행으로 바꾸기 · /)).toHaveCount(0);
 
@@ -753,8 +754,7 @@ test.describe("프로젝트 상태 생애 (04-21, PROJ-04)", () => {
     // (프로젝트 이름의 글자 폭에 따라 한 줄 ↔ 줄바꿈이 갈려 top 비교는 흔들렸다).
     const tops: number[] = [];
     for (const locator of [title, tag, trigger, subtitle]) {
-      const box = await locator.boundingBox();
-      if (!box) throw new Error("머리 줄 요소가 보이지 않습니다");
+      const box = await visibleBox(locator);
       tops.push(box.y + box.height / 2);
     }
     expect(tops[1]).toBeGreaterThanOrEqual((tops[0] ?? 0) - 1);

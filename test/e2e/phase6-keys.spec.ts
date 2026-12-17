@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
 import { codeItems, settingsSimple } from "@/db/schema";
@@ -248,7 +249,7 @@ test.describe("06-02 설정 키 · 짝 격자", () => {
   test("짝 격자 힌트는 격자와 같은 x · 텍스트 칸 힌트는 입력과 같은 x다(PC)", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await loginAndOpenSettings(page);
-    const x = async (locator: ReturnType<Page["locator"]>) => (await locator.boundingBox())?.x;
+    const x = async (locator: ReturnType<Page["locator"]>) => (await visibleBox(locator)).x;
 
     // 격자 면(.wrap = 표의 부모, 1px 선 바깥) 시작 x.
     const gridX = await x(page.getByRole("table", { name: GRID_NAME }).locator(".."));

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import "@/domain/leave";
 import { getApprovalView, withdrawDocument } from "@/domain/approvals";
 import { submitLeave } from "@/domain/leave";
@@ -15,8 +16,7 @@ const PHONE = { width: 375, height: 800 };
 // 폰 접힌 줄(`기안자 · MM-DD`, ui/table이 주 행 아래에 따로 그림)도 행의 일부 — 그 줄 가운데를 눌러도 같은 곳으로 간다(04.1-07 DOM 감사 ①).
 async function tapFoldedRow(page: Page, drafterName: string): Promise<void> {
   const folded = page.locator("main tbody tr", { hasText: new RegExp(`^${drafterName} · \\d{2}-\\d{2}$`) });
-  const box = await folded.boundingBox();
-  if (!box) throw new Error("접힌 줄 없음");
+  const box = await visibleBox(folded);
   await page.mouse.click(box.x + box.width * 0.6, box.y + box.height / 2);
 }
 
@@ -147,9 +147,9 @@ test.describe("폰 결재 시트 (04.1-05)", () => {
         [...node.querySelectorAll("button")].map((button) => button.textContent?.trim() ?? "").filter((text) => /^(취소|반려|승인)/.test(text)),
       ),
     ).toEqual(["반려", expect.stringMatching(/^승인/)]);
-    const [rejectBox, approveBox] = [await panel.getByRole("button", { name: "반려" }).boundingBox(), await panel.getByRole("button", { name: /^승인/ }).boundingBox()];
-    expect((rejectBox?.x ?? 0) + (rejectBox?.width ?? 0)).toBeLessThan(approveBox?.x ?? 0);
-    expect(Math.abs((approveBox?.width ?? 0) - 2 * (rejectBox?.width ?? 0))).toBeLessThanOrEqual(1);
+    const [rejectBox, approveBox] = [await visibleBox(panel.getByRole("button", { name: "반려" })), await visibleBox(panel.getByRole("button", { name: /^승인/ }))];
+    expect(rejectBox.x + rejectBox.width).toBeLessThan(approveBox.x);
+    expect(Math.abs(approveBox.width - 2 * rejectBox.width)).toBeLessThanOrEqual(1);
     await expect(panel.getByRole("button", { name: /^취소/ })).toHaveCount(0);
 
     // 닫으면(Esc) 포커스가 연 행으로 돌아온다.
@@ -216,14 +216,14 @@ test.describe("폰 결재 시트 (04.1-05)", () => {
     await expect(dialogs.getByLabel("사유")).toBeFocused();
     // 사용자 결정 2026-09-29 A(PR #90 5894348076) — 반려 확인 시트도 결재 시트와 같이 취소 왼쪽 · 반려 오른쪽, DOM · Tab 순서도 같다.
     const [cancelBox, rejectBox] = [
-      await dialogs.getByRole("button", { name: /^취소/ }).boundingBox(),
-      await dialogs.getByRole("button", { name: /^반려/ }).boundingBox(),
+      await visibleBox(dialogs.getByRole("button", { name: /^취소/ })),
+      await visibleBox(dialogs.getByRole("button", { name: /^반려/ })),
     ];
-    expect(cancelBox?.x ?? 0).toBeLessThan(rejectBox?.x ?? 0);
+    expect(cancelBox.x).toBeLessThan(rejectBox.x);
     // 사용자 결정 2026-10-01 — 폰은 막힘 이유(`사유 없음 · 사유 적기`)가 버튼 윗줄이고, 버튼 줄은 1차가 2차의 2배 폭(§7-8 · §7-17).
-    const reasonBox = await dialogs.getByText("사유 없음 · 사유 적기", { exact: true }).filter({ visible: true }).boundingBox();
-    expect((reasonBox?.y ?? 0) + (reasonBox?.height ?? 0)).toBeLessThanOrEqual(cancelBox?.y ?? 0);
-    expect(Math.abs((rejectBox?.width ?? 0) - 2 * (cancelBox?.width ?? 0))).toBeLessThanOrEqual(1);
+    const reasonBox = await visibleBox(dialogs.getByText("사유 없음 · 사유 적기", { exact: true }).filter({ visible: true }));
+    expect(reasonBox.y + reasonBox.height).toBeLessThanOrEqual(cancelBox.y);
+    expect(Math.abs(rejectBox.width - 2 * cancelBox.width)).toBeLessThanOrEqual(1);
     expect(
       await dialogs.evaluate((node) =>
         [...node.querySelectorAll("button")].map((button) => button.textContent?.trim() ?? "").filter((text) => /^(취소|반려)/.test(text)),
@@ -260,15 +260,15 @@ test.describe("폰 결재 시트 (04.1-05)", () => {
     await expect(refresh).toBeVisible();
     await expect(primary).toHaveAttribute("aria-disabled", "true");
     const [reasonBox, refreshBox, cancelBox, primaryBox] = [
-      await reason.boundingBox(),
-      await refresh.boundingBox(),
-      await sheet.getByRole("button", { name: /^취소/ }).boundingBox(),
-      await primary.boundingBox(),
+      await visibleBox(reason),
+      await visibleBox(refresh),
+      await visibleBox(sheet.getByRole("button", { name: /^취소/ })),
+      await visibleBox(primary),
     ];
-    expect(refreshBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect((reasonBox?.y ?? 0) + (reasonBox?.height ?? 0)).toBeLessThanOrEqual(cancelBox?.y ?? 0);
-    expect((refreshBox?.y ?? 0) + (refreshBox?.height ?? 0)).toBeLessThanOrEqual(cancelBox?.y ?? 0);
-    expect(Math.abs((primaryBox?.width ?? 0) - 2 * (cancelBox?.width ?? 0))).toBeLessThanOrEqual(1);
+    expect(refreshBox.height).toBeGreaterThanOrEqual(44);
+    expect(reasonBox.y + reasonBox.height).toBeLessThanOrEqual(cancelBox.y);
+    expect(refreshBox.y + refreshBox.height).toBeLessThanOrEqual(cancelBox.y);
+    expect(Math.abs(primaryBox.width - 2 * cancelBox.width)).toBeLessThanOrEqual(1);
 
     // 거부가 붙은 동안 Ctrl+Enter도 막힌다 — 서버 액션이 더 가지 않는다.
     let actionsAfterReject = 0;
@@ -297,8 +297,8 @@ test.describe("폰 결재 시트 (04.1-05)", () => {
 
     const lead = await loginPage(browser, baseURL, org.teamLead, PHONE);
     const expectRejectLeftOfApprove = async (scope: ReturnType<typeof lead.locator>) => {
-      const reject = await scope.getByRole("button", { name: "반려" }).boundingBox();
-      const approve = await scope.getByRole("button", { name: /^승인/ }).boundingBox();
+      const reject = await visibleBox(scope.getByRole("button", { name: "반려" }));
+      const approve = await visibleBox(scope.getByRole("button", { name: /^승인/ }));
       if (!reject || !approve) throw new Error("행동 버튼 없음");
       expect(approve.x - (reject.x + reject.width)).toBeGreaterThanOrEqual(16);
     };
@@ -338,8 +338,8 @@ test.describe("폰 결재 시트 (04.1-05)", () => {
     await lead.getByRole("button", { name: /^승인/ }).click();
     const line = lead.getByRole("alert").filter({ hasText: /에 회수함/ });
     await expect(line).toBeVisible();
-    const refresh = await line.getByRole("button", { name: "새로 고침" }).boundingBox();
-    expect(refresh?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const refresh = await visibleBox(line.getByRole("button", { name: "새로 고침" }));
+    expect(refresh.height).toBeGreaterThanOrEqual(44);
 
     // 본문이 행동 줄까지 내려오도록 낮은 화면에서 끝까지 내린다(높은 화면에서는 짧은 문서가 애초에 가려지지 않는다).
     // 아래 여백은 ResizeObserver → state로 행동 줄 높이를 늦게 따라온다(충돌 줄 전 61 → 뒤 113) — 따라올 때까지 끝까지 내려 다시 잰다.
@@ -347,8 +347,8 @@ test.describe("폰 결재 시트 (04.1-05)", () => {
     await expect
       .poll(async () => {
         await lead.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-        const content = await lead.locator("main dl").last().boundingBox();
-        const lineBox = await line.boundingBox();
+        const content = await visibleBox(lead.locator("main dl").last());
+        const lineBox = await visibleBox(line);
         if (!content || !lineBox) throw new Error("본문 · 충돌 줄 없음");
         return lineBox.y - (content.y + content.height);
       })

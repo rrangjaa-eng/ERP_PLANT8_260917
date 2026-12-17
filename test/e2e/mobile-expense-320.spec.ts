@@ -14,6 +14,7 @@ import { seoulToday } from "@/lib/dates";
 import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { setupExpenseE2E, submitLineExpense, insertTempRole, type ExpenseE2E } from "./expense-fixture";
 import { payTargetsUrl } from "./pay-schedule-e2e";
+import { visibleBox } from "./helpers/measure";
 
 // 05-13 Task 2(UI-SPEC responsive S2 · S3 · S8 · S9 · overflow S5 backstop): 폭 375(프로젝트) · 320(파일 안 새 컨텍스트)에서
 // 지출결의 목록 · 폼(외화 · 회사 대납 · 13자리 계산 한 줄) · 폰 행 시트 · 결재함 · 결재 시트가 가로로 넘치지 않는다(`scrollWidth ≤ clientWidth`).
@@ -44,9 +45,8 @@ async function expectNoOverflow(page: Page, label: string): Promise<void> {
 }
 
 async function expectTouchHeight(target: Locator, label: string): Promise<void> {
-  const box = await target.boundingBox();
-  expect(box, `${label} 상자`).toBeTruthy();
-  expect(box!.height, `${label} 높이`).toBeGreaterThanOrEqual(TOUCH_MIN - 0.5);
+  const box = await visibleBox(target);
+  expect(box.height, `${label} 높이`).toBeGreaterThanOrEqual(TOUCH_MIN - 0.5);
 }
 
 async function phone(browser: Browser, baseURL: string | undefined, person: Person, viewport: (typeof WIDTHS)[number]): Promise<Page> {
@@ -295,13 +295,12 @@ test.describe("지출결의 폭 375 · 320 (05-13)", () => {
         // 제출 줄 — 하단 탭 위 고정, 스크롤 끝에서 결재선(마지막 값 칸)이 가려지지 않는다.
         const bar = page.getByTestId("expense-form-actions");
         await expect(bar).toHaveCSS("position", "fixed");
-        const [barBox, tabsBox] = [await bar.boundingBox(), await page.getByRole("navigation", { name: "하단 탭" }).boundingBox()];
-        expect(barBox && tabsBox, "제출 줄 · 하단 탭 상자").toBeTruthy();
-        expect(barBox!.y + barBox!.height, `제출 줄이 하단 탭 위 ${viewport.width}`).toBeLessThanOrEqual(tabsBox!.y + 1);
+        const [barBox, tabsBox] = [await visibleBox(bar), await visibleBox(page.getByRole("navigation", { name: "하단 탭" }))];
+        expect(barBox.y + barBox.height, `제출 줄이 하단 탭 위 ${viewport.width}`).toBeLessThanOrEqual(tabsBox.y + 1);
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-        const routeBox = await page.locator("dl dd").last().boundingBox();
-        const barAfter = await bar.boundingBox();
-        expect(routeBox!.y + routeBox!.height, `결재선이 제출 줄에 가려지지 않는다 ${viewport.width}`).toBeLessThanOrEqual(barAfter!.y + 1);
+        const routeBox = await visibleBox(page.locator("dl dd").last());
+        const barAfter = await visibleBox(bar);
+        expect(routeBox.y + routeBox.height, `결재선이 제출 줄에 가려지지 않는다 ${viewport.width}`).toBeLessThanOrEqual(barAfter.y + 1);
         await page.context().close();
       }
     } finally {

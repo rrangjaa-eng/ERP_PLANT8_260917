@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { loginAsSysadmin, tokenNumber } from "./row-actions-helpers";
 import { setupLeaveOrg } from "./leave-org";
@@ -89,12 +90,10 @@ for (const width of [1280, 768]) {
     const primary = page.locator('[data-ui="primary-button"]');
     await expect(primary).toBeVisible();
     const list = page.locator("ul").filter({ has: page.getByRole("link", { name: "팀 추가" }).first() }).first();
-    const listBox = await list.boundingBox();
-    const primaryBox = await primary.boundingBox();
-    expect(listBox).not.toBeNull();
-    expect(primaryBox).not.toBeNull();
-    expect(listBox!.width).toBeLessThanOrEqual(720);
-    expect(primaryBox!.x + primaryBox!.width).toBeLessThanOrEqual(listBox!.x + listBox!.width + 0.5);
+    const listBox = await visibleBox(list);
+    const primaryBox = await visibleBox(primary);
+    expect(listBox.width).toBeLessThanOrEqual(720);
+    expect(primaryBox.x + primaryBox.width).toBeLessThanOrEqual(listBox.x + listBox.width + 0.5);
   });
 }
 

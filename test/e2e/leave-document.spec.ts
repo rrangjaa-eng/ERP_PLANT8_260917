@@ -8,6 +8,7 @@ import { documentLabel, documentTitle, loginPage, makePerson, setupLeaveOrg, wai
 import { isStrict } from "./design-principles";
 import { checkPrinciples } from "./principles-check";
 import { tokenNumber } from "./row-actions-helpers";
+import { visibleBox } from "./helpers/measure";
 
 // 04.1-05 Task 2(EXP-03 · EXP-04 · S3 · S4 · S6): 문서 화면 행동 줄은 서버 가능 행동 그대로 — 결재자 = 승인 + 반려,
 // 기안자 · 결재 중 = 회수, 기안자 · 반려 = 고쳐 쓰는 폼 + 연차 다시 신청. 반려 · 회수는 ui/confirm-dialog.
@@ -113,24 +114,24 @@ test.describe("연차 문서 화면 행동 줄 (04.1-05)", () => {
     await expect(dialog.getByText(`${number} · ${org.drafter.name} · 종일 ${range.startDate.slice(5)} ~ ${range.endDate.slice(5)} · 3일`)).toBeVisible();
     const reason = dialog.getByLabel("사유");
     await expect(reason).toBeFocused();
-    const [inputBox, dialogBox] = [await reason.boundingBox(), await dialog.boundingBox()];
-    expect((inputBox?.x ?? 0) + (inputBox?.width ?? 0)).toBeLessThanOrEqual((dialogBox?.x ?? 0) + (dialogBox?.width ?? 0));
-    expect(dialogBox?.width).toBe(480);
+    const [inputBox, dialogBox] = [await visibleBox(reason), await visibleBox(dialog)];
+    expect(inputBox.x + inputBox.width).toBeLessThanOrEqual(dialogBox.x + dialogBox.width);
+    expect(dialogBox.width).toBe(480);
     await expect(dialog.getByRole("button", { name: /^반려/ })).toHaveAttribute("aria-disabled", "true");
     // 막힘 이유는 1차 왼쪽 한 자리에 보인다(ui/button 안의 같은 글자는 숨긴 aria-describedby 대상 — 04-21).
     await expect(dialog.getByText("사유 없음 · 사유 적기").filter({ visible: true })).toHaveCount(1);
     // 사용자 결정 2026-09-29(04.1-07 DOM 감사 ②): 사유 칸은 여러 줄 — 긴 사유는 칸 안에서 가로로 밀리지 않고 줄이 늘어난다.
     await expect(reason).toHaveJSProperty("tagName", "TEXTAREA");
-    const shortHeight = (await reason.boundingBox())?.height ?? 0;
+    const shortHeight = (await visibleBox(reason)).height;
     await reason.fill("일정이 겹쳐 이번 주 안에는 자리를 비우기 어렵습니다. ".repeat(4));
-    expect((await reason.boundingBox())?.height ?? 0).toBeGreaterThan(shortHeight);
+    expect((await visibleBox(reason)).height).toBeGreaterThan(shortHeight);
     await reason.fill("일정 겹침");
     // 사용자 결정 2026-09-29 A(PR #90 5894348076) — 확인 창은 PC도 2차 왼쪽 · 1차 오른쪽, DOM · Tab 순서도 취소 → 반려.
     const [cancelBox, rejectBox] = [
-      await dialog.getByRole("button", { name: /^취소/ }).boundingBox(),
-      await dialog.getByRole("button", { name: /^반려/ }).boundingBox(),
+      await visibleBox(dialog.getByRole("button", { name: /^취소/ })),
+      await visibleBox(dialog.getByRole("button", { name: /^반려/ })),
     ];
-    expect(cancelBox?.x ?? 0).toBeLessThan(rejectBox?.x ?? 0);
+    expect(cancelBox.x).toBeLessThan(rejectBox.x);
     expect(
       await dialog.evaluate((node) =>
         [...node.querySelectorAll("button")].map((button) => button.textContent?.trim() ?? "").filter((text) => /^(취소|반려)/.test(text)),
@@ -433,9 +434,9 @@ test.describe("연차 목록 · 신청 틀 (04.6-18)", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator('[data-ui="primary-button"]:visible')).toHaveCount(1);
     const formMax = await tokenNumber(page, "--form-max");
-    const form = await page.locator("form#leave-form").boundingBox();
-    expect(form?.width ?? 0).toBeLessThanOrEqual(formMax + 0.5);
-    const [label, control] = [await page.locator('label[for="kind"]').boundingBox(), await page.locator("select#kind").boundingBox()];
+    const form = await visibleBox(page.locator("form#leave-form"));
+    expect(form.width).toBeLessThanOrEqual(formMax + 0.5);
+    const [label, control] = [await visibleBox(page.locator('label[for="kind"]')), await visibleBox(page.locator("select#kind"))];
     if (!label || !control) throw new Error("라벨 · 종류 칸 상자 없음");
     expect(label.x + label.width).toBeLessThanOrEqual(control.x);
     expect(Math.abs(label.y - control.y)).toBeLessThan(control.height);

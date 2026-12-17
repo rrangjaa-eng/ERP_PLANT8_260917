@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { and, eq } from "drizzle-orm";
@@ -83,8 +84,8 @@ test.describe("설정 화면 (ADMN-05, 성공 기준 4)", () => {
       await expect(field).toHaveAttribute("aria-invalid", "true");
       await expect(field).toHaveAttribute("aria-describedby", `setting-${key}-error setting-${key}-hint`);
       await expect(field).toHaveValue("11");
-      const fieldBox = await field.boundingBox();
-      const errorBox = await errorLine.boundingBox();
+      const fieldBox = await visibleBox(field);
+      const errorBox = await visibleBox(errorLine);
       expect(fieldBox && errorBox && errorBox.y >= fieldBox.y + fieldBox.height).toBe(true);
       expect((await findSimpleValue(SYSTEM_VIEWER, key))?.value).not.toBe(11);
 
@@ -358,7 +359,7 @@ test.describe("07-08 — 지급 · 프로젝트 새 설정 항목 (SC-04)", () =
     // 묶음마다 따로 그려지므로 칸이 있는 묶음을 열고 잰다.
     const widthOf = async (key: string) => {
       await page.goto(groupUrl(key));
-      return (await page.locator(`[id="setting-${key}"]`).boundingBox())?.width ?? 0;
+      return (await visibleBox(page.locator(`[id="setting-${key}"]`))).width;
     };
     for (const size of [{ width: 1280, height: 900 }, { width: 768, height: 900 }]) {
       await page.setViewportSize(size);
@@ -454,8 +455,8 @@ test.describe("PR #104 후속 — 설정 힌트 aria-describedby (ISSUE-001) · 
     await expect(field).toHaveValue("10");
     const unit = section.getByText(EVIDENCE_MAX_SIZE_MB.unitLabel ?? "", { exact: true });
     await expect(unit).toBeVisible();
-    const fieldBox = await field.boundingBox();
-    const unitBox = await unit.boundingBox();
+    const fieldBox = await visibleBox(field);
+    const unitBox = await visibleBox(unit);
     expect(fieldBox && unitBox && unitBox.x >= fieldBox.x + fieldBox.width).toBe(true);
     expect(fieldBox && unitBox && unitBox.y < fieldBox.y + fieldBox.height && unitBox.y + unitBox.height > fieldBox.y).toBe(true);
     // 05 /review B6 — 단위 글자가 입력의 접근 설명에 들어 스크린리더가 값만 읽지 않는다(오류 상태에서도).
@@ -482,8 +483,7 @@ test.describe("PR #104 후속 — 설정 힌트 aria-describedby (ISSUE-001) · 
       const field = section.getByLabel(EVIDENCE_MAX_SIZE_MB.label, { exact: true });
       const unit = section.getByText(EVIDENCE_MAX_SIZE_MB.unitLabel ?? "", { exact: true });
       const center = async (locator: typeof field) => {
-        const box = await locator.boundingBox();
-        if (!box) throw new Error("box 없음");
+        const box = await visibleBox(locator);
         return box.y + box.height / 2;
       };
       expect(Math.abs((await center(unit)) - (await center(field)))).toBeLessThanOrEqual(2);

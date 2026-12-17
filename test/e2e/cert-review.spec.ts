@@ -11,6 +11,7 @@ import { insertRole, setRoleArchived } from "@/repositories/roles";
 import { upsertVisibility } from "@/repositories/permissions";
 import { createFixtureUser } from "./fixtures";
 import { seedSubmittedCert, withCertFeatureOff } from "./helpers/cert";
+import { visibleBox } from "./helpers/measure";
 
 // 04.3-07 Task 3 — I4 확인증 확인 · 정정(데스크톱). 가림 · 전체 보기 로그 · 가리기 · 고친 값 재열람 ·
 // 정정 · 동시 정정 · 브라우저 인쇄 차단 · 권한 404(비활동 시계 안 건드림) · 비활동 만료 · 게이트 꺼짐 직접 POST.
@@ -547,17 +548,17 @@ test("폰 — 1차 저장은 44 높이 · 넓게, 포커스된 주소 칸이 제
   await login(page, admin);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(reviewPath(seeded.submissionId));
-  const box = await saveButton(page).boundingBox();
-  expect(box?.height).toBeGreaterThanOrEqual(44);
-  expect(box?.width).toBeGreaterThanOrEqual(195);
+  const box = await visibleBox(saveButton(page));
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.width).toBeGreaterThanOrEqual(195);
 
   await page.setViewportSize({ width: 320, height: 640 });
   const address = page.getByLabel("주소");
   const assertAddressClear = async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     await address.focus();
-    const rect = await address.boundingBox();
-    expect((rect?.y ?? 0) + (rect?.height ?? 0)).toBeLessThanOrEqual(await stickyBarTop(page));
+    const rect = await visibleBox(address);
+    expect(rect.y + rect.height).toBeLessThanOrEqual(await stickyBarTop(page));
   };
   await assertAddressClear();
 

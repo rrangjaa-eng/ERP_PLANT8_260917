@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 
@@ -70,12 +71,10 @@ test.describe("PC 상단 바 워드마크 = 「내 차례」 홈 링크 (/design
     await wordmark.hover();
     await expect(wordmark).toHaveCSS("text-decoration-line", "underline");
 
-    const box = await wordmark.boundingBox();
-    const header = await page.getByRole("banner").boundingBox();
-    expect(box).not.toBeNull();
-    expect(header).not.toBeNull();
-    expect(box!.height).toBeGreaterThanOrEqual(32);
-    expect(box!.y).toBeGreaterThanOrEqual(header!.y);
-    expect(box!.y + box!.height).toBeLessThanOrEqual(header!.y + header!.height);
+    const box = await visibleBox(wordmark);
+    const header = await visibleBox(page.getByRole("banner"));
+    expect(box.height).toBeGreaterThanOrEqual(32);
+    expect(box.y).toBeGreaterThanOrEqual(header.y);
+    expect(box.y + box.height).toBeLessThanOrEqual(header.y + header.height);
   });
 });

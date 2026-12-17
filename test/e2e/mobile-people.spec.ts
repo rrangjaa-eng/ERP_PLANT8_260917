@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { createAccount } from "@/domain/auth/accounts";
 import { createOrgUnit } from "@/domain/org";
@@ -47,10 +48,9 @@ test.describe("폰 375 /admin/people 「상세」 링크 터치 목표 (defect 4
 
     await page.goto("/admin/people");
     const detailLink = page.getByRole("link", { name: "상세" }).first();
-    const box = await detailLink.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThanOrEqual(44);
-    expect(box!.height).toBeGreaterThanOrEqual(44);
+    const box = await visibleBox(detailLink);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
   });
 });
 
@@ -73,13 +73,12 @@ test.describe("폰 375 사람 상세 발령 이력 섹션 제목 (/design-review
 const LONG_NAME = "ABCDEFGHIJKLMNOPQRSTUVWXYZABCD"; // 공백 없는 영문 30자
 
 async function expectTouchTarget(page: Page, target: Locator): Promise<void> {
-  const box = await target.boundingBox();
+  const box = await visibleBox(target);
   const width = page.viewportSize()!.width;
-  expect(box).not.toBeNull();
-  expect(box!.width).toBeGreaterThanOrEqual(44);
-  expect(box!.height).toBeGreaterThanOrEqual(44);
-  expect(box!.x).toBeGreaterThanOrEqual(0);
-  expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(width);
 }
 
 test.describe("폰 사람 목록 로그인 배지 · 칸 접기 (04.4-05, D8-07)", () => {
@@ -93,9 +92,9 @@ test.describe("폰 사람 목록 로그인 배지 · 칸 접기 (04.4-05, D8-07)
     const row = personRow(page, email);
     const status = statusCell(row);
 
-    const first = await status.getByText("첫 로그인 전", { exact: true }).boundingBox();
-    const second = await status.getByText("임시 비밀번호 사용 중", { exact: true }).boundingBox();
-    expect(second!.y).toBeGreaterThanOrEqual(first!.y + first!.height - 1);
+    const first = await visibleBox(status.getByText("첫 로그인 전", { exact: true }));
+    const second = await visibleBox(status.getByText("임시 비밀번호 사용 중", { exact: true }));
+    expect(second.y).toBeGreaterThanOrEqual(first.y + first.height - 1);
     const separatorsShown = await status.evaluate((el) =>
       Array.from(el.querySelectorAll("span"))
         .filter((span) => span.textContent?.trim() === "·")

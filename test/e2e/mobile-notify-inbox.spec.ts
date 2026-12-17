@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { createAccount } from "@/domain/auth/accounts";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
@@ -141,15 +142,14 @@ test.describe("알림함 링크 — 폰 375 (07-19 U10)", () => {
 
     const link = page.getByRole("link", { name: "폰 링크 문장" });
     await expect(link).toBeVisible();
-    const box = await link.boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const box = await visibleBox(link);
+    expect(box.height).toBeGreaterThanOrEqual(44);
     await expect(link).toHaveCSS("color", await tokenAsColor(page, "--text-strong"));
     await expect(link).toHaveCSS("text-decoration-line", "none");
 
     // 행 높이 안 어디든 — 오른쪽 끝 시각 칸을 눌러도 같은 문서로 간다.
     const row = page.locator("table tbody tr").filter({ hasText: "폰 링크 문장" });
-    const rowBox = await row.boundingBox();
-    if (!rowBox) throw new Error("행 상자 없음");
+    const rowBox = await visibleBox(row);
     await page.mouse.click(rowBox.x + rowBox.width - 12, rowBox.y + rowBox.height / 2);
     await expect(page).toHaveURL(new RegExp(`/expenses/${expenseId}$`));
   });

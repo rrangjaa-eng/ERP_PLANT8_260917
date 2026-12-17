@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { setupExpenseProject } from "@/test/integration/fixtures/expenses";
 import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence } from "@/test/integration/fixtures/payments";
 import { linkCardUsage } from "@/test/integration/fixtures/settlements";
@@ -96,8 +97,8 @@ for (const width of [375, 320]) {
       const reach = await tapReach(docLink);
       expect(reach.height).toBeGreaterThanOrEqual(44);
       expect(reach.width).toBeGreaterThanOrEqual(44);
-      const open = await page.getByRole("link", { name: "프로젝트 열기", exact: true }).boundingBox();
-      expect(open?.height ?? 0).toBeGreaterThanOrEqual(44);
+      const open = await visibleBox(page.getByRole("link", { name: "프로젝트 열기", exact: true }));
+      expect(open.height).toBeGreaterThanOrEqual(44);
 
       expect(await overflowOf(page)).toBeLessThanOrEqual(0);
     });
@@ -112,7 +113,7 @@ for (const width of [375, 320]) {
       const cardRow = mainRowOf(page, page.locator("td", { hasText: CARD_NUMBER }));
       await expect(cardRow).toHaveCount(1);
       const docRow = mainRowOf(page, docLink);
-      const [docHeight, cardHeight] = [(await docRow.boundingBox())?.height ?? 0, (await cardRow.boundingBox())?.height ?? 0];
+      const [docHeight, cardHeight] = [(await visibleBox(docRow)).height, (await visibleBox(cardRow)).height];
       expect(docHeight, `문서 행 ${docHeight} · 카드 행 ${cardHeight}`).toBeLessThanOrEqual(cardHeight + 0.5);
       const reach = await tapReach(docLink);
       expect(reach.box.height).toBeLessThan(44);
@@ -140,7 +141,7 @@ for (const width of [375, 320]) {
       const bigLink = page.getByRole("link", { name: bigDoc.number, exact: true });
       const bigRow = mainRowOf(page, bigLink);
       expect(await firstCellLines(bigRow)).toBe(1);
-      expect((await bigRow.boundingBox())?.height ?? 0).toBeLessThan(50);
+      expect((await visibleBox(bigRow)).height).toBeLessThan(50);
       const fits = await page.locator("main table").evaluate((table) => table.getBoundingClientRect().width <= (table.parentElement?.getBoundingClientRect().width ?? 0) + 0.5);
       expect(fits).toBe(true);
       const reach = await tapReach(bigLink);

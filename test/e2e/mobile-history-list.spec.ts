@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { createAccount } from "@/domain/auth/accounts";
@@ -32,9 +33,7 @@ test.beforeAll(async () => {
 
 async function box(locator: Locator, label: string) {
   await expect(locator, label).toBeVisible();
-  const b = await locator.boundingBox();
-  if (!b) throw new Error(`${label}: bounding box 없음`);
-  return b;
+  return visibleBox(locator);
 }
 
 // 편집 행(열린 form)의 입력 둘 · 버튼 둘. 값 입력은 사람 상세 = 팀 select, 부가세율 = number.

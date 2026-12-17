@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { db } from "@/db/client";
 import { purchaseRequests } from "@/db/schema";
 import { createOrgUnit, createTeam } from "@/domain/org";
@@ -108,11 +109,7 @@ test.describe("폰 375 「내 차례」 두 줄 배치 (§7-4 · 02-VERIFICATION
   test("1행에 태그·대상·행동이 나란히 있고 금액·이유는 그 아래 줄에 있다", async ({ page }) => {
     const row = page.locator(".item").first();
     await expect(row).toBeVisible();
-    const box = async (selector: string) => {
-      const b = await row.locator(selector).first().boundingBox();
-      expect(b, selector).not.toBeNull();
-      return b!;
-    };
+    const box = (selector: string) => visibleBox(row.locator(selector).first());
     const tag = await box(".tagSlot");
     const label = await box(".label");
     const action = await box(".action");

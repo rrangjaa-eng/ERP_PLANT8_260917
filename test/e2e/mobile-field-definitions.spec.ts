@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { archiveE2EFieldDefinitions } from "./fixtures";
 import { expectNoRowOverflow, loginAsSysadmin } from "./row-actions-helpers";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
@@ -77,9 +78,9 @@ test("폰 375 화면 항목 목록: 이름 · 정렬 · 동작만 열이고 타�
 test("폰 375 화면 항목 폼: 「필수」 체크박스 터치 영역 44×44", async ({ page }) => {
   await loginAsSysadmin(page);
   await page.goto("/admin/field-definitions?new=1");
-  const box = await page.getByLabel("필수", { exact: true }).boundingBox();
-  expect(box?.width).toBeGreaterThanOrEqual(44);
-  expect(box?.height).toBeGreaterThanOrEqual(44);
+  const box = await visibleBox(page.getByLabel("필수", { exact: true }));
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
 });
 
 // 07.5-05 감사 FLAG: 대상 링크 줄(거래처 · 프로젝트 · 견적 줄)은 폰 320 · 375에서 한 줄로 흐른다(SYSTEM.md §3 셋 이하 한 줄 흐름).
@@ -97,7 +98,7 @@ for (const width of [320, 375]) {
     await expect(links).toHaveCount(3);
     const tops = await links.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
     expect(new Set(tops).size, `링크 top ${tops.join("/")}`).toBe(1);
-    const navBox = await nav.boundingBox();
-    expect(navBox?.height).toBeLessThanOrEqual(44 + 1);
+    const navBox = await visibleBox(nav);
+    expect(navBox.height).toBeLessThanOrEqual(44 + 1);
   });
 }

@@ -14,6 +14,7 @@ import { SYSTEM_VIEWER, type Viewer } from "@/domain/viewer";
 import { seoulToday } from "@/lib/dates";
 import { leaveWeekdayRange } from "./leave-dates";
 import { loginPage, makeMgmtHead, makePerson, setupLeaveOrg, waitForHydration, type Person } from "./leave-org";
+import { visibleBox } from "./helpers/measure";
 
 // 07.2-15(S18 · PU10 · D-7252~7256 · 07.2 D-7310): 승인된 연차의 문서 화면 `취소 요청` — 입구는 기안자 · 승인 · 취소 없음일 때만,
 // 창 = 제목 `연차 취소 요청` · 부제 `{종류} {기간}` · 결과 줄 `결재 → {결재자} · 승인 시 잔고 복귀` · 사유 필수 · 1차 `취소 요청`.
@@ -200,13 +201,13 @@ test.describe("연차 취소 요청 (07.2-15 · S18)", () => {
     await page.goto(`/leave/${leave.leaveId}`);
     const entry = page.getByRole("button", { name: "취소 요청" });
     await waitForHydration(entry);
-    expect((await entry.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect((await visibleBox(entry)).height).toBeGreaterThanOrEqual(44);
     await expect(page.locator("[data-fixed-bar]")).toHaveCSS("position", "fixed");
     await entry.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("heading", { level: 2 })).toHaveText("연차 취소 요청");
-    const box = await dialog.boundingBox();
-    expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(800);
-    expect(Math.round(box?.width ?? 0)).toBe(375);
+    const box = await visibleBox(dialog);
+    expect(Math.round(box.y + box.height)).toBe(800);
+    expect(Math.round(box.width)).toBe(375);
   });
 });

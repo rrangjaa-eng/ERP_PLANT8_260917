@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { makeWorstCaseDuplicates } from "./admin-cap-fixtures";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
@@ -41,9 +42,8 @@ test.describe("폰 375 /admin/people/org 가로 스크롤 금지 (defect 3)", ()
     expect(count).toBeGreaterThan(0);
     const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
     for (let i = 0; i < count; i += 1) {
-      const box = await inputs.nth(i).boundingBox();
-      expect(box).not.toBeNull();
-      expect(box!.x + box!.width).toBeLessThanOrEqual(clientWidth);
+      const box = await visibleBox(inputs.nth(i));
+      expect(box.x + box.width).toBeLessThanOrEqual(clientWidth);
     }
   });
 });
@@ -96,8 +96,7 @@ async function expectNoHorizontalScroll(page: Page): Promise<void> {
 async function expectTouchTargets(row: Locator, name: string): Promise<void> {
   const targets = row.locator(":scope a:visible, :scope button:visible, :scope summary:visible");
   for (let i = 0; i < (await targets.count()); i += 1) {
-    const box = await targets.nth(i).boundingBox();
-    if (!box) throw new Error(`${name} 행동 상자를 잴 수 없다`);
+    const box = await visibleBox(targets.nth(i));
     expect(box.height, `${name} 행동 ${i} 높이`).toBeGreaterThanOrEqual(44);
     expect(box.width, `${name} 행동 ${i} 폭`).toBeGreaterThanOrEqual(44);
   }

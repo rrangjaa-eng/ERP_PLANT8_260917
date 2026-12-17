@@ -15,6 +15,7 @@ import { delayServerActions, loginPage, waitForHydration } from "./leave-org";
 import { addDays } from "./pay-schedule-e2e";
 import { expectSeededReasonOptions, seedReasonOptions } from "./reason-options";
 import { addPayeeCandidates, addPayeeEmployee, setupExpenseE2E, submitLineExpense, uniqueReceipt, type ExpenseE2E, type LineKey } from "./expense-fixture";
+import { visibleBox } from "./helpers/measure";
 
 // 05-07(EXP-08 · UX-06 · UI-SPEC S3 두 입구 · S14 골라내기): `/expenses/new` 팀 비용 지출결의 — 종류 · 사용일 · 팀 · 내용 → 거래처 고르기 →
 // 첫 저장(주소 교체) → 증빙 → 제출 `T26-` 번호 → 결재선 승인 → 문서 화면 `프로젝트 미연결 · 팀 관리비`. 판정은 DOM 실측(포커스 · 값 · 글자)이다.
@@ -420,12 +421,12 @@ test.describe("골라내기 (S14) · 견적 줄", () => {
     const dialog = page.getByRole("dialog", { name: "견적 줄 고르기" });
     const search = dialog.getByRole("textbox", { name: "견적 줄 검색" });
     await expect(dialog.getByText(/^프로젝트 \d+ · 고를 수 있는 줄 \d+$/)).toBeVisible();
-    const before = await search.boundingBox();
+    const before = await visibleBox(search);
     await search.fill(fx.lines.hold.itemName);
     await expect(dialog.getByRole("option")).toHaveCount(1);
-    expect((await search.boundingBox())?.y).toBeCloseTo(before?.y ?? -1, 0);
+    expect((await visibleBox(search)).y).toBeCloseTo(before.y, 0);
     await page.keyboard.press("ArrowDown");
-    expect((await search.boundingBox())?.y).toBeCloseTo(before?.y ?? -1, 0);
+    expect((await visibleBox(search)).y).toBeCloseTo(before.y, 0);
     const primary = dialog.getByRole("button", { name: /^이 줄로/ });
     await expect(primary).toHaveAttribute("aria-describedby", /.+/);
     const describedBy = (await primary.getAttribute("aria-describedby")) ?? "";

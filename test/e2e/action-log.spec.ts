@@ -10,6 +10,7 @@ import { createDelegatedAccount } from "./admin-cap-fixtures";
 import { db } from "@/db/client";
 import { actionLog } from "@/db/schema";
 import { insertKstMidnightRow, KST_MIDNIGHT_LABEL, UTC_DATE_OF_ROW } from "./action-log-kst-fixture";
+import { visibleBox } from "./helpers/measure";
 
 // ADMN-10·OPS-05: 필터 → 내보내기 → 정리 → 정리가 다시 로그에 남는 end-to-end.
 test.describe("행동 로그 화면 (ADMN-10, OPS-05)", () => {
@@ -274,7 +275,7 @@ test.describe("행동 로그 · 보관함 목록 틀 (04.6-22)", () => {
     await page.evaluate(() => window.scrollTo(0, 40));
     expect(await page.evaluate(() => window.scrollY)).toBe(40);
     const clear = page.getByRole("link", { name: "필터 지우기" }).first();
-    expect((await clear.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
+    expect((await visibleBox(clear)).y).toBeGreaterThanOrEqual(0);
     await clear.click();
     await expect(page).toHaveURL(/\/admin\/action-log$/);
     await expect(page.getByRole("link", { name: "필터 지우기" })).toHaveCount(0);
@@ -303,8 +304,8 @@ test.describe("행동 로그 · 보관함 목록 틀 (04.6-22)", () => {
 
       await page.setViewportSize({ width: 375, height: 800 });
       const touchMin = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--touch-min")));
-      const box = await restore.boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(touchMin);
+      const box = await visibleBox(restore);
+      expect(box.height).toBeGreaterThanOrEqual(touchMin);
       await page.setViewportSize({ width: 1280, height: 800 });
 
       await restore.click();
@@ -524,9 +525,9 @@ test.describe("행동 로그 내보내기 상한 (07.1-05 W13)", () => {
       expect(label, `단추 글자 @${width}`).toEqual({ lines: 1, overflowX: 0, overflowY: 0 });
       const describedBy = await button.getAttribute("aria-describedby");
       const reason = page.locator(`[id="${describedBy ?? ""}"]`);
-      const buttonBox = await button.boundingBox();
-      const reasonBox = await reason.boundingBox();
-      expect(reasonBox!.y, `이유 줄은 단추 아래 @${width}`).toBeGreaterThanOrEqual(buttonBox!.y + buttonBox!.height - 1);
+      const buttonBox = await visibleBox(button);
+      const reasonBox = await visibleBox(reason);
+      expect(reasonBox.y, `이유 줄은 단추 아래 @${width}`).toBeGreaterThanOrEqual(buttonBox.y + buttonBox.height - 1);
       const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
       expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
     }

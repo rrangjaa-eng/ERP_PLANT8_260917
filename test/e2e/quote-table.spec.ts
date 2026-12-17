@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { waitForCardUsageSection } from "./fixtures";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { insertVendor } from "@/repositories/vendors";
@@ -224,8 +225,8 @@ test.describe("견적 줄 표 — 키보드 계약·붙여넣기·전부 거부(
     const collapsedRow = page.locator('[role="button"][aria-label*="상세 보기"]');
 
     // 04-31 DOM 감사 FAIL-1 — SYSTEM.md §3(195행)·§7-3(761행) 터치 목표 44px. 시트를 여는 유일한 자리다.
-    const collapsedBox = await collapsedRow.boundingBox();
-    expect(collapsedBox?.height).toBeGreaterThanOrEqual(44);
+    const collapsedBox = await visibleBox(collapsedRow);
+    expect(collapsedBox.height).toBeGreaterThanOrEqual(44);
 
     // 04-31 DOM 감사 FAIL-2 — 접근 이름이 내부 UUID(clientKey)가 아니라 사람이 읽을 항목명이어야 한다(SYSTEM.md §10).
     const accessibleName = await collapsedRow.evaluate((el) => el.getAttribute("aria-label"));

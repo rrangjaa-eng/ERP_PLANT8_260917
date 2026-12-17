@@ -12,6 +12,7 @@ import { seoulToday } from "@/lib/dates";
 import { delayServerActions, expectSheetDocumentLink, loginPage, waitForHydration, type Person } from "./leave-org";
 import { setupExpenseE2E, submitLineExpense, uniqueReceipt, type ExpenseE2E } from "./expense-fixture";
 import { ensureDetail } from "../integration/fixtures/expenses";
+import { visibleBox } from "./helpers/measure";
 
 // 05-05 Task 1 화면 트레이서(ROADMAP 05 기준 3): 견적 줄 `지출결의 올리기` → 폼(자동 채움) → 사진 한 장(브라우저 축소 · 해시 · 로컬 서명 주소) →
 // `Ctrl+Enter` 제출 → 문서 화면 → 팀장 폰 결재 시트 `승인` → 대표 문서 화면 `승인`. 줄마다 테스트가 따로라 서로 겹치지 않는다.
@@ -272,7 +273,7 @@ test.describe("웨이브 6 — 견적 줄 행동 열 실패 줄 · 접근 이름
     if (describedBy) await expect.soft(page.locator(`[id="${describedBy}"]`)).toHaveText(line.itemName);
 
     const cell = button.locator("xpath=ancestor::td");
-    const before = (await cell.boundingBox())!.width;
+    const before = (await visibleBox(cell)).width;
     await page.route("**/*", async (route) => {
       if (route.request().method() === "POST" && route.request().headers()["next-action"]) await route.fulfill({ status: 500, body: "" });
       else await route.continue();
@@ -280,7 +281,7 @@ test.describe("웨이브 6 — 견적 줄 행동 열 실패 줄 · 접근 이름
     await button.click();
     const failure = page.getByText("지출결의 만들기 실패 · 다시 시도");
     await expect(failure).toBeVisible();
-    const after = (await cell.boundingBox())!.width;
+    const after = (await visibleBox(cell)).width;
     expect(after, "D3 행동 열 폭 불변").toBe(before);
     expect(await failure.evaluate((node) => node.closest("td")?.getAttribute("colspan") !== null), "D3 실패 줄이 합계 행 칸 안").toBe(true);
   });
@@ -408,7 +409,7 @@ test.describe("행 행동 갈래", () => {
     const other = doorCellOf(page, fx.lines.retry.itemName).getByRole("button");
     await waitForHydration(mine);
     // 웨이브 7 D2 — 누름 중 「…」이 행동 열을 넓히지 않는다(열 폭 = 쉬는 라벨, UI-SPEC S1 :334).
-    const doorWidth = async () => (await doorCellOf(page, fx.lines.hold.itemName).boundingBox())!.width;
+    const doorWidth = async () => (await visibleBox(doorCellOf(page, fx.lines.hold.itemName))).width;
     const idleWidth = await doorWidth();
     await delayServerActions(page, 2000);
     await mine.click();

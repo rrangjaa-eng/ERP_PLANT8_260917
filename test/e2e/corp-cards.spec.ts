@@ -8,6 +8,7 @@ import { findUserByEmail } from "@/repositories/users";
 import { insertCorpCard, setCorpCardActive } from "@/repositories/corp-cards";
 import { checkPrinciples } from "./principles-check";
 import { isStrict } from "./design-principles";
+import { visibleBox } from "./helpers/measure";
 
 // MAST-03: 법인카드를 개인/팀 구분과 함께 등록·비활성화할 수 있고, 소지자와
 // 팀이 동시에 채워진 카드를 만들 수 없다는 것을 화면·액션·domain 세 곳에서
@@ -332,8 +333,8 @@ test.describe("법인카드 옆 패널 (04.6-15)", () => {
         for (const name of ["종류", "소지자"]) {
           const select = dialog.getByLabel(name);
           const label = dialog.locator(`label[for="${await select.getAttribute("id")}"]`);
-          const selectBox = (await select.boundingBox())!;
-          const labelBox = (await label.boundingBox())!;
+          const selectBox = (await visibleBox(select));
+          const labelBox = (await visibleBox(label));
           expect(labelBox.y + labelBox.height, `${url} ${name} 라벨이 select 위`).toBeLessThanOrEqual(selectBox.y + 0.5);
           expect(Math.abs(selectBox.width - bodyInner), `${url} ${name} select 폭 ${selectBox.width} ≠ 패널 본문 폭 ${bodyInner}`).toBeLessThanOrEqual(1);
         }

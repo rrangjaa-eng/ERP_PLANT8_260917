@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Browser, type Locator, type Page, type Request as PwRequest } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { files } from "@/db/schema";
@@ -157,7 +158,7 @@ test.describe("완료 전 점검 — 정산 프로젝트 상세(S18)", () => {
     // 검토 O-1 · D-5 — 제목 `#pre-settle-check`(해시 진입 자리)에 포커스하고, 제목이 창 위쪽에 와서 점검 행이 보인다.
     await expect(page.locator("#pre-settle-check")).toBeFocused();
     await expect(row).toBeInViewport();
-    const top = (await heading.boundingBox())?.y ?? Number.POSITIVE_INFINITY;
+    const top = (await visibleBox(heading)).y;
     expect(top).toBeLessThan((page.viewportSize()?.height ?? 0) / 2);
 
     // 검토 D-3 — 행 3차 접근 이름 앞에 보이는 번호(Copywriting `26001-0004 지출결의 열기`).
@@ -179,7 +180,7 @@ test.describe("완료 전 점검 — 정산 프로젝트 상세(S18)", () => {
     const itemCell = section.getByRole("row").filter({ hasText: fx.itemName }).getByRole("cell").filter({ hasText: fx.itemName });
     const open = itemCell.getByRole("link", { name: `${number} 지출결의 열기`, exact: true });
     await expect(open).toBeVisible();
-    expect((await open.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect((await visibleBox(open)).height).toBeGreaterThanOrEqual(44);
     expect(await sectionOverflow(section)).toBeLessThanOrEqual(0);
   });
 });
@@ -221,9 +222,9 @@ test.describe("완료 전 점검 — 증빙 대기(G-06-E · 카드 ② 「경�
     const itemCell = section.getByRole("row").filter({ hasText: fx.itemName }).getByRole("cell").filter({ hasText: fx.itemName });
     const open = itemCell.getByRole("link", { name: `${number} 지출결의 열기`, exact: true });
     await expect(open).toBeVisible();
-    expect((await open.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    const [itemBox, openBox] = [await itemCell.locator("span").first().boundingBox(), await open.boundingBox()];
-    expect((openBox?.y ?? 0) >= (itemBox?.y ?? Number.POSITIVE_INFINITY) + (itemBox?.height ?? 0) - 1, "3차가 항목 이름 아래 줄").toBe(true);
+    expect((await visibleBox(open)).height).toBeGreaterThanOrEqual(44);
+    const [itemBox, openBox] = [await visibleBox(itemCell.locator("span").first()), await visibleBox(open)];
+    expect(openBox.y >= itemBox.y + itemBox.height - 1, "3차가 항목 이름 아래 줄").toBe(true);
     expect(await sectionOverflow(section)).toBeLessThanOrEqual(0);
   });
 });
@@ -397,7 +398,7 @@ test.describe("완료 전 점검 — 미매칭 견적 줄 · 매출 미입력(S1
     const itemCell = section.getByRole("row").filter({ hasText: fx.itemName }).getByRole("cell").filter({ hasText: fx.itemName });
     const door = itemCell.getByRole("button", { name: `1 ${fx.itemName} 지출결의 올리기`, exact: true });
     await expect(door).toBeVisible();
-    expect((await door.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect((await visibleBox(door)).height).toBeGreaterThanOrEqual(44);
     expect(await sectionOverflow(section)).toBeLessThanOrEqual(0);
   });
 });
@@ -508,7 +509,7 @@ test.describe("완료 전 점검 — 정산 결재 문서(O-16 · PS-4)", () => 
         probe.remove();
         return height;
       });
-      expect((await heading.boundingBox())?.y ?? Number.NEGATIVE_INFINITY).toBeGreaterThanOrEqual(bar - 0.5);
+      expect((await visibleBox(heading)).y).toBeGreaterThanOrEqual(bar - 0.5);
       await page.context().close();
     });
   }

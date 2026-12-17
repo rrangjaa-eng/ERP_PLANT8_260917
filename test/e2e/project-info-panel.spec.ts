@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { codeItems, files, projectDocuments, projects, quoteLines, quoteRevisions } from "@/db/schema";
@@ -701,8 +702,8 @@ test.describe("견적 줄 문 칸 이유 글자 (S4 · SC-22)", () => {
     await expect(doorWord("문 견적 외 줄", "견적 외 비용")).toBeVisible();
     await expect(doorWord("문 조정 줄", "조정 줄")).toBeVisible();
     // 이유 낱말 하나가 문 칸 안 한 줄이다.
-    const wordBox = await doorWord("문 실행가 0 줄", "남은 실행가 없음").boundingBox();
-    expect(wordBox?.height ?? 99).toBeLessThan(24);
+    const wordBox = await visibleBox(doorWord("문 실행가 0 줄", "남은 실행가 없음"));
+    expect(wordBox.height).toBeLessThan(24);
     // 표 위 공통 게이트 줄은 없다(승인됨) — 줄마다 반복되는 말도 없다.
     await expect(page.getByText("고객 승인 전")).toHaveCount(0);
 

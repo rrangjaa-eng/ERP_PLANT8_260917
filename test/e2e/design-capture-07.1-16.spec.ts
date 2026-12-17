@@ -7,6 +7,7 @@ import { countLines, VIEWPORTS } from "../../scripts/codex-design-review/lib";
 import { createIntakeManager, insertLinkFixture, insertRecordFixture } from "../integration/fixtures/evidence";
 import { setupExpenseE2E } from "./expense-fixture";
 import { loginPage, waitForHydration } from "./leave-org";
+import { visibleBox } from "./helpers/measure";
 
 // 07.1-16 디자인 검토 증거(최종 검토 F4): Codex 경로 캡처는 화면을 열자마자 찍어 「증빙을 붙인 뒤 다시 연 상태」 · 「모두 뗀 뒤 다시 연 상태」에 닿지 못한다.
 // 이 스펙이 그 두 상태에 닿은 뒤 폭마다(375 · 320 · 768 · 1280) 전체 화면 PNG `state-<이름>-<폭>.png`와 DOM 표 `measurements-state-<이름>.json`을 DESIGN_CAPTURE_DIR에 남긴다.
@@ -24,7 +25,7 @@ async function measureState(page: Page, width: number) {
   const field = page.locator("#evidenceDate");
   let found: Surface = { absent: true };
   if ((await field.count()) > 0 && (await field.isVisible())) {
-    const box = await field.boundingBox();
+    const box = await visibleBox(field);
     const rects = await page.locator('label[for="evidenceDate"]').evaluateAll((nodes) =>
       nodes.flatMap((node) => {
         const range = document.createRange();

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { loginPage, waitForHydration } from "./leave-org";
 import { setupExpenseE2E } from "./expense-fixture";
+import { visibleBox } from "./helpers/measure";
 
 // 05-07 Task 1(R6-04 · UI-SPEC S14 · SYSTEM §7-8) — 폰 골라내기 시트: 계산된 `max-height`가 토큰 `--sheet-max-h`(뷰포트 높이 × 0.88, 동적 뷰포트 단위) 값이고
 // 행동 줄 버튼 높이가 `--touch-min` 이상이다. 파일 이름이 `mobile-*`라 mobile-375 프로젝트가 잡는다. 기대 값은 계산된 토큰 값과 비교한다(px 리터럴 없음).
@@ -42,17 +43,17 @@ test.describe("폰 골라내기 시트 (R6-04)", () => {
     expect(measured.bottom).toBeCloseTo(measured.innerHeight, 0);
 
     const touchMin = await tokenPx(page, "--touch-min");
-    const cancel = await sheet.getByRole("button", { name: /^취소/ }).boundingBox();
-    const primary = await sheet.getByRole("button", { name: /^이 지급처로/ }).boundingBox();
-    expect(cancel?.height ?? 0).toBeGreaterThanOrEqual(touchMin - 0.5);
-    expect(primary?.height ?? 0).toBeGreaterThanOrEqual(touchMin - 0.5);
+    const cancel = await visibleBox(sheet.getByRole("button", { name: /^취소/ }));
+    const primary = await visibleBox(sheet.getByRole("button", { name: /^이 지급처로/ }));
+    expect(cancel.height).toBeGreaterThanOrEqual(touchMin - 0.5);
+    expect(primary.height).toBeGreaterThanOrEqual(touchMin - 0.5);
     // 1차가 2차의 두 배 폭(§7-8 시트 행동 줄).
-    expect((primary?.width ?? 0) / (cancel?.width ?? 1)).toBeGreaterThan(1.8);
+    expect(primary.width / (cancel.width ?? 1)).toBeGreaterThan(1.8);
 
     // 닫기 x(폰만)도 터치 영역을 지킨다.
-    const close = await sheet.getByRole("button", { name: "닫기" }).boundingBox();
-    expect(close?.height ?? 0).toBeGreaterThanOrEqual(touchMin - 0.5);
-    expect(close?.width ?? 0).toBeGreaterThanOrEqual(touchMin - 0.5);
+    const close = await visibleBox(sheet.getByRole("button", { name: "닫기" }));
+    expect(close.height).toBeGreaterThanOrEqual(touchMin - 0.5);
+    expect(close.width).toBeGreaterThanOrEqual(touchMin - 0.5);
     await sheet.getByRole("button", { name: "닫기" }).click();
     await expect(sheet).toBeHidden();
     await expect(trigger).toBeFocused();
@@ -71,7 +72,7 @@ test.describe("폰 골라내기 시트 (R6-04)", () => {
     await expect(sheet.locator("kbd:visible")).toHaveCount(0);
     // 07.1-02 PX2(U-5): 높이는 고정이 아니라 내용 따라 — 후보가 많으면 --sheet-max-h까지, 결과가 줄면 낮아진다(검색 칸이 내려오는 것은 허용). 계약은 최대 높이 이하 · 아래에 붙음 · 가로 넘침 0이다.
     const sheetMax = await tokenPx(page, "--sheet-max-h");
-    const full = (await sheet.boundingBox())?.height ?? 0;
+    const full = (await visibleBox(sheet)).height;
     expect(full).toBeLessThanOrEqual(sheetMax + 1);
     await sheet.getByRole("textbox", { name: "지급처 이름 검색" }).fill("없는거래처-zzzz");
     await expect(sheet.getByText("조건에 맞는 지급처가 없습니다 ·")).toBeVisible();

@@ -30,6 +30,7 @@ import {
   type PanelRoute,
   type PanelRouteFixtures,
 } from "./panel-routes";
+import { visibleBox } from "./helpers/measure";
 
 // SYSTEM.md 반응형 규칙 — 320px까지 어느 화면도 문서가 가로로 넘치지 않는다.
 // 넘치면 실패 메시지에 "처음 경계를 넘는 요소"(부모는 안 넘고 자신은 넘는
@@ -264,13 +265,13 @@ test.describe("폭 320 — 어느 화면도 가로로 넘치지 않는다", () =
       const nameSpan = row.locator("span[title]").first();
       await expect.soft(nameSpan).toHaveAttribute("title", person.name);
       const remove = row.getByRole("button", { name: /떼기/ });
-      expect.soft((await remove.boundingBox())?.height ?? 0, `${person.name} 떼기 높이`).toBeGreaterThanOrEqual(44);
+      expect.soft((await visibleBox(remove)).height, `${person.name} 떼기 높이`).toBeGreaterThanOrEqual(44);
     }
     // 퇴직 태그 상자는 행 안에 다 들고 잘리지 않는다.
     const retiredRow = section.getByRole("row").filter({ hasText: long.longRetired.name.slice(0, 8) }).first();
     const tag = retiredRow.getByText("퇴직", { exact: true }).first();
-    const [tagBox, rowBox] = [await tag.boundingBox(), await retiredRow.boundingBox()];
-    expect.soft((tagBox?.x ?? 0) + (tagBox?.width ?? 0), "퇴직 태그 오른쪽이 행 안").toBeLessThanOrEqual((rowBox?.x ?? 0) + (rowBox?.width ?? 0) + 0.5);
+    const [tagBox, rowBox] = [await visibleBox(tag), await visibleBox(retiredRow)];
+    expect.soft(tagBox.x + tagBox.width, "퇴직 태그 오른쪽이 행 안").toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5);
     expect.soft(await tag.evaluate((element) => element.scrollWidth <= element.clientWidth), "퇴직 태그 잘림 없음").toBe(true);
 
     // `떼기` 연결 실패 뒤에도 그 행이 두 줄을 넘지 않는다.
@@ -313,8 +314,8 @@ test.describe("폭 320 — 어느 화면도 가로로 넘치지 않는다", () =
     await expect(dialog.locator("[aria-busy]")).toHaveCount(0);
     expectMeasured("320px 증빙 고르기 시트", await measure(pm));
     for (const control of [dialog.getByRole("button", { name: /^증빙 붙이기/ }), dialog.getByRole("button", { name: "닫기" })]) {
-      const box = await control.boundingBox();
-      expect.soft(box?.height ?? 0, "시트 버튼 높이").toBeGreaterThanOrEqual(44);
+      const box = await visibleBox(control);
+      expect.soft(box.height, "시트 버튼 높이").toBeGreaterThanOrEqual(44);
     }
     await pm.context().close();
   });
@@ -539,10 +540,10 @@ test.describe("태블릿 768 — 패널 열림", () => {
       test.setTimeout(90_000);
       await openRouteAsAdmin(page, route);
       expectMeasured(`768px ${route.id}`, await measure(page));
-      const box = await page.locator("dialog:modal").boundingBox();
-      const visibleList = Math.round(box?.x ?? 0);
+      const box = await visibleBox(page.locator("dialog:modal"));
+      const visibleList = Math.round(box.x);
       test.info().annotations.push({ type: "뒤 목록이 보이는 폭", description: `${route.id} — 패널 왼쪽 x = ${visibleList}px (뷰포트 768)` });
-      console.log(`  768 ${route.id} · 패널 x=${visibleList} · 폭=${Math.round(box?.width ?? 0)}`);
+      console.log(`  768 ${route.id} · 패널 x=${visibleList} · 폭=${Math.round(box.width)}`);
     });
   }
 });

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { checkPrinciples } from "./principles-check";
 import { isStrict } from "./design-principles";
@@ -164,8 +165,8 @@ test.describe("프로젝트 목록 — 올해 보기 · 표 위 귀속 합계 (0
     await expect(totals.locator("dt:text-is('견적') + dd")).toHaveText("1,234,000");
 
     // D-88 — 합계 줄은 표 **위**다.
-    const totalsBox = await totals.boundingBox();
-    const tableBox = await page.locator("table").first().boundingBox();
+    const totalsBox = await visibleBox(totals);
+    const tableBox = await visibleBox(page.locator("table").first());
     expect(totalsBox && tableBox && totalsBox.y + totalsBox.height <= tableBox.y).toBe(true);
 
     // D-90 · D-51 — 걸친 행은 종료월 그룹 한 곳에 한 번, 기간 칸 2행에 내년 귀속.
@@ -430,8 +431,8 @@ test.describe("프로젝트 목록 — 열 · 폭별 접기 · 종료일 지남 
     const sizes = await Promise.all([passed, statusText].map((el) => el.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))));
     expect(sizes[0]).toBeLessThanOrEqual(sizes[1]!);
     // 2행 — 상태 글자 아래에 있다.
-    const [passedBox, statusBox] = await Promise.all([passed.boundingBox(), statusText.boundingBox()]);
-    expect(passedBox!.y).toBeGreaterThanOrEqual(statusBox!.y + statusBox!.height - 1);
+    const [passedBox, statusBox] = await Promise.all([visibleBox(passed), visibleBox(statusText)]);
+    expect(passedBox.y).toBeGreaterThanOrEqual(statusBox.y + statusBox.height - 1);
   });
 
   test("(DR-32) 긴 클라이언트명은 두 줄 높이를 넘지 않는다", async ({ page }) => {
@@ -1074,7 +1075,7 @@ test.describe("프로젝트 목록 — 필터 줄 검토·감사 반영 (04-48)"
         if (Math.abs(clean[id].top - clean.from.top) > 0.5) continue; // 1024에서 줄바꿈된 검색은(오류 없을 때도) 다음 줄
         expect(withError[id].bottom, `${width} ${id} 바닥 = 기간 바닥`).toBeCloseTo(withError.from.bottom, 0);
       }
-      const errorBox = await error.boundingBox();
+      const errorBox = await visibleBox(error);
       const ids = ["status", "teamId", "year", "from", "to", "q"] as const;
       // 기간 줄보다 위 줄(오류 없을 때 기준)에 칸이 있으면 기간 줄은 첫 줄이 아니다 — 폭 · 팀 이름 길이(CI는 앞 스펙이 만든 긴 팀 이름으로
       // 팀 칸이 넓다)에 따라 800에서 기간 묶음이 둘째 줄로 줄바꿈된다. 그때 커진 줄 간격이 기간 줄을 그만큼 내리는 것은 F3 설계다.
@@ -1106,7 +1107,7 @@ test.describe("프로젝트 목록 — 필터 줄 검토·감사 반영 (04-48)"
       }
       expect(errorBox && errorBox.y >= withError.from.bottom).toBe(true);
       // 정렬 상자 밖으로 뺀 오류 줄도 폼 상자 안이다 — 아래 합계 줄 · 표와 겹치지 않는다.
-      const formBox = await page.getByRole("form", { name: "프로젝트 필터" }).boundingBox();
+      const formBox = await visibleBox(page.getByRole("form", { name: "프로젝트 필터" }));
       expect(errorBox && formBox && errorBox.y + errorBox.height <= formBox.y + formBox.height + 0.5, `${width} 오류 줄이 폼 안`).toBe(true);
     }
   });
@@ -1376,8 +1377,8 @@ test.describe("프로젝트 목록 — 수금 지연 (07-22 · U15)", () => {
     const late = await cellOf(page, `${marker}-지연`, "상태");
     await expect(late.getByText("수주중", { exact: true })).toBeVisible();
     await expect(late.getByText("수금 지연", { exact: true })).toBeVisible();
-    const [lateBox, wordBox] = await Promise.all([late.getByText("수금 지연", { exact: true }).boundingBox(), late.getByText("수주중", { exact: true }).boundingBox()]);
-    expect(lateBox!.y).toBeGreaterThanOrEqual(wordBox!.y + wordBox!.height - 1);
+    const [lateBox, wordBox] = await Promise.all([visibleBox(late.getByText("수금 지연", { exact: true })), visibleBox(late.getByText("수주중", { exact: true }))]);
+    expect(lateBox.y).toBeGreaterThanOrEqual(wordBox.y + wordBox.height - 1);
 
     await expect((await cellOf(page, `${marker}-다받음`, "상태")).getByText("수금 지연", { exact: true })).toHaveCount(0);
 

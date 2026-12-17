@@ -23,6 +23,7 @@ import {
 } from "@/domain/leave/balance";
 import { createFixtureUser } from "./fixtures";
 import { onStableSeoulDay } from "./leave-dates";
+import { visibleBox } from "./helpers/measure";
 
 // 04.1-06 Task 3(S9 · D-96 · D-97 · S9-FY): 관리자 사람 상세 `연차` 섹션 — 입사일 · 퇴직일 blur 저장, 잔고 줄(S1과 같은
 // 함수 · 퇴직 연도면 퇴직 줄), 연차 조정 추가(연차 = 보는 회계연도 · 월차 = 연도 없음), 조정 기록 표, 등록 폼 입사일 필수.
@@ -197,7 +198,7 @@ test.describe("관리자 사람 상세 연차 섹션 (04.1-06 Task 3 · S9)", ()
       // 폰(375)에서 연도 링크 터치 영역 ≥ 44(DOM 감사 #7 · SYSTEM §10).
       await page.setViewportSize({ width: 375, height: 800 });
       for (const name of [`${year - 2} 회계연도`, "올해 보기"]) {
-        expect((await section(page).getByRole("link", { name }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect((await visibleBox(section(page).getByRole("link", { name }))).height).toBeGreaterThanOrEqual(44);
       }
       await page.setViewportSize({ width: 1280, height: 720 });
       await expect(primary(page)).toHaveText(new RegExp(`^${year - 1} 연차 조정 추가`));

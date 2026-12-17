@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { createExpenseFromLines } from "@/domain/expenses";
 import { loginPage, waitForHydration } from "./leave-org";
 import { setupExpenseE2E, submitLineExpense, type ExpenseE2E } from "./expense-fixture";
+import { visibleBox } from "./helpers/measure";
 
 // 07.1-19 Task 1(PC4 · C-07 · SP-71-5): 화면 사이 해시 링크(`/expenses/{id}#evidence`)로 도착하면 포커스가 도착 섹션 제목(tabindex -1)에 서고
 // 제목이 고정 바에 가리지 않는다. 도착 시점은 클라이언트 이동이라 주소 갱신이 커밋 뒤일 수 있다 — 포커스 단언은 한 번 읽기가 아니라 폴링(toBeFocused).
@@ -36,7 +37,7 @@ async function expectArrivedAtHeading(page: Page): Promise<void> {
   const target = page.locator("#evidence");
   await expect(target).toHaveCount(1);
   await expect(target).toBeFocused();
-  const top = (await target.boundingBox())?.y ?? Number.NEGATIVE_INFINITY;
+  const top = (await visibleBox(target)).y;
   expect(top).toBeGreaterThanOrEqual((await shellTop(page)) - 0.5);
 }
 

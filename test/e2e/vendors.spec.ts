@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { archiveE2EFieldDefinitions, createE2EFieldDefinition, createE2EVendorEditor, createFixtureUser, uniqueBusinessNo } from "./fixtures";
 import { waitForHydration } from "./leave-org";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
@@ -351,8 +352,8 @@ test.describe("거래처 행 동작 간격 --s-4 (260930-f3l FINDING-001)", () =
         row.getByRole("button", { name: "숨기기" }),
         row.getByRole("button", { name: "삭제" }),
       ]) {
-        const box = await action.boundingBox();
-        expect(box!.height).toBeGreaterThanOrEqual(44);
+        const box = await visibleBox(action);
+        expect(box.height).toBeGreaterThanOrEqual(44);
       }
     } finally {
       await cleanup();

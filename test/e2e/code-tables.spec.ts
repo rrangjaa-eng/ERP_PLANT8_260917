@@ -11,6 +11,7 @@ import { leaveWeekdayRange } from "./leave-dates";
 import { loginPage, setupLeaveOrg, waitForHydration } from "./leave-org";
 import { setupExpenseE2E } from "./expense-fixture";
 import { seedReasonOptions } from "./reason-options";
+import { visibleBox } from "./helpers/measure";
 
 // 04.6-15 — 「코드 추가」는 옆 패널이고 등록에 성공하면 패널이 열린 채 칸이 비고 결과 한 줄이 뜬다(UQ-8 B). 목록을 이어 보려면 Esc로 닫는다
 // (칸이 비어 확인 없이 닫힘 — DR1 A).
@@ -102,13 +103,11 @@ test.describe("코드표 관리 화면 (MAST-04, ADMN-01, D-36 계약: 화면 �
 
     // 07.2-07: 일곱 링크가 한 줄이 아닐 수 있다 — 같은 줄끼리만 가로 간격을 잰다.
     for (const index of [0, 1, 2, 3, 4, 5]) {
-      const left = await links.nth(index).boundingBox();
-      const right = await links.nth(index + 1).boundingBox();
-      expect(left).not.toBeNull();
-      expect(right).not.toBeNull();
+      const left = await visibleBox(links.nth(index));
+      const right = await visibleBox(links.nth(index + 1));
       // 두 상자 사이의 가로 간격. 붙어 있으면 0이다.
-      if (Math.abs(right!.y - left!.y) > 1) continue;
-      const gap = right!.x - (left!.x + left!.width);
+      if (Math.abs(right.y - left.y) > 1) continue;
+      const gap = right.x - (left.x + left.width);
       expect(gap).toBeGreaterThan(0);
     }
   });

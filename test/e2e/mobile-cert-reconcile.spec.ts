@@ -9,6 +9,7 @@ import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { insertRole, setRoleArchived } from "@/repositories/roles";
 import { createFixtureUser } from "./fixtures";
 import { createCertEvent, signaturePngFixture } from "./helpers/cert";
+import { visibleBox } from "./helpers/measure";
 
 // 04.3-17 — I′3 제출 섹션 폰(375): 칸 접기(P1 이름 · 제출, P2 `010-****-7730 · 1개`) → 행 시트 → `RowSheet` `action`
 // 「제출 내용」 → I4. 경영관리 고정물은 전용 계급(cert-reconcile.spec과 같은 권한).
@@ -100,15 +101,15 @@ test("폰 375 — 칸 접기 → 행 시트 → 「제출 내용」 → I4", asy
   const action = sheet.getByRole("link", { name: /^제출 내용/ });
   await expect(action).toBeVisible();
   // DOM 감사 C-M3 — 시트 안 3차 링크도 폰 터치 목표 44×44(SYSTEM §3).
-  const box = await action.boundingBox();
-  expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  const box = await visibleBox(action);
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
   await action.click();
   await expect(page).toHaveURL(new RegExp(`/certs/submissions/${row.id}$`));
 });
 
 async function widthOf(locator: Locator): Promise<number> {
-  return (await locator.boundingBox())?.width ?? 0;
+  return (await visibleBox(locator)).width;
 }
 
 // DOM 감사 C-M1 · C-M2 · C-L1(폭 320) — 다시 보낼 실패 줄은 버튼 윗줄(1차 = 2차 × 2 유지), 성공 뒤 포커스는 h1,
@@ -138,9 +139,9 @@ test("폰 320 — 링크 닫기 실패 줄은 버튼 윗줄 · 1차 = 2차 × 2 
   await primary.click();
   const failure = dialog.getByRole("alert");
   await expect(failure).toHaveText("링크 닫기 실패 · 다시 시도");
-  const failureBox = await failure.boundingBox();
-  const primaryBox = await primary.boundingBox();
-  expect((failureBox?.y ?? 0) + (failureBox?.height ?? 0)).toBeLessThanOrEqual(primaryBox?.y ?? 0);
+  const failureBox = await visibleBox(failure);
+  const primaryBox = await visibleBox(primary);
+  expect(failureBox.y + failureBox.height).toBeLessThanOrEqual(primaryBox.y);
   const ratio = (await widthOf(primary)) / (await widthOf(secondary));
   expect(ratio).toBeGreaterThan(1.9);
   expect(ratio).toBeLessThan(2.1);
@@ -153,8 +154,8 @@ test("폰 320 — 링크 닫기 실패 줄은 버튼 윗줄 · 1차 = 2차 × 2 
   await page.getByRole("button", { name: "신청 취소" }).click();
   const toast = page.getByRole("status").filter({ hasText: `신청 취소 · ${requested.eventName}` });
   await expect(toast).toBeVisible();
-  const toastBox = await toast.boundingBox();
-  expect((toastBox?.x ?? 0) + (toastBox?.width ?? 0)).toBeLessThanOrEqual(320 - 14 + 0.5);
+  const toastBox = await visibleBox(toast);
+  expect(toastBox.x + toastBox.width).toBeLessThanOrEqual(320 - 14 + 0.5);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await context.close();
 });

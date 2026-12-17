@@ -58,3 +58,14 @@ export async function measureAll<R, Arg = void, E extends SVGElement | HTMLEleme
   await waitForStreamSettled(locator.page());
   return locator.evaluateAll<R, Arg, E>(fn, arg);
 }
+
+/** 스트림이 끝나고 대상이 붙은 뒤 locator.evaluate를 실행한다 — 빈 라이브 영역처럼 크기 0이라 「보임」을 기다릴 수 없는 요소용. */
+export async function measureAttached<R, Arg = void, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(
+  locator: Locator,
+  fn: Parameters<typeof locator.evaluate<R, Arg, E>>[0],
+  arg?: Arg,
+): Promise<R> {
+  await waitForStreamSettled(locator.page());
+  await expect(locator).toBeAttached();
+  return locator.evaluate<R, Arg, E>(fn, arg);
+}

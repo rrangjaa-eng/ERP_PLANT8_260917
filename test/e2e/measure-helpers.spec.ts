@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { measureAll, measureLocator, measurePage, visibleBox, waitForStreamSettled } from "./helpers/measure";
+import { measureAll, measureAttached, measureLocator, measurePage, visibleBox, waitForStreamSettled } from "./helpers/measure";
 
 // React 스트리밍(Suspense)이 완성 내용을 `<div hidden id="S:0">`에 실어 보냈다가 $RC로 몰아서 드러내는 것을 흉내 낸다.
 // 숨은 동안 측정 대상은 display:none 안에 있어 boundingBox()는 null, getBoundingClientRect()는 0이다.
@@ -12,6 +12,7 @@ async function mountStreaming(page: Page, options: { reveal: boolean }): Promise
       <div hidden id="S:0">
         <div id="box" style="width:200px;height:40px">
           <select aria-label="측정 대상"><option>가</option></select>
+          <span id="live" aria-live="polite"></span>
         </div>
       </div>
     </main>
@@ -70,4 +71,10 @@ test("measureAll은 스트림 끝 뒤 locator.evaluateAll로 모든 대상의 �
   const widths = await measureAll(page.locator("#box, select"), (els) => els.map((el) => el.getBoundingClientRect().width));
   expect(widths).toHaveLength(2);
   for (const width of widths) expect(width).toBeGreaterThan(0);
+});
+
+test("measureAttached는 크기 0인 빈 요소도 스트림이 끝난 뒤 붙은 자리에서 잰다", async ({ page }) => {
+  await mountStreaming(page, { reveal: true });
+  const parentWidth = await measureAttached(page.locator("#live"), (el) => el.parentElement?.getBoundingClientRect().width ?? -1);
+  expect(parentWidth).toBe(200);
 });

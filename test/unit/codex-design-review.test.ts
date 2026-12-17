@@ -779,7 +779,7 @@ describe("redactSecrets · codexEnv", () => {
       HOME: "/root",
       HTTPS_PROXY: "http://p",
       NODE_EXTRA_CA_CERTS: "/ca",
-      CODEX_AUTH_JSON_B64: "secret",
+      CODEX_STORE_KEY: "secret",
       DATABASE_URL: "postgres://x",
       BETTER_AUTH_SECRET: "s",
     });

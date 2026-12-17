@@ -442,7 +442,7 @@ export function crossCheck(findings: Finding[], screens: ScreenMeasure[]): Array
   });
 }
 
-// codex에 넘길 환경 변수 허용 목록. 자격 원본(CODEX_AUTH_JSON_B64)·DB 주소·앱 비밀은 넘기지 않는다
+// codex에 넘길 환경 변수 허용 목록. 자격 저장소 키(CODEX_STORE_KEY)·DB 주소·앱 비밀은 넘기지 않는다
 // (Codex 셸 도구가 env를 읽을 수 있고, 그 출력이 보고서로 들어온다).
 const CODEX_ENV_KEYS = [
   "PATH",

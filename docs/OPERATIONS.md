@@ -282,16 +282,13 @@ account·db-bootstrap·restore 다섯만 Job으로 존재한다) — `.env.local
 
 Codex는 디자인 검토(`/design-review`·`/plan-design-review`)에서 `scripts/codex-design-review.sh`로, 계획 검토(`/plan-ceo-review`·
 `/plan-eng-review`·`/gsd-plan-phase` 플랜 체커)에서 `codex exec`를 직접 불러 쓴다(그 밖의 gstack 리뷰는 `codex_reviews disabled`). 설치는 `scripts/install-codex.sh`(pnpm 전역, SessionStart 훅이
-승인 전이면 손으로 실행). CLI 버전과 모델은 박지 않는다 — 설치 때 레지스트리 최신 버전을 쓰고(조회 실패면 설치된 것 유지, 없으면 0.174.0), 디자인 검토는 실행 때 `scripts/codex-model.sh`가 서버 모델 목록에서 최신 모델(추론 medium 지원)을 골라 쓴다(조회 실패면 CLI 기본값, 보고서에 쓴 모델을 남긴다). 인증은 ChatGPT 구독만 — API 키는 쓰지 않는다. 자격 옮기기: 1) PC에서
-`codex login`(브라우저) → `~/.codex/auth.json` 2) base64 한 줄 변환:
-```bash
-base64 -w0 ~/.codex/auth.json                                            # Linux
-base64 -i ~/.codex/auth.json | tr -d '\n'                                # macOS
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.codex\auth.json"))  # PowerShell
-```
-3) claude.ai 환경(plant8) 변수 `CODEX_AUTH_JSON_B64`에 붙여넣기 4) `api.openai.com`·`chatgpt.com`·
-`auth.openai.com`은 클라우드 세션 프록시를 통과한다 — 다른 환경에서 막히면 그 환경 허용 목록에 추가
-5) 갱신: refresh 토큰은 갱신마다 바뀌고 한 번만 쓸 수 있다. 그래서 공유 사본 `/mnt/project-files/.codex-auth/auth.json`이 살아있는 원본이고(`scripts/codex-auth-sync.sh`), `codex`는 래퍼(`scripts/codex-wrapper.sh`)가 실행 전 pull · 실행 중/후 push 한다. env 값은 처음 시드일 뿐이다. 갱신이 임박한 세션(마지막 갱신 7.5일 이상)은 `refresh.lock`으로 서로 기다려 동시에 갱신하지 않는다. 그래도 로그인이 풀리면: PC에서 `codex logout` 후 `codex login`을 다시 한다(새 로그인이 가장 새것이라 이긴다) → 새 env 값을 붙여 넣고 → 새 세션을 연다. 또는 `/mnt/project-files/.codex-auth/auth.json`을 지운다. 공유 사본에는 살아있는 토큰이 들어 있으니 비밀번호처럼 다루고(폴더는 프로젝트 소유자만 본다), PC와 같은 로그인을 클라우드에서 같이 쓰면 한쪽 갱신이 다른 쪽을 무효로 만들 수 있으니 클라우드용은 따로 로그인한다(`codex login --device-auth`) 6) 토큰은 리포·커밋·문서에 절대 넣지 않는다.
+승인 전이면 손으로 실행). CLI 버전과 모델은 박지 않는다 — 설치 때 레지스트리 최신 버전을 쓰고(조회 실패면 설치된 것 유지, 없으면 0.174.0), 디자인 검토는 실행 때 `scripts/codex-model.sh`가 서버 모델 목록에서 최신 모델(추론 medium 지원)을 골라 쓴다(조회 실패면 CLI 기본값, 보고서에 쓴 모델을 남긴다). 인증은 ChatGPT 구독만 — API 키는 쓰지 않는다. 로그인은 **GCS 저장소 한 곳**에서만 온다:
+1) claude.ai 환경(plant8)에 변수 `CODEX_STORE_KEY`(서비스 계정 키 JSON, 시크릿)와 `CODEX_STORE_URI`(`gs://버킷/객체`)를 둔다
+2) 환경 설정 스크립트가 `codex-cloud.py`를 `~/.local/bin/codex`로 설치한다. 이 래퍼는 실행 전에 GCS의 auth.json을 받고, 갱신이 임박했으면 GCS 잠금 아래 한 세션만 갱신해 되쓰며(여러 세션이 같은 refresh 토큰을 쓰지 않는다), 실행 뒤 바뀐 auth.json을 되올린다. 두 변수가 없으면 진짜 codex를 그대로 돈다
+3) `scripts/install-codex.sh`(SessionStart 훅)는 최신 진짜 CLI만 `~/.local/lib/codex-cli/bin`에 설치한다. `~/.local/bin/codex`가 codex-cloud면 덮지 않고 `CLAUDE_ENV_FILE`에 `CODEX_REAL_BIN`을 적어 최신 CLI로 돌게 한다. codex-cloud가 없으면 진짜 CLI 링크만 두고 공유 로그인 없이 돈다(자격 파일은 만지지 않는다)
+4) `api.openai.com`·`chatgpt.com`·`auth.openai.com`은 클라우드 세션 프록시를 통과한다 — 다른 환경에서 막히면 그 환경 허용 목록에 추가
+5) 로그인이 풀렸을 때: 클라우드 세션에서 `codex login --device-auth`를 실행한다 — codex-cloud가 새 로그인을 GCS에 되쓴다. PC와 같은 로그인을 같이 쓰면 한쪽 갱신이 다른 쪽을 무효로 만들 수 있으니 클라우드용은 따로 로그인한다
+6) 토큰·`CODEX_STORE_KEY`는 리포·커밋·문서에 절대 넣지 않는다.
 
 ## 14. 백업·복원 (OPS-03)
 

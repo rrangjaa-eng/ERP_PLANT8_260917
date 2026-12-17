@@ -50,7 +50,7 @@ reason=""
 if ! command -v codex >/dev/null 2>&1; then
   reason="codex CLI 없음 (scripts/install-codex.sh)"
 elif ! codex login status 2>&1 | grep -q '^Logged in using ChatGPT'; then
-  reason="ChatGPT 로그인 안 됨 (CODEX_AUTH_JSON_B64)"
+  reason="ChatGPT 로그인 안 됨 (환경의 CODEX_STORE_KEY·CODEX_STORE_URI · docs/OPERATIONS.md §13)"
 fi
 
 if [ -n "$reason" ]; then

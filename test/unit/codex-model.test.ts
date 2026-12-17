@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 // scripts/codex-model.sh 행동 계약: `codex debug models`에서 목록에 보이고(visibility=list) 추론 medium을
 // 지원하는 모델 중 priority가 가장 작은 slug 한 줄을 낸다. 조회·파싱 실패면 빈 출력 + exit 0(호출자는 CLI 기본값을 쓴다).
-// 가짜 codex를 PATH 맨 앞에 두고, HOME·CODEX_HOME·CODEX_AUTH_SHARED_DIR은 항상 임시 경로로 덮어쓴다.
+// 가짜 codex를 PATH 맨 앞에 두고, HOME·CODEX_HOME은 항상 임시 경로로 덮어쓴다.
 const SCRIPT = resolve(process.cwd(), "scripts/codex-model.sh");
 
 function levels(...efforts: string[]) {
@@ -36,7 +36,6 @@ function run(fakeBody: string | undefined, withStubs?: (fakeBin: string, root: s
       PATH: `${fakeBin}:${nodeBin}:/usr/bin:/bin`,
       HOME: join(root, "home"),
       CODEX_HOME: join(root, "codex-home"),
-      CODEX_AUTH_SHARED_DIR: join(root, "shared"),
     },
     encoding: "utf8",
   });

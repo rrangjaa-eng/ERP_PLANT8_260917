@@ -18,6 +18,7 @@ import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { findSimpleValue, upsertSimpleValue } from "@/repositories/settings";
 import { SYSTEM_VIEWER, type Viewer } from "@/domain/viewer";
 
+import { measurePage } from "./helpers/measure";
 // 07-24(SC-21 · W5 · K8 · K9 · K11 · D-734): 예산 현황 — 경영관리(시드 계급이 아니다 — 07-05 · D-729)는 임시 계급에 `projects.budget` 보기 · 쓰기와
 // 정보 항목 `budget.amount`를 픽스처에서 직접 켠 계정이다. 행 범위는 팀으로 좁혀 공유 erp_test의 다른 프로젝트가 표에 섞이지 않게 한다.
 // 원가율은 전역 설정이라 이 파일은 desktop-settings(워커 1)에서 돈다 — 끝에 원래 값으로 되돌린다.
@@ -550,7 +551,7 @@ test.describe("예산 현황 — 감사 지적 (07-24 DOM 감사)", () => {
       await discard.getByRole("button", { name: "입력 버리기" }).click();
       await expect(panel).toHaveCount(0);
 
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
       await context.close();
     });
   }

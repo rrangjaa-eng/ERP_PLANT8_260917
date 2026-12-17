@@ -7,7 +7,7 @@ import { db } from "@/db/client";
 import { certSignatureUploads, certSubmissions } from "@/db/schema";
 import { createCertEvent, withCertFeatureOff } from "./helpers/cert";
 import { CONSENT_BLOCKED_WORD, CONSENT_CHECKBOX_LABEL, drawSignature, fillIntakeForm, submitButton } from "./helpers/cert-form";
-import { visibleBox } from "./helpers/measure";
+import { measurePage, visibleBox } from "./helpers/measure";
 
 test.use({ viewport: { width: 375, height: 800 } });
 test.describe.configure({ mode: "serial" });
@@ -25,7 +25,7 @@ function canvasOf(page: Page) {
 
 async function canvasBox(page: Page) {
   // 폰 폭에서 sticky 제출 줄이 캔버스 아래쪽과 겹치지 않게 맨 아래로 스크롤한다.
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await measurePage(page, () => window.scrollTo(0, document.documentElement.scrollHeight));
   const box = await visibleBox(canvasOf(page));
   return box;
 }

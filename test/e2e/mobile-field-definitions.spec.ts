@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureAll, visibleBox } from "./helpers/measure";
 import { archiveE2EFieldDefinitions } from "./fixtures";
 import { expectNoRowOverflow, loginAsSysadmin } from "./row-actions-helpers";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
@@ -96,7 +96,7 @@ for (const width of [320, 375]) {
     const nav = page.getByRole("navigation", { name: "대상" });
     const links = nav.getByRole("link");
     await expect(links).toHaveCount(3);
-    const tops = await links.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    const tops = await measureAll(links, (els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
     expect(new Set(tops).size, `링크 top ${tops.join("/")}`).toBe(1);
     const navBox = await visibleBox(nav);
     expect(navBox.height).toBeLessThanOrEqual(44 + 1);

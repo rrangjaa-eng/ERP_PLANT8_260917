@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { isStrict } from "./design-principles";
 import { checkPrinciples } from "./principles-check";
@@ -501,7 +501,7 @@ test.describe("리저브 대장 — 그룹 머리글 오른쪽 굵은 잔액(리
       await openLedger(page, roles.finance, width);
       await expectGroupBalance(page, client.name, "950,000");
 
-      const measured = await groupHeader(page, client.name).evaluate((td) => {
+      const measured = await measureLocator(groupHeader(page, client.name), (td) => {
         const aside = td.querySelector(":scope > span");
         const padRight = parseFloat(getComputedStyle(td).paddingRight);
         const tdRect = td.getBoundingClientRect();

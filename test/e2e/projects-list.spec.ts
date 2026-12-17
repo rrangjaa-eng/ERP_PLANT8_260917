@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { checkPrinciples } from "./principles-check";
 import { isStrict } from "./design-principles";
@@ -354,9 +354,8 @@ async function visibleHeaders(page: Page): Promise<string[]> {
 // 13-04(E2) — 머리글이 `(실행가)`로 길어져도 두 열 머리글이 꺾이지 않고(글자 줄 하나) 표가 문서를 가로로 밀지 않는다(DEC:2758 1280 · 13열).
 async function expectProfitHeadersOneLine(page: Page, width: number) {
   for (const label of ["수익금(실행가)", "수익률(실행가)"]) {
-    const lines = await page
-      .locator(`${LIST_TABLE} thead th`, { hasText: label })
-      .evaluate((th) => {
+    const lines = await measureLocator(page
+      .locator(`${LIST_TABLE} thead th`, { hasText: label }), (th) => {
         // 글자 노드의 줄 상자만 센다 — 요소 상자(정렬 링크 inline-flex)는 글자 상자와 윗변이 반 행간만큼 달라 줄로 세면 안 된다.
         const tops = new Set<number>();
         const walker = document.createTreeWalker(th, NodeFilter.SHOW_TEXT);
@@ -369,7 +368,7 @@ async function expectProfitHeadersOneLine(page: Page, width: number) {
       });
     expect(lines, `${width} ${label} 머리글 줄 수`).toBe(1);
   }
-  const overflow = await page.evaluate(() => {
+  const overflow = await measurePage(page, () => {
     const root = document.scrollingElement ?? document.documentElement;
     return root.scrollWidth - root.clientWidth;
   });
@@ -449,7 +448,7 @@ test.describe("프로젝트 목록 — 열 · 폭별 접기 · 종료일 지남 
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/projects?q=${encodeURIComponent(marker)}&year=all`);
       const client = (await cellOf(page, `${marker}-행`, "클라이언트")).locator("span").first();
-      const { height, lineHeight } = await client.evaluate((node) => ({
+      const { height, lineHeight } = await measureLocator(client, (node) => ({
         height: node.getBoundingClientRect().height,
         lineHeight: parseFloat(getComputedStyle(node).lineHeight),
       }));
@@ -805,7 +804,7 @@ async function tabWalk(page: Page, count: number): Promise<FocusStop[]> {
       else await page.keyboard.press("Tab");
     }
     stops.push(
-      await page.evaluate(() => {
+      await measurePage(page, () => {
         const el = document.activeElement as HTMLElement;
         const isField = el instanceof HTMLInputElement || el instanceof HTMLSelectElement;
         const name = isField ? (el.getAttribute("aria-label") ?? el.labels?.[0]?.textContent ?? "") : (el.textContent ?? "");
@@ -952,7 +951,7 @@ test.describe("프로젝트 목록 — 필터 줄 검토·감사 반영 (04-48)"
         await expect(page.getByRole("link", { name: "프로젝트 등록" })).toBeVisible();
         await expect(summary).toContainText(LONG_TEAM_NAME);
         await expect(summary).toContainText(`${year}-09-01 ~ ${year}-10-31`);
-        const m = await page.evaluate(() => {
+        const m = await measurePage(page, () => {
           const box = (el: Element | null | undefined) => {
             if (!el) return null;
             const r = el.getBoundingClientRect();
@@ -1028,7 +1027,7 @@ test.describe("프로젝트 목록 — 필터 줄 검토·감사 반영 (04-48)"
       await toggle.click();
       await expect(page.locator("#teamId")).toBeVisible();
       await expect(page.locator("#teamId option", { hasText: LONG_TEAM_NAME })).toHaveCount(1);
-      const m = await page.evaluate(() => ({
+      const m = await measurePage(page, () => ({
         scrollWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth,
         teamRight: document.querySelector("#teamId")!.getBoundingClientRect().right,
@@ -1047,7 +1046,7 @@ test.describe("프로젝트 목록 — 필터 줄 검토·감사 반영 (04-48)"
     const pm = await setupPm();
     await login(page, pm);
     const measure = () =>
-      page.evaluate(() => {
+      measurePage(page, () => {
         const rect = (id: string) => {
           const el = document.getElementById(id)!;
           const r = el.getBoundingClientRect();
@@ -1157,7 +1156,7 @@ test.describe("프로젝트 목록 — 기간 네이티브 날짜 칸 폭 (FINDI
       await expect(page.getByTestId("filter-summary")).toBeAttached();
       if (width < 700) await page.getByRole("button", { name: "필터", exact: true }).click();
       await expect(page.locator("#to")).toBeVisible();
-      const m = await page.evaluate(() =>
+      const m = await measurePage(page, () =>
         ["from", "to"].map((id) => {
           const el = document.getElementById(id) as HTMLInputElement;
           const probe = el.cloneNode() as HTMLInputElement;
@@ -1198,7 +1197,7 @@ test.describe("프로젝트 목록 — 폰 행 전체 링크 (FINDING-015)", () 
     await expect(page.locator("table tbody a")).toHaveCount(2);
 
     for (const project of [first, second]) {
-      const m = await page.evaluate((id) => {
+      const m = await measurePage(page, (id) => {
         const link = document.querySelector<HTMLAnchorElement>(`table a[href="/projects/${id}"]`)!;
         const main = link.closest("tr")!;
         const next = main.nextElementSibling;
@@ -1232,7 +1231,7 @@ test.describe("프로젝트 목록 — 폰 행 전체 링크 (FINDING-015)", () 
     }
 
     // 접힌 P2 줄(담당 PM · 기간)을 눌러도 그 프로젝트 상세로 간다.
-    const collapsed = await page.evaluate((id) => {
+    const collapsed = await measurePage(page, (id) => {
       const main = document.querySelector(`table a[href="/projects/${id}"]`)!.closest("tr")!;
       const r = (main.nextElementSibling as HTMLElement).getBoundingClientRect();
       return { x: r.left + r.width - 8, y: r.top + r.height / 2 };

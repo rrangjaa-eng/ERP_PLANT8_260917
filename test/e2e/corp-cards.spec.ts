@@ -8,7 +8,7 @@ import { findUserByEmail } from "@/repositories/users";
 import { insertCorpCard, setCorpCardActive } from "@/repositories/corp-cards";
 import { checkPrinciples } from "./principles-check";
 import { isStrict } from "./design-principles";
-import { visibleBox } from "./helpers/measure";
+import { visibleBox, measureLocator } from "./helpers/measure";
 
 // MAST-03: 법인카드를 개인/팀 구분과 함께 등록·비활성화할 수 있고, 소지자와
 // 팀이 동시에 채워진 카드를 만들 수 없다는 것을 화면·액션·domain 세 곳에서
@@ -326,7 +326,7 @@ test.describe("법인카드 옆 패널 (04.6-15)", () => {
         // 모션이 끝난 뒤 잰다.
         await expect.poll(() => dialog.evaluate((el) => el.getAnimations().length)).toBe(0);
         // 칸 묶음의 안쪽 폭(좌우 패딩 뺀 폭) — select 폭이 이 폭과 같다.
-        const bodyInner = await body.evaluate((el) => {
+        const bodyInner = await measureLocator(body, (el) => {
           const style = getComputedStyle(el);
           return el.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
         });

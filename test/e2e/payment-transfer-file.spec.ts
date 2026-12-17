@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
 import { readFile } from "node:fs/promises";
 import { test, expect, type Locator, type Page, type Request } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import * as XLSX from "xlsx";
 import { db } from "@/db/client";
@@ -257,7 +257,7 @@ test.describe("지급 대상 · 이체 파일 받기 — 막힌 건 · 담김 �
       await expect(liveText(page)).toHaveText(/^\d{2}:\d{2} 이체 파일 0건 · 막힘 1건$/);
       await expect(lineUnder(row).locator("p").filter({ hasText: "계좌 없음 · 거래처 수정은 경영관리" })).toHaveCount(1);
       expect(downloads).toBe(0);
-      const edges = await page.getByRole("button", { name: /^지급 완료/ }).evaluate((button) => {
+      const edges = await measureLocator(page.getByRole("button", { name: /^지급 완료/ }), (button) => {
         let bar = button.parentElement;
         while (bar && !bar.querySelector('form[aria-label="지출결의 보기"]')) bar = bar.parentElement;
         return { button: button.getBoundingClientRect().right, bar: bar?.getBoundingClientRect().right ?? -1 };
@@ -305,7 +305,7 @@ test.describe("지급 대상 · 이체 파일 받기 — 필터 줄 정렬 · �
     await expect(noteLine).toHaveText(/^\d{2}:\d{2} 이체 파일에 담김$/);
 
     const box = async (locator: Locator) => {
-      const rect = await locator.evaluate((element) => {
+      const rect = await measureLocator(locator, (element) => {
         const r = element.getBoundingClientRect();
         return { top: r.top, bottom: r.bottom, height: r.height, width: r.width, lineHeight: parseFloat(getComputedStyle(element).lineHeight) };
       });
@@ -500,7 +500,7 @@ test.describe("지급 대상 · 이체 파일 받기 — 지급처 합치기 · 
     await page.getByRole("button", { name: /^지급 완료 8/ }).click();
     await expect(box.locator("li")).toHaveCount(4);
     await expect(dialog.getByRole("button", { name: /^지급 완료 8건/ })).not.toHaveAttribute("aria-disabled", "true");
-    const measured = await box.evaluate((element) => {
+    const measured = await measureLocator(box, (element) => {
       const row = element.querySelector("li");
       return {
         scrollHeight: element.scrollHeight,

@@ -4,7 +4,7 @@ import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { loginAsSysadmin, tokenNumber } from "./row-actions-helpers";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { insertCodeItem, listCodeItems, setCodeItemActive } from "@/repositories/code-tables";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 
 // §3 터치 목표: 폰에서 모든 행동 요소 최소 44×44. code-tables.module.css의
 // .toggle은 밑줄 링크라 글자 줄 높이(20px 안팎)로 찌그러져 있다 — 공유
@@ -32,7 +32,7 @@ test.describe("폰 375 /admin/code-tables 터치 목표 (§3)", () => {
       expect(box.height).toBeGreaterThanOrEqual(44);
     }
 
-    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    const { scrollWidth, clientWidth } = await measurePage(page, () => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     }));
@@ -110,7 +110,7 @@ test.describe("폰 375 /admin/code-tables 설명 접힌 줄 (S14 overflow)", () 
     }
     await expect(page.getByText(value, { exact: true })).toBeHidden();
 
-    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    const { scrollWidth, clientWidth } = await measurePage(page, () => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     }));
@@ -129,7 +129,7 @@ const CLS_INIT = `
 `;
 
 async function textGap(row: Locator): Promise<{ gap: number; sameLine: boolean }> {
-  return row.evaluate((tr) => {
+  return measureLocator(row, (tr) => {
     const textBox = (button: Element): DOMRect => {
       const range = document.createRange();
       // 05-15 — 쉬는 버튼은 보이지 않는 「…」 자리(.pendingSlot)를 라벨 뒤에 둔다. 글자 상자는 라벨 span만 잰다.
@@ -185,7 +185,7 @@ test.describe("폰 320 /admin/code-tables 동작 칸 줄바꿈 (W7 O1)", () => {
     await page.goto("/admin/code-tables?tableKey=evidence_type");
     await page.evaluate(() => document.fonts.ready);
     for (const label of ["세금계산서", "현금영수증"]) {
-      const lines = await page.locator("tbody tr > :is(td, th)").filter({ visible: true, hasText: new RegExp(`^${label}$`) }).first().evaluate((cell) => {
+      const lines = await measureLocator(page.locator("tbody tr > :is(td, th)").filter({ visible: true, hasText: new RegExp(`^${label}$`) }).first(), (cell) => {
         // 글자 노드의 줄 상자만 센다(감싼 div 상자는 빼고).
         const tops = new Set<number>();
         const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
@@ -254,7 +254,7 @@ test.describe("폰 320 /admin/code-tables 동작 칸 줄바꿈 (W7 O1)", () => {
       if (Math.abs(remove.y - toggle.y) >= 1) {
         expect(Math.abs(remove.x - toggle.x), `${width} 줄바꿈 시 삭제 x · 토글 x`).toBeLessThanOrEqual(0.5);
       }
-      const overflow = await fresh.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+      const overflow = await measurePage(fresh, () => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
       expect(overflow.s, `${width} 가로 넘침`).toBeLessThanOrEqual(overflow.c);
       expect(cls, `${width} CLS`).toBeLessThan(0.1);
       await context.close();

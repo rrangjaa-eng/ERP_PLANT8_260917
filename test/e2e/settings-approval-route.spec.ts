@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measurePage, visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { settingsSimple } from "@/db/schema";
@@ -843,7 +843,7 @@ test.describe("설정 화면 연차 결재선 (ADMN-04)", () => {
       await page.setViewportSize({ width: 320, height: 800 });
       const box = await visibleBox(light);
       expect(box.x + box.width).toBeLessThanOrEqual(320);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     } finally {
       await setSettingValue(SYSTEM_VIEWER, APPROVAL_ROUTE_LEAVE_LIGHT_KINDS_STOP_AFTER, original);
     }

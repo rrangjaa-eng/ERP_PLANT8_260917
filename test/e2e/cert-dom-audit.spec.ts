@@ -9,7 +9,7 @@ import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { insertRole, setRoleArchived } from "@/repositories/roles";
 import { createFixtureUser } from "./fixtures";
 import { createCertEvent, seedIpSubmissionsForTest, seedSubmittedCert, setCertPrizeValueForTest } from "./helpers/cert";
-import { visibleBox } from "./helpers/measure";
+import { visibleBox, measureLocator, measurePage } from "./helpers/measure";
 
 // 04.3-13 Task 2 — 독립 DOM 감사(데스크톱). 스크린샷 육안 판정 없이 DOM 수치(scrollWidth/clientWidth · getBoundingClientRect ·
 // aria 속성 · PDF 쪽수)로만 판정한다. 요청을 늦추는 항목은 서버 액션 POST를 route에서 붙잡아 진행 중 상태를 잰다.
@@ -66,7 +66,7 @@ function record(label: string, value: unknown): void {
 }
 
 async function docOverflow(page: Page): Promise<{ vw: number; sw: number }> {
-  return page.evaluate(() => ({ vw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth }));
+  return measurePage(page, () => ({ vw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth }));
 }
 
 async function expectDocFits(page: Page, width: number, label: string): Promise<void> {
@@ -77,7 +77,7 @@ async function expectDocFits(page: Page, width: number, label: string): Promise<
 }
 
 async function scrollFits(locator: Locator, label: string): Promise<void> {
-  const m = await locator.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
+  const m = await measureLocator(locator, (el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
   record(label, m);
   expect(m.sw, `${label} — scrollWidth`).toBeLessThanOrEqual(m.cw);
 }
@@ -236,7 +236,7 @@ for (const width of [1280, 1024]) {
 
     // 경품 편집 표 — 표 · 격자 컨테이너 · 문서 · 80자 이름 칸.
     await scrollFits(prizeGrid(page), `I′3 ${width} 경품 표`);
-    const wrappers = await prizeGrid(page).evaluate((table) => {
+    const wrappers = await measureLocator(prizeGrid(page), (table) => {
       const out: Array<{ sw: number; cw: number }> = [];
       for (let el = table.parentElement; el && el !== document.body; el = el.parentElement) out.push({ sw: el.scrollWidth, cw: el.clientWidth });
       return out;
@@ -422,7 +422,7 @@ for (const width of [1024, 375]) {
     const dialog = page.getByRole("dialog", { name: "대조 제외" });
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText(`${seeded.name} · ${LONG80}`);
-    const m = await dialog.evaluate((el) => {
+    const m = await measureLocator(dialog, (el) => {
       const rect = el.getBoundingClientRect();
       return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, sw: el.scrollWidth, cw: el.clientWidth, vw: innerWidth, vh: innerHeight };
     });

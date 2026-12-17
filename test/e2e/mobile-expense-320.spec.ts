@@ -14,7 +14,7 @@ import { seoulToday } from "@/lib/dates";
 import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { setupExpenseE2E, submitLineExpense, insertTempRole, type ExpenseE2E } from "./expense-fixture";
 import { payTargetsUrl } from "./pay-schedule-e2e";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 
 // 05-13 Task 2(UI-SPEC responsive S2 · S3 · S8 · S9 · overflow S5 backstop): 폭 375(프로젝트) · 320(파일 안 새 컨텍스트)에서
 // 지출결의 목록 · 폼(외화 · 회사 대납 · 13자리 계산 한 줄) · 폰 행 시트 · 결재함 · 결재 시트가 가로로 넘치지 않는다(`scrollWidth ≤ clientWidth`).
@@ -28,7 +28,7 @@ const TOUCH_MIN = 44;
 
 // 문서가 가로로 넘치면 처음 경계를 넘는 요소(부모는 안 넘고 자신은 넘는 요소)를 실패 메시지에 적는다(mobile-320-no-overflow와 같은 잣대).
 async function expectNoOverflow(page: Page, label: string): Promise<void> {
-  const measured = await page.evaluate(() => {
+  const measured = await measurePage(page, () => {
     const root = document.documentElement;
     const limit = root.clientWidth + 0.5;
     const overflows = (el: Element | null): boolean => !!el && el.getBoundingClientRect().right > limit;
@@ -55,7 +55,7 @@ async function phone(browser: Browser, baseURL: string | undefined, person: Pers
 
 // 제목 요소가 한 줄인지: 글자 상자가 한 줄(범위 사각형 1개) · white-space nowrap · text-overflow ellipsis · 실제로 잘렸다(scrollWidth > clientWidth).
 async function expectOneLineTitle(title: Locator, label: string): Promise<void> {
-  const measured = await title.evaluate((el) => {
+  const measured = await measureLocator(title, (el) => {
     const style = getComputedStyle(el);
     const range = document.createRange();
     range.selectNodeContents(el);
@@ -79,7 +79,7 @@ async function expectOneLineTitle(title: Locator, label: string): Promise<void> 
 
 // 제목 글자 범위의 세로 가운데가 링크 상자의 세로 가운데와 ±1px 안인지(처리함 `.rowLink`의 padding-block 가운데 맞춤).
 async function expectTextCentered(title: Locator, label: string): Promise<void> {
-  const measured = await title.evaluate((el) => {
+  const measured = await measureLocator(title, (el) => {
     const range = document.createRange();
     range.selectNodeContents(el);
     const text = range.getBoundingClientRect();
@@ -166,7 +166,7 @@ test.describe("지출결의 폭 375 · 320 (05-13)", () => {
       });
       await expectNoOverflow(page, `필터 줄 ${viewport.width}`);
       // 줄은 아래 변으로 센다 — 필터 줄이 flex-end 정렬이라 한 줄 안 칸은 높이가 달라도 아래 변이 같다(위 변은 칸마다 다르다).
-      const rows = await form.evaluate((element) => new Set(Array.from(element.children).map((child) => Math.round(child.getBoundingClientRect().bottom))).size);
+      const rows = await measureLocator(form, (element) => new Set(Array.from(element.children).map((child) => Math.round(child.getBoundingClientRect().bottom))).size);
       expect(rows, `필터 줄 ${viewport.width} 줄 수`).toBeLessThanOrEqual(3);
       await page.context().close();
     }
@@ -206,7 +206,7 @@ test.describe("지출결의 폭 375 · 320 (05-13)", () => {
       await waitForHydration(page.getByRole("button", { name: /^임시 저장/ }));
       const line = page.getByTestId("expense-tax-line");
       await expect(line).toContainText("규칙");
-      const tail = await line.evaluate((element) => {
+      const tail = await measureLocator(line, (element) => {
         const segment = element.querySelector(":scope > span:last-child > span:last-child");
         if (!segment) return null;
         const range = document.createRange();
@@ -280,7 +280,7 @@ test.describe("지출결의 폭 375 · 320 (05-13)", () => {
         await expectNoOverflow(page, `폼 ${viewport.width}`);
 
         // 조각(마지막 `… 규칙` 묶음 제외) 안은 nowrap — 한 줄 높이를 넘지 않는다.
-        const segments = await line.evaluate((element) => {
+        const segments = await measureLocator(line, (element) => {
           const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
           return Array.from(element.querySelectorAll(":scope > span > span:last-child"))
             .slice(0, -1)
@@ -297,7 +297,7 @@ test.describe("지출결의 폭 375 · 320 (05-13)", () => {
         await expect(bar).toHaveCSS("position", "fixed");
         const [barBox, tabsBox] = [await visibleBox(bar), await visibleBox(page.getByRole("navigation", { name: "하단 탭" }))];
         expect(barBox.y + barBox.height, `제출 줄이 하단 탭 위 ${viewport.width}`).toBeLessThanOrEqual(tabsBox.y + 1);
-        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await measurePage(page, () => window.scrollTo(0, document.documentElement.scrollHeight));
         const routeBox = await visibleBox(page.locator("dl dd").last());
         const barAfter = await visibleBox(bar);
         expect(routeBox.y + routeBox.height, `결재선이 제출 줄에 가려지지 않는다 ${viewport.width}`).toBeLessThanOrEqual(barAfter.y + 1);

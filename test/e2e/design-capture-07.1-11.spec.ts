@@ -11,7 +11,7 @@ import { seoulToday } from "@/lib/dates";
 import { setCorpCardArchived } from "@/repositories/corp-cards";
 import { countLines, VIEWPORTS } from "../../scripts/codex-design-review/lib";
 import { loginPage, makePerson, waitForHydration, type Person } from "./leave-org";
-import { visibleBox } from "./helpers/measure";
+import { visibleBox, measureLocator, measurePage } from "./helpers/measure";
 
 // 07.1-11 디자인 검토 증거(Codex final F-2 · UI-SPEC :632 4번): Codex 경로 캡처는 erp_test를 비운 뒤 기본 `/cards`만 찍어 보관 카드 · 열린 카드 폼이 없다.
 // 이 스펙이 카드 둘(하나는 사용 한 건 뒤 보관)과 사용을 만들고 그 카드 주인으로 세 상태 — ⓐ `/cards`(보관 카드 묶음 머리 · 카드 거르개 옵션)
@@ -53,7 +53,7 @@ async function seedUsage(holder: Holder, cardId: string, amount: number): Promis
 }
 
 async function textLines(target: Locator): Promise<number | null> {
-  const rects = await target.evaluate((node) => {
+  const rects = await measureLocator(target, (node) => {
     const range = document.createRange();
     range.selectNodeContents(node);
     return [...range.getClientRects()].filter((rect) => rect.width > 0).map((rect): [number, number] => [rect.top, rect.bottom]);
@@ -62,9 +62,9 @@ async function textLines(target: Locator): Promise<number | null> {
 }
 
 async function measure(page: Page, width: number, surface: Locator, extra: Record<string, unknown>) {
-  const doc = await page.evaluate(() => ({ innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth }));
+  const doc = await measurePage(page, () => ({ innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth }));
   const box = await visibleBox(surface);
-  const rows = await surface.evaluate((root) =>
+  const rows = await measureLocator(surface, (root) =>
     [...root.querySelectorAll("[data-ui='field-row']")].map((row) => ({ label: (row.querySelector("span, label")?.textContent ?? "").trim(), scrollWidth: row.scrollWidth, clientWidth: row.clientWidth })),
   );
   return { width, ...doc, surface: box, fieldRows: rows, ...extra };
@@ -106,7 +106,7 @@ test.describe("07.1-11 디자인 검토 증거 캡처", () => {
       const groupFacts = [];
       for (let index = 0; index < (await groups.count()); index += 1) {
         const cell = groups.nth(index).locator("th, td").first();
-        groupFacts.push({ text: (await cell.textContent())?.trim() ?? "", lines: await textLines(cell), scroll: await cell.evaluate((node) => [node.scrollWidth, node.clientWidth]) });
+        groupFacts.push({ text: (await cell.textContent())?.trim() ?? "", lines: await textLines(cell), scroll: await measureLocator(cell, (node) => [node.scrollWidth, node.clientWidth]) });
       }
       await capture(page, "archived-list", viewport.width);
       list.push(await measure(page, viewport.width, table, { groups: groupFacts, cardFilterOptions: options }));

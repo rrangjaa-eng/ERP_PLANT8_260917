@@ -6,7 +6,7 @@ import { expectGapsAtLeastToken, expectNoRowOverflow, loginAsSysadmin } from "./
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { findUserByEmail } from "@/repositories/users";
 import { insertCorpCard, setCorpCardActive } from "@/repositories/corp-cards";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 
 // defect 4(wave 5 DOM 감사, 375px):
 // 1) ui/button/Button.module.css의 .tertiary는 height: auto + padding: 0라,
@@ -60,7 +60,7 @@ test.describe("폰 375 /admin/corp-cards 3차 버튼·터치 목표 (defect 4)",
     // (이전에는 대리 지표로 버튼 높이 < 30을 썼는데, 같은 .tertiary에 §3 폰
     //  터치 목표 44×44를 채우면서 높이가 44가 돼 대리 지표만 깨졌다 — 의도는
     //  그대로고 표현이 틀렸던 것이라, 느슨하게 푸는 대신 의도를 직접 잰다.)
-    const textLines = await toggleButton.evaluate((el) => {
+    const textLines = await measureLocator(toggleButton, (el) => {
       // 버튼 안 텍스트 노드의 줄 상자를 직접 센다. 래퍼 <span>까지 포함되면
       // 같은 한 줄이 상자 두 개로 잡히므로 텍스트 노드만 본다.
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -83,7 +83,7 @@ test.describe("폰 375 /admin/corp-cards 3차 버튼·터치 목표 (defect 4)",
     // (대리 지표를 걷어내며 44×44 보장이 사라지지 않도록).
     expect(box.height).toBeGreaterThanOrEqual(44);
 
-    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    const { scrollWidth, clientWidth } = await measurePage(page, () => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     }));

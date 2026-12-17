@@ -11,6 +11,7 @@ import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { VIEWPORTS } from "../../scripts/codex-design-review/lib";
 import { createFixtureUser } from "./fixtures";
 
+import { measureLocator, measurePage } from "./helpers/measure";
 // 07.3-04(D-7318 · 디자인 검토 D2): 자금 본부 설정 행을 지운 상태 — 같은 자리가 「자금 본부 미지정」이고 표 위에 잠김 한 줄이 선다.
 // 설정 `permissions.fund.division_org_unit`은 erp_test에 하나라 desktop 병렬 워커에서 지우면 fund-scope-gate 스펙이 fail-closed로 깨진다 —
 // 그래서 playwright.config.ts DESKTOP_SETTINGS_SPECS(desktop-settings · 워커 1)에서 돈다. 행(값 · updated_by)을 읽어 두었다가 finally에서 그대로 되돌린다.
@@ -101,7 +102,7 @@ for (const { name, fitsCell } of [
       await page.locator("select").first().selectOption({ index: 0 });
       const note = page.locator("dd span[id]").filter({ hasText: `${name}만` }).first();
       await expect(note).toBeVisible();
-      const measured = await note.evaluate((el) => {
+      const measured = await measureLocator(note, (el) => {
         const cell = el.closest("dd")!;
         return {
           lines: el.getClientRects().length,
@@ -127,7 +128,7 @@ for (const { name, fitsCell } of [
 }
 
 async function measureUnset(page: Page, phone: boolean) {
-  return page.evaluate((isPhone) => {
+  return measurePage(page, (isPhone) => {
     const de = document.documentElement;
     const line = Array.from(document.querySelectorAll("p")).find((el) => (el.textContent ?? "").startsWith("자금 기능 본부 미지정"));
     const lineBox = line?.getBoundingClientRect();

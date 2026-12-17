@@ -18,7 +18,7 @@ import { seoulToday } from "@/lib/dates";
 import { loginPage, makePerson, waitForHydration, type Person } from "./leave-org";
 import { setupExpenseE2E, archiveTempRoles, insertTempRole } from "./expense-fixture";
 import { submitReadyDraft } from "../integration/fixtures/expenses";
-import { visibleBox } from "./helpers/measure";
+import { visibleBox, measureLocator, measurePage } from "./helpers/measure";
 
 // 06-09(EXP-16 · O-11 · UI-SPEC S8 · S9 · S15): 경영관리 대리 등록 · 행 `수정` 옆 패널 · 삭제 · 되돌리기.
 // 사람 · 팀 · 카드 · 프로젝트는 도메인 함수로 만든다(스펙마다 전용 본부 · 팀).
@@ -451,7 +451,7 @@ test.describe("카드 사용 삭제 · 되돌리기 (06-09)", () => {
     await rowSheet.getByRole("button", { name: "닫기" }).click();
 
     await page.setViewportSize({ width: 320, height: 640 });
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect.poll(() => measurePage(page, () => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(`/projects/${fx.projectId}`);
@@ -608,7 +608,7 @@ test.describe("견적 줄에서 바로 카드 사용 등록", () => {
     await tap.click();
     const sheet = page.getByRole("dialog", { name: fx.lines.tracer.itemName });
     await expect(sheet.getByRole("link", { name: "카드 사용 등록" })).toHaveAttribute("href", href);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await measurePage(page, () => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.context().close();
   });
   test("저장 안 한 편집이 있으면 `카드 사용 등록` 링크는 이동하지 않고 `저장 안 한 편집 1칸 · 먼저 일괄 저장`", async ({ browser, baseURL }) => {
@@ -651,7 +651,7 @@ test.describe("견적 줄에서 바로 카드 사용 등록", () => {
       const buttonBox = await visibleBox(button);
       const cellBox = await visibleBox(link.locator("xpath=ancestor::td[1]"));
       // 행 높이는 "다른 칸의 글이 길어서"는 허용하고 "행동 칸이 키워서"는 막는다: 한계 = max(2줄, 행동 칸을 뺀 칸 내용 높이) + 위아래 padding.
-      const rowMetrics = await link.locator("xpath=ancestor::tr[1]").evaluate((el) => {
+      const rowMetrics = await measureLocator(link.locator("xpath=ancestor::tr[1]"), (el) => {
         const cells = [...el.querySelectorAll("td")];
         const style = getComputedStyle(cells[0]!);
         const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.5;

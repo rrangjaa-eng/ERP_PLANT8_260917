@@ -19,6 +19,7 @@ import { insertTempRole } from "./temp-roles";
 import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { addDays, kstToday } from "@/lib/kst-date";
 
+import { measureLocator } from "./helpers/measure";
 // 04-23(D-83 · D-48 · D-93 · UI-SPEC rev 5 S4) — 줄 종류(조정 · 견적 외 비용)의 화면. 서버 규칙은 04-13.
 // 경영관리는 시드 계급에 없어 이 스펙이 새 계급을 만들어 권한을 준다(04-13 통합 테스트와 같은 준비 — 시드 계급을
 // 바꾸지 않아 같은 DB를 쓰는 다른 스펙에 번지지 않는다).
@@ -680,7 +681,7 @@ test.describe("수수료 계산 패널 (07.2-06, D-7223)", () => {
       await page.setViewportSize({ width, height: 900 });
       const table = page.getByRole("grid", { name: "견적 줄" }).or(page.getByRole("table", { name: "견적 줄" }));
       await expect(table).toBeVisible();
-      const measured = await table.evaluate((element) => ({
+      const measured = await measureLocator(table, (element) => ({
         table: Math.ceil(element.getBoundingClientRect().width),
         body: element.parentElement?.clientWidth ?? 0,
         docScroll: document.documentElement.scrollWidth,

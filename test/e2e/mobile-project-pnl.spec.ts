@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureAll, measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { hitBox, login, makeViewer, pnlBlock, pnlProject, tapReach } from "./project-pnl-helpers";
 import { makeEvidenceViewer } from "./pnl-evidence-helpers";
 
@@ -9,14 +9,14 @@ import { makeEvidenceViewer } from "./pnl-evidence-helpers";
 async function assertNoOverflow(page: Page) {
   const block = pnlBlock(page);
   await expect(block).toBeVisible();
-  const overflow = await page.evaluate(() => {
+  const overflow = await measurePage(page, () => {
     const root = document.scrollingElement ?? document.documentElement;
     return root.scrollWidth - root.clientWidth;
   });
   expect(overflow).toBeLessThanOrEqual(0);
   // 묶음(inline span)은 scrollWidth · clientWidth가 늘 0이라 상자 끝으로 잰다 — 묶음 오른쪽 끝이 블록 · 화면 오른쪽 끝 안(13-03 검토 SF-2).
-  const blockRight = await block.evaluate((node) => Math.min(node.getBoundingClientRect().right, window.innerWidth));
-  const groups = await block.locator("[data-pnl-item]").evaluateAll(
+  const blockRight = await measureLocator(block, (node) => Math.min(node.getBoundingClientRect().right, window.innerWidth));
+  const groups = await measureAll(block.locator("[data-pnl-item]"),
     (nodes, limit) =>
       nodes.map((node) => ({ text: node.textContent ?? "", whiteSpace: getComputedStyle(node).whiteSpace, fits: node.getBoundingClientRect().right <= limit + 0.5 })),
     blockRight,
@@ -27,7 +27,7 @@ async function assertNoOverflow(page: Page) {
     expect(group.fits, group.text).toBe(true);
   }
   // 금액 묶음 하나는 한 줄 — 높이가 글자 한 줄을 넘지 않는다.
-  const heights = await block.locator("[data-pnl-value]").evaluateAll((nodes) =>
+  const heights = await measureAll(block.locator("[data-pnl-value]"), (nodes) =>
     nodes.map((node) => node.getClientRects().length),
   );
   for (const rects of heights) expect(rects).toBe(1);

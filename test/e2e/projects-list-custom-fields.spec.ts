@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measurePage, visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { projects, users } from "@/db/schema";
@@ -39,7 +39,7 @@ async function projectOf(account: { email: string; teamId: string | null }, name
 }
 
 async function docOverflow(page: Page): Promise<number> {
-  return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  return measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 }
 
 test.describe("프로젝트 목록 추가 칸 (S5)", () => {

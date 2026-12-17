@@ -11,7 +11,7 @@ import { insertRole, setRoleArchived } from "@/repositories/roles";
 import { upsertVisibility } from "@/repositories/permissions";
 import { createFixtureUser } from "./fixtures";
 import { seedSubmittedCert, withCertFeatureOff } from "./helpers/cert";
-import { visibleBox } from "./helpers/measure";
+import { visibleBox, measurePage } from "./helpers/measure";
 
 // 04.3-07 Task 3 — I4 확인증 확인 · 정정(데스크톱). 가림 · 전체 보기 로그 · 가리기 · 고친 값 재열람 ·
 // 정정 · 동시 정정 · 브라우저 인쇄 차단 · 권한 404(비활동 시계 안 건드림) · 비활동 만료 · 게이트 꺼짐 직접 POST.
@@ -172,7 +172,7 @@ async function reactStateHas(page: Page, needles: string[]): Promise<boolean> {
 
 // 폰 제출 줄(sticky)의 위쪽 좌표 — 저장 버튼에서 위로 올라가 sticky 조상을 찾는다.
 async function stickyBarTop(page: Page): Promise<number> {
-  return page.evaluate(() => {
+  return measurePage(page, () => {
     let node = document.querySelector("#cert-review-form button[type=submit]")?.parentElement ?? null;
     while (node && getComputedStyle(node).position !== "sticky") node = node.parentElement;
     if (!node) throw new Error("sticky 제출 줄 없음");
@@ -670,7 +670,7 @@ test("접속기록 cert_view — I3 로드 · 스크롤 · 링크 머무름 0줄
 
   await page.goto(`/certs/events/${seeded.eventId}`);
   await page.waitForLoadState("networkidle");
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await measurePage(page, () => window.scrollTo(0, document.body.scrollHeight));
   const link = page.getByRole("link", { name: new RegExp(`^제출 내용 · ${seeded.name} · `) });
   await link.scrollIntoViewIfNeeded();
   await expect(link).toBeVisible();

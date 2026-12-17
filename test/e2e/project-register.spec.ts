@@ -14,6 +14,7 @@ import { rememberFxRate } from "@/domain/money/currency";
 import { getSettingValue } from "@/domain/settings/registry";
 import { FX_RECENT_RATE_USD } from "@/domain/settings/keys";
 
+import { measurePage } from "./helpers/measure";
 // Phase 4 Task 2 ⑭ — 트레이서의 한 경로 스모크: 기획 PM 로그인 → 등록 →
 // 번호 부여 → 상세 → 견적 줄 서버 계산 저장. 필수 칸 유실 시 입력값 보존
 // (UX-04)과 375px 가로 스크롤 0(U-1 판단)도 같은 스펙에서 단언한다.
@@ -117,7 +118,7 @@ test.describe("프로젝트 등록 → 견적 줄 저장 (Phase 4 트레이서)"
     await page.getByRole("button", { name: "프로젝트 등록" }).click();
     await expect(page).toHaveURL(/\/projects\/.+/);
 
-    const overflow = await page.evaluate(
+    const overflow = await measurePage(page, 
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);

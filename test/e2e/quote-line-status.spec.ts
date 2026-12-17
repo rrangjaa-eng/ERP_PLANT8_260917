@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measurePage, visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { expenses } from "@/db/schema";
@@ -257,7 +257,7 @@ test.describe("견적 줄 상태 (06-13)", () => {
       const row = page.getByRole("row").filter({ hasText: fx.lines.hold.itemName }).filter({ hasText: reasonText });
       const reason = row.getByText(reasonText, { exact: true });
       await expect(reason).toBeVisible();
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, `${width} 문서 가로 넘침`).toBeLessThanOrEqual(0);
       expect(await widthOf(reason), `${width} 이유가 행동 칸 안`).toBeLessThanOrEqual(await widthOf(cellOf(reason)));
       const before = base.get(width);

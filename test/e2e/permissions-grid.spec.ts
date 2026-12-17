@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureAll, measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { insertRole, setRoleArchived } from "@/repositories/roles";
@@ -178,7 +178,7 @@ test.describe("권한표 격자 (ADMN-01, D-40, 성공 기준 2)", () => {
       // 오탐을 만든다. .wrap이 세로로 전혀 넘치지 않는 결함 상태(수정
       // 전)에서는 이 값이 0에 가까워 아래에서 900px로 폴백한다 — 그래야
       // 결함이 재현했던 전량 문서 체이닝을 그대로 다시 만든다.
-      const wrapMaxScroll = await wrap.evaluate((el) => el.scrollHeight - el.clientHeight);
+      const wrapMaxScroll = await measureLocator(wrap, (el) => el.scrollHeight - el.clientHeight);
       const deltaY = wrapMaxScroll > 150 ? Math.min(wrapMaxScroll - 50, 900) : 900;
       // 실제 사용자 스크롤과 같은 경로(스크롤 체이닝) — .wrap이 자기 축을
       // 갖든 문서가 스크롤되든 구현을 가정하지 않는다.
@@ -207,7 +207,7 @@ test.describe("권한표 격자 (ADMN-01, D-40, 성공 기준 2)", () => {
 
       // 2026-10-05 DECISIONS(PR #166): 계급이 30개여도 PC 격자는 가로로 넘치지 않는다 —
       // 고정 레이아웃이 계급 열을 같은 폭으로 줄인다(옛 가로 스크롤 회귀 확인을 대신한다).
-      const { scrollWidth, clientWidth } = await wrap.evaluate((el) => ({
+      const { scrollWidth, clientWidth } = await measureLocator(wrap, (el) => ({
         scrollWidth: el.scrollWidth,
         clientWidth: el.clientWidth,
       }));
@@ -238,7 +238,7 @@ test.describe("권한표 격자 (ADMN-01, D-40, 성공 기준 2)", () => {
         await expect(page.getByRole("columnheader", { name: "시스템 관리자", exact: true })).toBeVisible();
         // 표의 바로 위 부모 div가 격자 스크롤 칸(.wrap)이다.
         const wrap = page.locator("table").first().locator("xpath=..");
-        const { scrollWidth, clientWidth } = await wrap.evaluate((el) => ({
+        const { scrollWidth, clientWidth } = await measureLocator(wrap, (el) => ({
           scrollWidth: el.scrollWidth,
           clientWidth: el.clientWidth,
         }));
@@ -264,7 +264,7 @@ test.describe("권한표 격자 (ADMN-01, D-40, 성공 기준 2)", () => {
       const headers = page.locator("thead th[scope='col']");
       await expect(headers.first()).toBeVisible();
       // 첫 th는 모서리(항목 이름 열) — 나머지가 계급 열이다.
-      const widths = await headers.evaluateAll((els) => els.slice(1).map((el) => el.getBoundingClientRect().width));
+      const widths = await measureAll(headers, (els) => els.slice(1).map((el) => el.getBoundingClientRect().width));
       expect(widths.length).toBeGreaterThanOrEqual(5);
       expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
     });
@@ -334,9 +334,8 @@ test.describe("권한표 격자 (ADMN-01, D-40, 성공 기준 2)", () => {
     await loginAdmin(page);
     await page.goto("/admin/permissions");
     await expect(page.getByRole("columnheader", { name: "시스템 관리자", exact: true })).toBeVisible();
-    const heights = await page
-      .locator("tbody tr:has(td)")
-      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+    const heights = await measureAll(page
+      .locator("tbody tr:has(td)"), (els) => els.map((el) => el.getBoundingClientRect().height));
     expect(heights.length).toBeGreaterThan(10);
     for (const h of heights) expect(Math.abs(h - 44)).toBeLessThanOrEqual(1);
   });
@@ -348,7 +347,7 @@ test.describe("권한표 격자 (ADMN-01, D-40, 성공 기준 2)", () => {
       await loginAdmin(page);
       await page.goto(path);
       await expect(page.getByRole("columnheader", { name: "시스템 관리자", exact: true })).toBeVisible();
-      const gaps = await page.locator("tbody tr:has(td)").evaluateAll((rows) =>
+      const gaps = await measureAll(page.locator("tbody tr:has(td)"), (rows) =>
         rows.slice(0, 20).map((tr) => {
           const spans = tr.querySelectorAll("th[scope='row'] span span");
           const label = spans[spans.length - 1] ?? tr.querySelector("th[scope='row']");
@@ -374,7 +373,7 @@ test.describe("권한표 격자 (ADMN-01, D-40, 성공 기준 2)", () => {
       await page.goto("/admin/permissions");
       const header = page.getByRole("columnheader", { name, exact: true });
       await expect(header).toBeVisible();
-      const headHeight = await page.locator("thead").evaluate((el) => el.getBoundingClientRect().height);
+      const headHeight = await measureLocator(page.locator("thead"), (el) => el.getBoundingClientRect().height);
       // 두 줄(aux 13px × 줄높이) + 위아래 --s-3 — 넉넉히 72px 이하.
       expect(headHeight).toBeLessThanOrEqual(72);
     } finally {
@@ -397,7 +396,7 @@ test.describe("권한표 격자 (ADMN-01, D-40, 성공 기준 2)", () => {
           await page.goto(path);
           await expect(page.getByRole("columnheader", { name: "시스템 관리자", exact: true })).toBeVisible();
           const wrap = page.locator("table").first().locator("xpath=..");
-          const { scrollWidth, clientWidth } = await wrap.evaluate((el) => ({
+          const { scrollWidth, clientWidth } = await measureLocator(wrap, (el) => ({
             scrollWidth: el.scrollWidth,
             clientWidth: el.clientWidth,
           }));
@@ -422,7 +421,7 @@ test.describe("권한표 격자 (ADMN-01, D-40, 성공 기준 2)", () => {
       await page.goto("/admin/permissions");
       await expect(page.getByRole("columnheader", { name: "시스템 관리자", exact: true })).toBeVisible();
       const wrap = page.locator("table").first().locator("xpath=..");
-      const { scrollWidth, clientWidth } = await wrap.evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+      const { scrollWidth, clientWidth } = await measureLocator(wrap, (el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
       expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
     } finally {
       for (const id of ids) await setRoleArchived(SYSTEM_VIEWER, id, true);
@@ -796,7 +795,7 @@ test.describe("권한표 자금 본부 표지 (07.3-04 · D-7318)", () => {
       await expect(page.locator("dt").filter({ hasText: NOTE })).toHaveCount(0);
       await expect(page.locator("dd").filter({ hasText: NOTE })).toHaveCount(FUND_SCOPED_MENUS.length * 3);
 
-      const measured = await page.evaluate(() => {
+      const measured = await measurePage(page, () => {
         const tops = (el: Element) => {
           const range = document.createRange();
           range.selectNodeContents(el);
@@ -809,7 +808,7 @@ test.describe("권한표 자금 본부 표지 (07.3-04 · D-7318)", () => {
       for (const text of TWO_LINE_LABELS) expect(measured.find((row) => row.text === text), text).toMatchObject({ lines: 2, height: 71 });
       for (const text of ONE_LINE_LABELS) expect(measured.find((row) => row.text === text), text).toMatchObject({ lines: 1, height: 71 });
 
-      const sameLine = await dd("증빙 등록 · 쓰기").evaluate((cell) => {
+      const sameLine = await measureLocator(dd("증빙 등록 · 쓰기"), (cell) => {
         const note = cell.querySelector<HTMLElement>("span[id]");
         const box = cell.querySelector("input")!.getBoundingClientRect();
         const noteBox = note!.getBoundingClientRect();
@@ -818,7 +817,7 @@ test.describe("권한표 자금 본부 표지 (07.3-04 · D-7318)", () => {
       });
       expect(sameLine).toEqual({ inside: true, noteLines: 1, text: NOTE });
       await expect(page.getByRole("checkbox", { name: `${(await page.locator("select").first().locator("option:checked").textContent()) ?? ""} · 증빙 등록 · 쓰기`, exact: true })).toHaveAccessibleDescription(NOTE);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(await measurePage(page, () => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });
   }
 });

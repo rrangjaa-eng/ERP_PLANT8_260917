@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { createExpenseFromLines } from "@/domain/expenses";
 import { loginPage, waitForHydration } from "./leave-org";
 import { setupExpenseE2E, submitLineExpense, type ExpenseE2E } from "./expense-fixture";
-import { visibleBox } from "./helpers/measure";
+import { measurePage, visibleBox } from "./helpers/measure";
 
 // 07.1-19 Task 1(PC4 · C-07 · SP-71-5): 화면 사이 해시 링크(`/expenses/{id}#evidence`)로 도착하면 포커스가 도착 섹션 제목(tabindex -1)에 서고
 // 제목이 고정 바에 가리지 않는다. 도착 시점은 클라이언트 이동이라 주소 갱신이 커밋 뒤일 수 있다 — 포커스 단언은 한 번 읽기가 아니라 폴링(toBeFocused).
@@ -19,7 +19,7 @@ async function clientPush(page: Page, url: string): Promise<void> {
 
 // 고정 상단 바가 비켜야 하는 높이 — 토큰 `--shell-top`을 그대로 풀어 잰다(≥1280은 0).
 function shellTop(page: Page): Promise<number> {
-  return page.evaluate(() => {
+  return measurePage(page, () => {
     const probe = document.createElement("div");
     probe.style.cssText = "height:var(--shell-top);position:absolute;visibility:hidden;width:1px";
     document.body.append(probe);

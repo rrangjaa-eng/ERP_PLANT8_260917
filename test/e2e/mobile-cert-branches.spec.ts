@@ -17,7 +17,7 @@ import {
 } from "./helpers/cert";
 import { CONSENT_BLOCKED_WORD, CONSENT_CHECKBOX_LABEL, drawSignature, fillIntakeForm, submitButton } from "./helpers/cert-form";
 import { collectCertResponses, leakPatternsFor, scanForLeaks, scannerSelfTest } from "./helpers/cert-leak";
-import { visibleBox } from "./helpers/measure";
+import { measurePage, visibleBox } from "./helpers/measure";
 
 test.use({ viewport: { width: 375, height: 800 } });
 test.describe.configure({ mode: "serial" });
@@ -538,7 +538,7 @@ test("320×568 — E′4 문서 scroll-padding-bottom이 sticky 제출 줄 높�
   await prizeRow(page, B.name).click();
 
   async function measure() {
-    return page.evaluate(() => {
+    return measurePage(page, () => {
       const root = document.documentElement;
       const bar = document.querySelector<HTMLElement>("[class*=stickySubmit]");
       const wrap = document.querySelector<HTMLElement>("[class*=signatureWrap]");

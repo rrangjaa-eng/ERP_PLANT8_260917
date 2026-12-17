@@ -5,6 +5,7 @@ import { createFixtureUser } from "./fixtures";
 import { seedSubmittedCert, type SeedSubmittedCertResult } from "./helpers/cert";
 import { PANEL_ROUTES, cleanupPanelRouteFixtures, createPanelRouteFixtures, openPanelRoute, routeAvailability } from "./panel-routes";
 import { measureTypeHierarchy } from "./type-hierarchy";
+import { measurePage } from "./helpers/measure";
 
 // 04.6-29 Task 2 (Q5) — 확인증 화면의 설계 게이트. 이름에 `cert`가 들어 `CERT_SPEC_PATTERN`이라 `certs` 프로젝트(기능 스위치 켜짐)에서만 돈다 — 데스크톱 스펙
 // (design-principles · a11y · type-hierarchy)은 이 화면들을 「certs 프로젝트에서 잰다」 주석으로 건너뛰고 여기서 잰다.
@@ -48,7 +49,7 @@ async function expectAxeAndHierarchy(page: Page, label: string, opts: { external
 }
 
 async function overflowOf(page: Page): Promise<{ scrollWidth: number; clientWidth: number }> {
-  return page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
+  return measurePage(page, () => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
 }
 
 // 폭 320과 768의 문서 가로 넘침 0. `reopen`은 폭을 바꾼 뒤 같은 화면(패널 열린 상태 포함 — D19)을 다시 연다.

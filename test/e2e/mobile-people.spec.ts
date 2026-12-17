@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { createAccount } from "@/domain/auth/accounts";
 import { createOrgUnit } from "@/domain/org";
@@ -136,7 +136,7 @@ test.describe("폰 사람 목록 로그인 배지 · 칸 접기 (04.4-05, D8-07)
       const rowHeader = row.locator("th[scope='row']");
 
       expect(await noHorizontalOverflow(page)).toEqual({ doc: true, table: true });
-      const header = await rowHeader.evaluate((el) => {
+      const header = await measureLocator(rowHeader, (el) => {
         const cs = getComputedStyle(el);
         return { fits: el.scrollWidth <= el.clientWidth, whiteSpace: cs.whiteSpace, fontWeight: cs.fontWeight };
       });
@@ -177,7 +177,7 @@ test.describe("폰 사람 목록 로그인 배지 · 칸 접기 (04.4-05, D8-07)
 // 07.1-14(D-7127): 본부 칸 — 폰 375 · 320에서 새로 만들기 · 상세 둘 다 가로 넘침 0 · 입력 높이 40 · 라벨-칸 간격은 옆 칸(팀 · 계급 변경)과 같다.
 test.describe("폰 375 · 320 본부 칸 (07.1-14 D-7127)", () => {
   async function labelGap(page: Page, id: string): Promise<{ height: number; gap: number }> {
-    return page.evaluate((fieldId) => {
+    return measurePage(page, (fieldId) => {
       const control = document.getElementById(fieldId)!;
       const label = document.querySelector(`label[for="${fieldId}"]`)!;
       const controlBox = control.getBoundingClientRect();
@@ -223,7 +223,7 @@ for (const width of [320, 375, 700, 768, 1024, 1280] as const) {
       await page.goto("/admin/people?q=Employee");
       const table = page.locator("table").first();
       await expect(table).toBeVisible();
-      const measured = await page.evaluate(() => {
+      const measured = await measurePage(page, () => {
         const t = document.querySelector("table") as HTMLElement;
         const input = document.querySelector("input[type='search'], input[name='q']");
         const tableBox = t.getBoundingClientRect();

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, visibleBox } from "./helpers/measure";
 import { waitForCardUsageSection } from "./fixtures";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { insertVendor } from "@/repositories/vendors";
@@ -1301,21 +1301,21 @@ test.describe("견적 줄 표 — 붙여넣기 · 새 줄 고정 · 합계 행 �
       await expect(foot.locator("td")).toHaveCount(1);
       await expect(foot.locator("td")).toContainText("합계 (공급가액 · 2줄)");
       await expect(foot.getByText(/공급가액/)).toBeVisible();
-      const quiet = await foot.locator("tr").evaluate((row) => row.getBoundingClientRect().height);
+      const quiet = await measureLocator(foot.locator("tr"), (row) => row.getBoundingClientRect().height);
 
       await quoteCell(page, 0, 5).focus();
       await pasteIntoFocusedCell(page, quoteCell(page, 0, 5), "숫자아님");
       await expect(foot).toContainText("오류 1칸");
       await expect(foot.locator("[data-tone]")).toHaveCount(1);
       await expect(foot.locator("td")).toHaveCount(1);
-      const label = await foot.locator("td").evaluate((cell) => {
+      const label = await measureLocator(foot.locator("td"), (cell) => {
         const range = document.createRange();
         range.selectNodeContents(cell.firstChild as Node);
         return Math.round(range.getBoundingClientRect().top);
       });
-      const notice = await foot.locator("[data-tone]").evaluate((element) => Math.round(element.getBoundingClientRect().top));
+      const notice = await measureLocator(foot.locator("[data-tone]"), (element) => Math.round(element.getBoundingClientRect().top));
       expect(Math.abs(notice - label), "알림은 라벨 뒤 같은 줄").toBeLessThanOrEqual(6);
-      const loud = await foot.locator("tr").evaluate((row) => row.getBoundingClientRect().height);
+      const loud = await measureLocator(foot.locator("tr"), (row) => row.getBoundingClientRect().height);
       console.log(`PA5 ${width} tfoot tr height quiet=${quiet} withNotice=${loud}`);
     });
   }

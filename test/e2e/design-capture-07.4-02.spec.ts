@@ -9,6 +9,7 @@ import { seoulToday } from "@/lib/dates";
 import { VIEWPORTS } from "../../scripts/codex-design-review/lib";
 import { leaveWeekdayRange } from "./leave-dates";
 import { loginPage, makePerson, setupLeaveOrg, type LeaveOrg, type Person } from "./leave-org";
+import { measureLocator, measurePage } from "./helpers/measure";
 
 // 07.4-02 디자인 검토 증거: Codex 경로 캡처가 닿지 못하는 상태(F-L1 결재 중 · F-L2 비고 10줄 + 잔여 초과 · F-L3 승인 완료 · F-X 404)를
 // 폭마다(375 · 320 · 768 · 1280 + 화면 바는 700도) 전체 화면 PNG `state-<이름>-<폭>.png`와 DOM 표 `measurements-state-<이름>.json`으로 DESIGN_CAPTURE_DIR에 남긴다.
@@ -94,7 +95,7 @@ async function screenBalance(page: Page, id: string): Promise<string | null> {
 }
 
 async function measurePaper(page: Page, width: number) {
-  return page.evaluate(
+  return measurePage(page, 
     (w) => {
       const boxOf = (el: Element | null) => {
         if (!el) return null;
@@ -208,7 +209,7 @@ test("F-X 404 · 없는 id · 형식 아닌 id · 남의 연차", async ({ brows
           status: response?.status(),
           title: await page.title(),
           innerWidth: await page.evaluate(() => window.innerWidth),
-          scrollWidth: await page.evaluate(() => document.documentElement.scrollWidth),
+          scrollWidth: await measurePage(page, () => document.documentElement.scrollWidth),
         });
       }
     }
@@ -228,7 +229,7 @@ test("연차 상세 머리 줄 actions는 1280 · 768에서 넘치지 않는다(
       await expect(page.locator('h1[data-ui="screen-title"]')).toHaveCount(1, { timeout: 20_000 });
       await shot(page, "detail-entry", viewport.width);
       rows.push(
-        await page.locator('h1[data-ui="screen-title"]').evaluate((title, width) => {
+        await measureLocator(page.locator('h1[data-ui="screen-title"]'), (title, width) => {
           const head = (title.parentElement as HTMLElement).parentElement as HTMLElement;
           const actions = head.children[1] as HTMLElement | undefined;
           const link = [...document.querySelectorAll("a")].find((a) => a.textContent?.trim() === "인쇄");

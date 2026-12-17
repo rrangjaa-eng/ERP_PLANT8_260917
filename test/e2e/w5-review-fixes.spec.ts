@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureAll, measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { loginAsSysadmin, tokenNumber } from "./row-actions-helpers";
 import { setupLeaveOrg } from "./leave-org";
@@ -36,7 +36,7 @@ for (const width of [1280, 1024, 768]) {
       await loginAsSysadmin(page);
       await page.goto("/admin/action-log?actionType=document_create");
       const headers = page.locator("table thead th").filter({ visible: true });
-      const boxes = await headers.evaluateAll((cells) =>
+      const boxes = await measureAll(headers, (cells) =>
         cells.map((cell) => {
           const rect = cell.getBoundingClientRect();
           const range = document.createRange();
@@ -51,7 +51,7 @@ for (const width of [1280, 1024, 768]) {
       const detail = boxes.find((box) => box.text.trim() === "상세");
       expect(detail, "상세 열").toBeDefined();
       expect(detail!.width / total, "상세 열 폭 비율").toBeLessThan(0.5);
-      const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const scroll = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(scroll, "문서 가로 넘침").toBeLessThanOrEqual(0);
     });
   });
@@ -121,7 +121,7 @@ for (const width of [768, 1280]) {
     }
     const primary = page.locator('[data-ui="primary-button"]');
     await expect(primary).toBeVisible();
-    const metrics = await primary.evaluate((element) => {
+    const metrics = await measureLocator(primary, (element) => {
       const range = document.createRange();
       range.selectNodeContents(element);
       const lines = new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top))).size;

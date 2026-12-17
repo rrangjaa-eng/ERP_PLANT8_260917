@@ -10,7 +10,7 @@ import { createDelegatedAccount } from "./admin-cap-fixtures";
 import { db } from "@/db/client";
 import { actionLog } from "@/db/schema";
 import { insertKstMidnightRow, KST_MIDNIGHT_LABEL, UTC_DATE_OF_ROW } from "./action-log-kst-fixture";
-import { visibleBox } from "./helpers/measure";
+import { visibleBox, measureLocator, measurePage } from "./helpers/measure";
 
 // ADMN-10·OPS-05: 필터 → 내보내기 → 정리 → 정리가 다시 로그에 남는 end-to-end.
 test.describe("행동 로그 화면 (ADMN-10, OPS-05)", () => {
@@ -496,7 +496,7 @@ test.describe("행동 로그 내보내기 상한 (07.1-05 W13)", () => {
 
   // #319 B-1 — 이유 줄이 단추를 눌러 좁히면 글자가 단추 밖으로 넘친다. 폰(375 · 320)에서 단추 글자는 한 줄 · 단추 안이고 이유는 단추 아래 줄이다.
   async function labelOf(button: Locator): Promise<{ lines: number; overflowX: number; overflowY: number }> {
-    return button.evaluate((node) => {
+    return measureLocator(button, (node) => {
       const tops = new Set<number>();
       const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
       for (let text = walker.nextNode(); text; text = walker.nextNode()) {
@@ -528,7 +528,7 @@ test.describe("행동 로그 내보내기 상한 (07.1-05 W13)", () => {
       const buttonBox = await visibleBox(button);
       const reasonBox = await visibleBox(reason);
       expect(reasonBox.y, `이유 줄은 단추 아래 @${width}`).toBeGreaterThanOrEqual(buttonBox.y + buttonBox.height - 1);
-      const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
+      const overflow = await measurePage(page, () => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
       expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
     }
   });

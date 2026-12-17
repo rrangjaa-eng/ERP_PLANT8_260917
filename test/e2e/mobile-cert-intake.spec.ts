@@ -4,7 +4,7 @@ import { db } from "@/db/client";
 import { certEvents, certSubmissions } from "@/db/schema";
 import { closeCertEventForTest, createCertEvent, withCertFeatureOff } from "./helpers/cert";
 import { drawSignature, fillIntakeForm, submitButton } from "./helpers/cert-form";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 
 test.use({ viewport: { width: 375, height: 800 } });
 test.describe.configure({ mode: "serial" });
@@ -232,7 +232,7 @@ async function expectFocusRing(page: Page, link: Locator, detail: string) {
 async function expectParticleOnLinkLine(page: Page, link: Locator, state: string) {
   for (let width = 320; width <= 480; width += 3) {
     await page.setViewportSize({ width, height: 800 });
-    const tops = await link.evaluate((el) => {
+    const tops = await measureLocator(link, (el) => {
       const after = el.nextSibling;
       const inner = el.firstChild;
       if (!after || after.nodeType !== Node.TEXT_NODE || !inner || inner.nodeType !== Node.TEXT_NODE) return null;
@@ -261,10 +261,10 @@ async function expectTelLinkTouch(page: Page, scope: string, state: string) {
     const box = await visibleBox(link);
     expect.soft(box.width, detail).toBeGreaterThanOrEqual(44);
     expect.soft(box.height, detail).toBeGreaterThanOrEqual(44);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect.soft(overflow, `${detail} 가로 넘침`).toBeLessThanOrEqual(0);
     if (width === 320) continue;
-    const lineBox = await link.evaluate((el) => {
+    const lineBox = await measureLocator(link, (el) => {
       const p = el.closest("p");
       if (!p) return null;
       const asIs = p.getBoundingClientRect().height;
@@ -275,7 +275,7 @@ async function expectTelLinkTouch(page: Page, scope: string, state: string) {
     });
     expect(lineBox, detail).not.toBeNull();
     expect.soft(Math.abs(lineBox!.asIs - lineBox!.plain), `${detail} ${JSON.stringify(lineBox)}`).toBeLessThanOrEqual(0.5);
-    const edges = await link.evaluate((el) => {
+    const edges = await measureLocator(link, (el) => {
       el.scrollIntoView({ block: "center" });
       const rect = el.getBoundingClientRect();
       const x = rect.left + rect.width / 2;

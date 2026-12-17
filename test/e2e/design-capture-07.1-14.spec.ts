@@ -15,7 +15,7 @@ import { seoulToday } from "@/lib/dates";
 import { countLines, VIEWPORTS } from "../../scripts/codex-design-review/lib";
 import { loginAsAdmin } from "./people-list-helpers";
 import { loginPage, makePerson, waitForHydration } from "./leave-org";
-import { visibleBox } from "./helpers/measure";
+import { visibleBox, measureLocator, measurePage } from "./helpers/measure";
 
 // 07.1-14 디자인 검토 증거(최종 검토 F4): Codex 경로 캡처는 화면을 열자마자 찍어 팀을 비운 등록 패널 · 팀 없는 사람 상세 · 보관 본부 사람 상세 ·
 // 꺼진 코드가 저장된 지출결의 상세에 닿지 못한다. 이 스펙이 그 상태에 닿은 뒤 폭마다(375 · 320 · 768 · 1280) 전체 화면 PNG `state-<이름>-<폭>.png`와
@@ -28,11 +28,11 @@ test.skip(!OUT_DIR, "DESIGN_CAPTURE_DIR이 없으면 캡처하지 않는다 — 
 type Surface = { absent: true } | { absent: false; box: { x: number; y: number; width: number; height: number }; labelLines: number | null };
 
 async function measureState(page: Page, width: number, surface: Locator) {
-  const page_ = await page.evaluate(() => ({ innerWidth: window.innerWidth, innerHeight: window.innerHeight, scrollWidth: document.documentElement.scrollWidth }));
+  const page_ = await measurePage(page, () => ({ innerWidth: window.innerWidth, innerHeight: window.innerHeight, scrollWidth: document.documentElement.scrollWidth }));
   let found: Surface = { absent: true };
   if ((await surface.count()) > 0 && (await surface.first().isVisible())) {
     const box = await visibleBox(surface.first());
-    const rects = await surface.first().evaluate((node) => {
+    const rects = await measureLocator(surface.first(), (node) => {
       const label = node.id ? document.querySelector(`label[for="${node.id}"]`) : null;
       if (!label) return [];
       const range = document.createRange();
@@ -48,7 +48,7 @@ async function measureState(page: Page, width: number, surface: Locator) {
 // main · 이 브랜치를 같은 잣대로 견주려고 라벨 상자(getBoundingClientRect)를 쓴다 — 글자 윤곽이 아니다.
 async function fieldGaps(form: Locator) {
   if ((await form.count()) === 0) return [];
-  return form.first().evaluate((node) => {
+  return measureLocator(form.first(), (node) => {
     const rows = [...node.querySelectorAll("label[for]")]
       .filter((label) => label.getBoundingClientRect().height > 0)
       .map((label) => {

@@ -7,6 +7,7 @@ import { seoulToday } from "@/lib/dates";
 import { leaveWeekdayRange } from "./leave-dates";
 import { loginPage, setupLeaveOrg, type LeaveOrg } from "./leave-org";
 import { setupSettlementE2E, submitSettlementE2E, type SettlementE2E } from "./settlement-fixture";
+import { measureLocator } from "./helpers/measure";
 
 // 07.4-01 D-7409 E1 — 지출결의 상세의 「인쇄」 입구는 폰(<700)에서 접근성 트리에 없고 700부터 하나다. 폰에서 숨은 링크 때문에 빈 actions 상자가
 // DetailScreen 머리 줄에 둘째 줄 틈을 만들면 안 된다(머리 줄 높이 = 제목 블록 높이). 07.4-02 · 03이 같은 파일에 연차 · 정산 사례를 더한다.
@@ -30,7 +31,7 @@ async function waitForDetailTitle(page: Page): Promise<void> {
 
 async function headHeights(page: Page): Promise<{ head: number; heading: number; actions: number }> {
   // DetailScreen 머리: h1(제목) → 제목 블록(.heading) → 머리 줄(.head). actions 상자는 머리 줄의 둘째 자식이다.
-  return page.locator('h1[data-ui="screen-title"]').evaluate((title) => {
+  return measureLocator(page.locator('h1[data-ui="screen-title"]'), (title) => {
     const heading = title.parentElement as HTMLElement;
     const head = heading.parentElement as HTMLElement;
     const actions = head.children[1] as HTMLElement | undefined;

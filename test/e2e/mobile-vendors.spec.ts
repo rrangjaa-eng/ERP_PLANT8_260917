@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureAll, measurePage, visibleBox } from "./helpers/measure";
 import { createFixtureUser, uniqueBusinessNo } from "./fixtures";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { randomUUID } from "node:crypto";
@@ -133,7 +133,7 @@ test.describe("폰 390 /admin/vendors 수정 패널 가로 넘침 없음 (04.6-1
       await page.goto(`/admin/vendors?editId=${vendor.id}`);
       const dialog = page.locator('dialog[data-ui="side-panel"]');
       await expect(dialog.getByLabel("새 계좌번호")).toBeVisible();
-      const overflow = await page.evaluate(() => {
+      const overflow = await measurePage(page, () => {
         const scroller = document.scrollingElement ?? document.documentElement;
         const panel = document.querySelector('dialog[data-ui="side-panel"]');
         return { doc: scroller.scrollWidth - scroller.clientWidth, panel: panel ? panel.scrollWidth - panel.clientWidth : 0 };
@@ -167,7 +167,7 @@ test.describe("폰 375 /admin/vendors 파일 받기 없음 · 검색칸 (07-20 K
     await page.goto("/admin/vendors");
     await expect(page.getByRole("searchbox", { name: "검색" })).toBeVisible();
     await expect(page.getByRole("button", { name: "파일 받기" })).toHaveCount(0);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });
 });
@@ -194,7 +194,7 @@ test.describe("/admin/vendors 갈래 링크 줄 (07.1-18 PA9)", () => {
       const grid = await nav.evaluate((el) => ({ display: getComputedStyle(el).display, columns: getComputedStyle(el).gridTemplateColumns.split(" ").length }));
       expect(grid.display).toBe("grid");
       expect(grid.columns).toBe(2);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     });
   }
 
@@ -203,7 +203,7 @@ test.describe("/admin/vendors 갈래 링크 줄 (07.1-18 PA9)", () => {
     await loginAsSysadmin(page);
     await page.goto("/admin/vendors");
     const nav = page.getByRole("navigation", { name: "갈래" });
-    const tops = await nav.getByRole("link").evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size);
+    const tops = await measureAll(nav.getByRole("link"), (els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size);
     expect(tops).toBe(1);
   });
 });

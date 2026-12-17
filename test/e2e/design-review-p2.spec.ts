@@ -4,7 +4,7 @@ import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { insertVendor, setVendorHidden } from "@/repositories/vendors";
-import { visibleBox } from "./helpers/measure";
+import { visibleBox, measureLocator } from "./helpers/measure";
 
 // /design-review 2026-09-24(Phase 2 화면) 회귀 — 실측 결함의 재발 방지.
 //   FINDING-002: 상단 바 메뉴·사용자 트리거에 hover 상태가 없었다(§5 hover 120ms).
@@ -151,7 +151,7 @@ test.describe("PC 1280 공유 Button 3차(표 행 「숨기기」)의 글자 밑
 
       await hide.click();
       await expect(hide).toHaveAttribute("aria-disabled", "true");
-      const gap = await hide.evaluate((button) => {
+      const gap = await measureLocator(hide, (button) => {
         const [label, ellipsis] = Array.from(button.children) as HTMLElement[];
         return ellipsis!.getBoundingClientRect().left - label!.getBoundingClientRect().right;
       });

@@ -16,7 +16,7 @@ import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { insertVendor, updateVendor, updateVendorAccountNumber } from "@/repositories/vendors";
 import { delayServerActions, loginPage, waitForHydration, type Person } from "./leave-org";
 import { setupExpenseE2E, submitLineExpense, uniqueReceipt, type ExpenseE2E, type LineKey } from "./expense-fixture";
-import { visibleBox } from "./helpers/measure";
+import { visibleBox, measureLocator } from "./helpers/measure";
 
 // 05-06(EXP-15 · UX-06 · UI-SPEC S5 · S6): 지출결의 폼의 즉시 재계산 한 줄과 제출 막힘 이유. 계산 · 판정은 서버 하나 — 화면은 서버가 보낸
 // 문자열만 그린다. 색은 DOM 실측(계산된 color = 토큰 값)으로 판정한다.
@@ -320,7 +320,7 @@ test.describe("결과 줄 라이브 영역 상자 (05 /review C8)", () => {
     await expect(region).toHaveCount(1);
     expect(await region.evaluate((el) => getComputedStyle(el).display)).not.toBe("contents");
 
-    const measured = await region.evaluate((el) => {
+    const measured = await measureLocator(region, (el) => {
       const actions = el.parentElement;
       if (!actions) throw new Error("행동 줄 없음");
       const measure = () => ({

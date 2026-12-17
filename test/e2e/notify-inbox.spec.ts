@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { test, expect, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureAll, visibleBox } from "./helpers/measure";
 import { db } from "@/db/client";
 import { notificationLog } from "@/db/schema";
 import { createAccount } from "@/domain/auth/accounts";
@@ -496,7 +496,7 @@ test.describe("알림함 목록 완성 (Task 3 · S1-c · S1-d)", () => {
       await page.evaluate(() => (window as unknown as { next: { router: { push(url: string): void } } }).next.router.push("/notifications"));
 
       const headerWidths = (scope: string) =>
-        page.locator(`${scope} thead th`).evaluateAll((cells) => cells.filter((cell) => cell.getBoundingClientRect().width > 0).map((cell) => cell.getBoundingClientRect().width));
+        measureAll(page.locator(`${scope} thead th`), (cells) => cells.filter((cell) => cell.getBoundingClientRect().width > 0).map((cell) => cell.getBoundingClientRect().width));
 
       const skeleton = page.locator('[data-ui="table-skeleton"]');
       await expect

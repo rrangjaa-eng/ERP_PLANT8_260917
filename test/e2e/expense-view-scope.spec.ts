@@ -14,6 +14,7 @@ import { seoulToday } from "@/lib/dates";
 import { firstSelectableSubcategory } from "@/test/support/quote-subcategory";
 import { loginPage, makePerson, waitForHydration, type Person } from "./leave-org";
 import { setupExpenseE2E, uniqueReceipt, type ExpenseE2E } from "./expense-fixture";
+import { measureLocator, measurePage } from "./helpers/measure";
 
 // 06.2-09(S5 · S6 · D-6215 · D-6224 · D-6206): 다른 팀 PM이 담당인 행사의 견적 줄 지출결의.
 // 세계 = setupExpenseE2E(결재선 팀장 → 본부장 → 경영 → 대표) + 같은 본부의 다른 팀 · 그 팀 PM(타팀PM) + 프로젝트 팀이 setupExpenseE2E 팀인 행사.
@@ -215,7 +216,7 @@ test.describe("범위 밖 프로젝트로 가는 죽은 링크 없음 (06.2 S6 �
 // 폰 행 줄 수 — 보이는 칸마다 글자 줄(같은 높이의 글자 조각을 한 줄로 묶는다)을 세어 주 행의 최댓값 + 바로 뒤 접힌 줄(칸 하나 · colSpan > 1)의 줄 수.
 // 글자 노드의 조각만 잰다 — 요소 상자까지 재면 결재함 행 버튼의 44px 누르는 상자(top이 글자보다 13px 위)가 한 줄로 더 세어졌다(375 DOM 실측).
 async function rowLines(row: Locator): Promise<number> {
-  return row.evaluate((tr) => {
+  return measureLocator(row, (tr) => {
     const visible = (el: Element) => getComputedStyle(el).display !== "none" && el.getBoundingClientRect().height > 0;
     const lineCount = (el: Element): number => {
       const rects: DOMRect[] = [];
@@ -249,7 +250,7 @@ async function rowLines(row: Locator): Promise<number> {
 }
 
 async function documentOverflow(page: Page): Promise<number> {
-  return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  return measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 }
 
 for (const width of [375, 320]) {

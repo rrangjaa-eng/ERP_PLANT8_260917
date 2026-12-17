@@ -9,7 +9,7 @@ import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { insertRole, setRoleArchived } from "@/repositories/roles";
 import { createFixtureUser } from "./fixtures";
 import { createCertEvent, signaturePngFixture } from "./helpers/cert";
-import { visibleBox } from "./helpers/measure";
+import { measurePage, visibleBox } from "./helpers/measure";
 
 // 04.3-17 — I′3 제출 섹션 폰(375): 칸 접기(P1 이름 · 제출, P2 `010-****-7730 · 1개`) → 행 시트 → `RowSheet` `action`
 // 「제출 내용」 → I4. 경영관리 고정물은 전용 계급(cert-reconcile.spec과 같은 권한).
@@ -93,7 +93,7 @@ test("폰 375 — 칸 접기 → 행 시트 → 「제출 내용」 → I4", asy
   await expect(collapsed).toBeVisible();
   await expect(collapsed).toHaveText("010-****-7730 · 1개");
   await expect(table.getByRole("link", { name: /제출 내용/ })).toBeHidden();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await measurePage(page, () => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await collapsed.click();
   const sheet = page.getByRole("dialog", { name: "김하늘" });
@@ -156,6 +156,6 @@ test("폰 320 — 링크 닫기 실패 줄은 버튼 윗줄 · 1차 = 2차 × 2 
   await expect(toast).toBeVisible();
   const toastBox = await visibleBox(toast);
   expect(toastBox.x + toastBox.width).toBeLessThanOrEqual(320 - 14 + 0.5);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await measurePage(page, () => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await context.close();
 });

@@ -9,6 +9,7 @@ import { eq } from "drizzle-orm";
 import { createProject } from "@/domain/projects";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 
+import { measureLocator } from "./helpers/measure";
 // 웨이브 6 DOM 감사 J3 · 사용자 채팅 지시 2026-10-03 22:35 KST 「1.5로 줄여」 — SYSTEM §2: `--text-body` 행간 「표 1.5 · 산문 1.6」,
 // 머리글 `--text-aux`는 「본문 행간 1.6」(13 x 1.6 = 20.8). 표 셀 행간은 본문 1.6 상속이 아니라 `--lh-table`이다.
 // 그룹 머리글 줄(.groupHeader, `--text-group` 역할)은 표 셀이 아니라 제외한다. 기대 값은 리터럴 1.5가 아니라 계산된 역할 토큰 값이다.
@@ -17,7 +18,7 @@ async function expectCellLineHeights(page: Page, selector: string): Promise<void
   await expect(table.locator("tbody td, tbody th").filter({ hasText: /\S/ }).locator("visible=true").first()).toBeVisible();
   const lhTable = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--lh-table")));
   const lhBody = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--lh-body")));
-  const ratios = await table.evaluate((el) => {
+  const ratios = await measureLocator(table, (el) => {
     const ratio = (cell: Element) => {
       const cs = getComputedStyle(cell);
       return { cls: String(cell.className), text: (cell.textContent ?? "").trim().slice(0, 20), ratio: parseFloat(cs.lineHeight) / parseFloat(cs.fontSize) };

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { projectBudgetEntries, projects } from "@/db/schema";
@@ -164,7 +164,7 @@ test.describe("프로젝트 삭제 · 되살리기 (S1)", () => {
     const cell = page.locator("tr", { hasText: project.number }).locator("[data-cell-text]");
     await expect(cell).toHaveCount(1);
     await expect(cell).toHaveAttribute("title", `${project.number} ${longName}`);
-    const metrics = await cell.evaluate((node) => ({ height: node.getBoundingClientRect().height, lineHeight: parseFloat(getComputedStyle(node).lineHeight) }));
+    const metrics = await measureLocator(cell, (node) => ({ height: node.getBoundingClientRect().height, lineHeight: parseFloat(getComputedStyle(node).lineHeight) }));
     // 한 줄: 높이가 줄 높이의 1.5배 미만(두 줄이면 2배 이상). 40자는 375 칸에 안 들어가 잘린다.
     expect(metrics.height, "이름 칸 한 줄").toBeLessThan(metrics.lineHeight * 1.5);
     await page.screenshot({ path: `${SHOTS}/archive-ellipsis-375.png` });

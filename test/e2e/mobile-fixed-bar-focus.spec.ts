@@ -6,6 +6,7 @@ import { seoulToday } from "@/lib/dates";
 import { leaveWeekdayRange } from "./leave-dates";
 import { loginPage, setupLeaveOrg, waitForHydration } from "./leave-org";
 import { setupExpenseE2E, submitLineExpense } from "./expense-fixture";
+import { measurePage } from "./helpers/measure";
 
 // 05-13 게이트 감사 D1(WCAG 2.2 2.4.11 포커스 가림 없음): 폰에서 하단 탭 위에 고정된 행동 줄이 있는 화면은
 // Tab으로 포커스가 가도 칸이 줄에 덮이지 않는다 — 포커스된 본문 요소의 아래 끝 ≤ 고정 줄의 위 끝.
@@ -24,7 +25,7 @@ async function tabAudit(page: Page, barSelector: string, max = 40): Promise<Step
   const steps: Step[] = [];
   for (let i = 0; i < max; i += 1) {
     await page.keyboard.press("Tab");
-    const step = await page.evaluate((selector) => {
+    const step = await measurePage(page, (selector) => {
       const active = document.activeElement as HTMLElement | null;
       if (!active || active === document.body) return null;
       const bar = document.querySelector(selector);

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureAll, measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { orgUnits, users } from "@/db/schema";
@@ -209,7 +209,7 @@ test.describe("사람 목록 로그인 상태 배지 · 행 머리글 (04.4-05, 
     expect(ratio(cell)).toBeCloseTo(lhTable, 2);
     expect(Number(head.fontWeight)).toBe(fwMedium);
     expect(parseFloat(head.borderBottomWidth)).toBe(line);
-    const headerLines = await page.locator("table thead th").evaluateAll((cells) =>
+    const headerLines = await measureAll(page.locator("table thead th"), (cells) =>
       cells.map((th) => {
         const range = document.createRange();
         range.selectNodeContents(th);
@@ -239,7 +239,7 @@ test.describe("PC 1280 — 「상세」와 「삭제」 사이가 --s-4 이상�
     const gap = remove.x - (detail.x + detail.width);
     expect(gap, `「상세」↔「삭제」 간격 ${gap}px`).toBeGreaterThanOrEqual(gapToken - 0.5);
     // 칸이 눌려도 「상세」 글자가 두 줄(「상」/「세」)로 쪼개지지 않는다.
-    const detailLines = await row.getByRole("link", { name: "상세" }).evaluate((element) => {
+    const detailLines = await measureLocator(row.getByRole("link", { name: "상세" }), (element) => {
       const range = document.createRange();
       range.selectNodeContents(element);
       return new Set(Array.from(range.getClientRects()).map((rect) => Math.round(rect.top))).size;
@@ -263,13 +263,13 @@ test.describe("PC — 「삭제」 확인 줄이 표를 가로로 넘치게 하�
       const row = personRow(page, email);
       await row.getByRole("button", { name: "삭제" }).click();
       await expect(row.getByRole("button", { name: "취소" })).toBeVisible();
-      const overflow = await page.evaluate(() => {
+      const overflow = await measurePage(page, () => {
         const scroller = document.scrollingElement ?? document.documentElement;
         return scroller.scrollWidth - scroller.clientWidth;
       });
       expect(overflow, `${width}px 가로 넘침 ${overflow}px`).toBeLessThanOrEqual(0);
       // 조상이 넘침을 가려도 잡히게 표 오른쪽 끝이 부모 안에 있는지 본다.
-      const tableOverflow = await row.evaluate((element) => {
+      const tableOverflow = await measureLocator(row, (element) => {
         const table = element.closest("table");
         const parent = table?.parentElement;
         if (!table || !parent) return Number.POSITIVE_INFINITY;

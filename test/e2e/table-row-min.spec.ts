@@ -11,6 +11,7 @@ import { archive } from "@/domain/archive";
 import { createFixtureUser } from "./fixtures";
 import { loginAsAdmin } from "./people-list-helpers";
 
+import { measureLocator } from "./helpers/measure";
 // 04.4 후속 항목 6(DR-8): 수작업 표의 주 행(접힌 줄 제외) 높이가 --row-h 이상이다(PC 1280 = 44 · 폰 375 = 44).
 // 표 칸에는 min-height가 적용되지 않는다 — 실측으로 미달이 재현된 표만 CSS(height: var(--row-h))를 고친다.
 const WIDTHS = [
@@ -34,7 +35,7 @@ async function loginAs(page: Page, creds: { email: string; password: string }): 
 
 // 주 행 = tbody의 tr 중 접힌 줄이 아니고 높이가 있는 것. --row-h는 그 폭에서 계산된 값이다.
 function measure(table: Locator): Promise<{ rowMin: number; heights: number[] }> {
-  return table.evaluate((element) => {
+  return measureLocator(table, (element) => {
     const rowMin = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--row-h"));
     const heights = Array.from(element.querySelectorAll("tbody tr"))
       .filter((row) => !Array.from(row.classList).some((name) => name.includes("collapsedRow")))

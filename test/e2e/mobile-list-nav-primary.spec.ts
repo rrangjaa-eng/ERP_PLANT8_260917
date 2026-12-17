@@ -1,6 +1,6 @@
 import { inArray } from "drizzle-orm";
 import { test, expect, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { db } from "@/db/client";
 import { holidays } from "@/db/schema";
 import { submitLeave } from "@/domain/leave";
@@ -28,7 +28,7 @@ async function expectPrimaryBesideNav(page: Page, navName: string, primaryName: 
   expect(navBox && primaryBox, "상자").toBeTruthy();
   // 링크 수는 데이터를 따른다(공휴일 연도 = DB에 있는 해 — CI는 앞선 스펙이 심은 해까지 보여 링크 줄이 길다, #392 e2e(2)).
   // 그래서 「링크를 한 줄로 늘어놓은 폭 + 줄 간격 + 1차 폭」이 줄 안에 들어갈 때만 같은 줄을 요구하고, 안 들어가면 다음 줄을 요구한다.
-  const fits = await primary.evaluate((link, label) => {
+  const fits = await measureLocator(primary, (link, label) => {
     const navEl = document.querySelector(`nav[aria-label="${label}"]`)!;
     let bar = link.parentElement!;
     while (!bar.contains(navEl)) bar = bar.parentElement!;
@@ -50,7 +50,7 @@ async function expectPrimaryBesideNav(page: Page, navName: string, primaryName: 
   } else {
     expect(primaryBox.y, where).toBeGreaterThanOrEqual(navBox.y + navBox.height);
   }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 }
 
 for (const width of [320, 375]) {

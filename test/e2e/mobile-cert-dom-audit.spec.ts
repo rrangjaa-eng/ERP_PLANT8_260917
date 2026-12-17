@@ -10,7 +10,7 @@ import { insertRole, setRoleArchived } from "@/repositories/roles";
 import { createFixtureUser } from "./fixtures";
 import { createCertEvent, seedIpSubmissionsForTest, setCertPrizeValueForTest } from "./helpers/cert";
 import { drawSignature, fillIntakeForm, submitButton } from "./helpers/cert-form";
-import { visibleBox } from "./helpers/measure";
+import { measureAll, measureLocator, measurePage, visibleBox } from "./helpers/measure";
 
 // 04.3-13 Task 2 — 독립 DOM 감사(폰). 스크린샷 육안 판정 없이 DOM 수치(scrollWidth/clientWidth · getBoundingClientRect ·
 // aria 속성 · 서버 액션 요청 수)로만 판정한다. 머리 375, 테스트 안에서 320 · 360 · 180(= 360의 200% 확대).
@@ -58,7 +58,7 @@ function record(label: string, value: unknown): void {
 type Overflow = { vw: number; docSW: number; formSW: number | null; formCW: number | null; tables: Array<{ sw: number; cw: number }> };
 
 async function overflowOf(page: Page): Promise<Overflow> {
-  return page.evaluate(() => {
+  return measurePage(page, () => {
     const de = document.documentElement;
     const form = document.querySelector("main form");
     return {
@@ -92,12 +92,12 @@ function trackPosts(page: Page): Request[] {
 }
 
 async function heights(page: Page, selector: string): Promise<number[]> {
-  return page.locator(selector).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+  return measureAll(page.locator(selector), (els) => els.map((el) => el.getBoundingClientRect().height));
 }
 
 // 글자가 차지한 줄 수(Range 줄 상자의 서로 다른 top 개수).
 async function textLines(page: Page, selector: string): Promise<number> {
-  return page.locator(selector).first().evaluate((el) => {
+  return measureLocator(page.locator(selector).first(), (el) => {
     const range = document.createRange();
     range.selectNodeContents(el);
     return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
@@ -177,7 +177,7 @@ for (const viewport of PHONE_VIEWPORTS) {
     expect(canvasBox.x + canvasBox.width, `E′4 ${width} — 서명 칸 오른쪽`).toBeLessThanOrEqual(vw);
     expect(canvasBox.x, `E′4 ${width} — 서명 칸 왼쪽`).toBeGreaterThanOrEqual(0);
     // DR-21 서명 칸 좌우 여백 --s-4 · DR-16 scroll-padding-bottom ≥ sticky 제출 줄 높이.
-    const gutters = await page.evaluate(() => {
+    const gutters = await measurePage(page, () => {
       const wrap = document.querySelector('[role="application"]')?.parentElement;
       const form = document.querySelector("main form");
       const probe = document.createElement("div");
@@ -265,7 +265,7 @@ test.describe("내부 화면 폰 폭", () => {
       await expect(page.getByRole("link", { name: long.eventName })).toBeVisible();
       await expectNoOverflow(page, width, `I′1 ${width}`);
       // 칸 접기 — P1 머리글(행사 · 제출 · 상태)만 보이고 당첨일 · 담당(P2)은 숨는다.
-      const visibleHeaders = await page.locator("thead th").evaluateAll((ths) =>
+      const visibleHeaders = await measureAll(page.locator("thead th"), (ths) =>
         ths.filter((th) => th.getBoundingClientRect().width > 0 && getComputedStyle(th).display !== "none").map((th) => (th.textContent ?? "").trim()),
       );
       record(`I′1 ${width} 보이는 머리글`, visibleHeaders);
@@ -277,7 +277,7 @@ test.describe("내부 화면 폰 폭", () => {
       await expect(sheet).toBeVisible();
       // 04.6-04: 열림 모션(--dur-sheet 200ms)이 끝난 뒤에 잰다.
       await expect.poll(() => sheet.evaluate((el) => el.getAnimations().length)).toBe(0);
-      const m = await sheet.evaluate((el) => {
+      const m = await measureLocator(sheet, (el) => {
         const rect = el.getBoundingClientRect();
         return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, sw: el.scrollWidth, cw: el.clientWidth, vw: innerWidth, vh: innerHeight };
       });
@@ -314,7 +314,7 @@ test.describe("내부 화면 폰 폭", () => {
     const row = page.getByText(eventName, { exact: false }).first();
     await expect(row).toBeVisible();
     await expectNoOverflow(page, 320, "알림함 320");
-    const cell = await row.evaluate((el) => {
+    const cell = await measureLocator(row, (el) => {
       const cellEl = el.closest("td") ?? el;
       // 보이는 글자(직속 텍스트 노드)만 줄을 센다 — `.sr-only` 「안 읽음 · 」 상자는 세지 않는다.
       const tops = new Set<number>();
@@ -368,10 +368,10 @@ test.describe("내부 화면 폰 폭", () => {
       // T4 제출 셀 — `{N} · 파기 대상 {p}`가 좁은 제출 열에서도 줄바꿈으로 서고 넘치지 않는다(표 scrollWidth는 expectNoOverflow가 잰다).
       const discardCell = page.getByRole("table", { name: "경품" }).locator("td", { hasText: "파기 대상" }).first();
       await expect(discardCell).toContainText("2 · 파기 대상 2");
-      const discardMetrics = await discardCell.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
+      const discardMetrics = await measureLocator(discardCell, (el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
       record(`I′3 ${width} 제출 셀`, discardMetrics);
       expect(discardMetrics.sw, `I′3 ${width} — 제출 셀 scrollWidth`).toBeLessThanOrEqual(discardMetrics.cw);
-      const headerMetrics = await header.evaluate((el) => {
+      const headerMetrics = await measureLocator(header, (el) => {
         const range = document.createRange();
         range.selectNodeContents(el);
         return { lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size, sw: el.scrollWidth, cw: el.clientWidth };
@@ -379,10 +379,9 @@ test.describe("내부 화면 폰 폭", () => {
       record(`I′3 ${width} 그룹 머리글`, headerMetrics);
       expect(headerMetrics.sw, `I′3 ${width} — 그룹 머리글 scrollWidth`).toBeLessThanOrEqual(headerMetrics.cw);
       if (width === 320) expect(headerMetrics.lines, "I′3 320 — 그룹 머리글 줄 수(줄바꿈)").toBeGreaterThanOrEqual(2);
-      const submissionHeaders = await page
+      const submissionHeaders = await measureAll(page
         .getByRole("table", { name: "제출" })
-        .locator("thead th")
-        .evaluateAll((ths) => ths.filter((th) => th.getBoundingClientRect().width > 0 && getComputedStyle(th).display !== "none").map((th) => (th.textContent ?? "").trim()));
+        .locator("thead th"), (ths) => ths.filter((th) => th.getBoundingClientRect().width > 0 && getComputedStyle(th).display !== "none").map((th) => (th.textContent ?? "").trim()));
       record(`I′3 ${width} 제출 표 보이는 머리글`, submissionHeaders);
       expect(submissionHeaders, `I′3 ${width} — 제출 표 보이는 머리글`).toEqual(["이름", "제출"]);
 
@@ -394,7 +393,7 @@ test.describe("내부 화면 폰 폭", () => {
       const sheet = page.getByRole("dialog");
       await expect(sheet).toBeVisible();
       await expect(sheet.getByRole("link", { name: /^제출 내용/ })).toBeVisible();
-      const sheetMetrics = await sheet.evaluate((el) => {
+      const sheetMetrics = await measureLocator(sheet, (el) => {
         const rect = el.getBoundingClientRect();
         return { left: rect.left, right: rect.right, sw: el.scrollWidth, cw: el.clientWidth, vw: innerWidth };
       });

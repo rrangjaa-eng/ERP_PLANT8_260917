@@ -19,6 +19,7 @@ import { saveProjectLedger } from "@/domain/projects/ledger";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { chooseApprovalBasis, openApprovalSheet, submitApproval } from "./project-info-helpers";
 
+import { measureLocator, measurePage } from "./helpers/measure";
 // Phase 4 Task 3 ⑤ — 매출 섹션 E2E: 발행·입금 줄(경영관리 쓰기) → 입금 셀 둘째 줄 공급가액 +
 // 합계 행 미수 표시 확인 → 기획 PM에게는 두 표가 DOM에 없음(부재, 숨김이
 // 아니다). "경영관리"는 SEED_ROLES 5종에 없어 role-ceo에 이 스펙이
@@ -346,12 +347,12 @@ test.describe("매출 섹션 (Phase 4 Task 3)", () => {
     await page.evaluate(() => document.fonts.ready);
     const number = page.getByText("1,818,181,818", { exact: false }).last();
     await expect(number).toBeVisible();
-    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    const { scrollWidth, clientWidth } = await measurePage(page, () => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     }));
     expect(scrollWidth).toBe(clientWidth);
-    const numberLineCount = await page.evaluate(() => {
+    const numberLineCount = await measurePage(page, () => {
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const at = node.textContent?.indexOf("1,818,181,818") ?? -1;
@@ -509,7 +510,7 @@ test.describe("매출 표 — 발행 읽기 표·입금 표 부재(D-85) · 폰 
       await page.goto(seeded.projectUrl);
       const dl = revenueSection(page).locator("dl").first();
       await expect(dl).toBeVisible();
-      const measured = await dl.evaluate((element) => Math.round(element.getBoundingClientRect().width));
+      const measured = await measureLocator(dl, (element) => Math.round(element.getBoundingClientRect().width));
       console.log(`PA6 ${width} dl width ${measured}`);
       expect(measured).toBeLessThanOrEqual(720);
     });
@@ -559,7 +560,7 @@ test.describe("매출 표 — 발행 읽기 표·입금 표 부재(D-85) · 폰 
     expect(await collapsed.getByText(/^공급가액 [\d,]+$/).evaluate((el) => getComputedStyle(el).whiteSpace)).toBe("nowrap");
     await expect(revenueTable(page, "발행 줄").locator('tbody tr[aria-hidden="true"] td')).toHaveText("1차 발행 메모");
 
-    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    const { scrollWidth, clientWidth } = await measurePage(page, () => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     }));
@@ -1324,7 +1325,7 @@ test.describe("매출 줄 삭제 · 되돌리기 (07.6-01)", () => {
     const issued = revenueTable(page, "발행 줄");
     await expect(deleteButton(page, "발행 줄", "2026-09-01")).toBeVisible();
     // 표를 감싼 가로 스크롤 상자(overflow-x auto · scroll)의 넘침 — 없으면 문서.
-    const { scrollWidth, clientWidth } = await issued.evaluate((node) => {
+    const { scrollWidth, clientWidth } = await measureLocator(issued, (node) => {
       let box: HTMLElement | null = node.parentElement;
       while (box && !["auto", "scroll"].includes(getComputedStyle(box).overflowX)) box = box.parentElement;
       const target = box ?? document.documentElement;
@@ -1341,7 +1342,7 @@ test.describe("매출 줄 삭제 · 되돌리기 (07.6-01)", () => {
       await page.setViewportSize({ width, height: 900 });
       const del = deleteButton(page, "발행 줄", "2026-09-05");
       await expect(del).toBeVisible();
-      const gap = await del.evaluate((node) => {
+      const gap = await measureLocator(del, (node) => {
         const deleteCell = node.closest("td");
         const invoiceCell = deleteCell?.previousElementSibling;
         const controls = invoiceCell?.querySelectorAll("button, a");

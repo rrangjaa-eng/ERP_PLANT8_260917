@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureAll, measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { setupExpenseProject } from "@/test/integration/fixtures/expenses";
 import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence } from "@/test/integration/fixtures/payments";
 import { linkCardUsage } from "@/test/integration/fixtures/settlements";
@@ -10,7 +10,7 @@ import { linkEvidenceRecord, makeEvidenceViewer } from "./pnl-evidence-helpers";
 // 선택 링크는 2열 격자 44px 두 줄, 링크 터치 44 이상, 가로 넘침 0. 4폭 DOM 감사는 13-06.
 
 async function overflowOf(page: Page): Promise<number> {
-  return page.evaluate(() => {
+  return measurePage(page, () => {
     const root = document.scrollingElement ?? document.documentElement;
     return root.scrollWidth - root.clientWidth;
   });
@@ -34,7 +34,7 @@ function mainRowOf(page: Page, cell: Locator): Locator {
 
 /** 첫 칸 글자가 놓인 줄 수(말줄임으로 가려져도 줄 상자가 따로 잡히면 센다). */
 function firstCellLines(row: Locator): Promise<number> {
-  return row.locator("td").first().evaluate((cell) => {
+  return measureLocator(row.locator("td").first(), (cell) => {
     const tops = new Set<number>();
     const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -67,7 +67,7 @@ for (const width of [375, 320]) {
 
       // 문서 행 = 주 행 + 접힌 줄, 주 행 칸 글자는 한 줄 — 글자 노드의 줄 위치(top)만 센다(44px 링크 상자는 글자 줄이 아니다).
       const mainRow = page.locator("tbody tr", { has: docLink });
-      const lines = await mainRow.locator("td").evaluateAll((cells) =>
+      const lines = await measureAll(mainRow.locator("td"), (cells) =>
         cells.filter((cell) => getComputedStyle(cell).display !== "none").map((cell) => {
           const tops = new Set<number>();
           const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
@@ -82,10 +82,9 @@ for (const width of [375, 320]) {
       for (const line of lines) expect(line.tops.length, JSON.stringify(line)).toBeLessThanOrEqual(1);
 
       // 선택 링크 넷 — 2열 두 줄, 각 44 이상.
-      const boxes = await page
+      const boxes = await measureAll(page
         .getByRole("navigation", { name: "굳기" })
-        .getByRole("link")
-        .evaluateAll((links) => links.map((link) => link.getBoundingClientRect()).map((rect) => ({ top: Math.round(rect.top), left: Math.round(rect.left), height: rect.height, width: rect.width })));
+        .getByRole("link"), (links) => links.map((link) => link.getBoundingClientRect()).map((rect) => ({ top: Math.round(rect.top), left: Math.round(rect.left), height: rect.height, width: rect.width })));
       expect(boxes).toHaveLength(4);
       expect(new Set(boxes.map((box) => box.top)).size).toBe(2);
       expect(new Set(boxes.map((box) => box.left)).size).toBe(2);
@@ -142,7 +141,7 @@ for (const width of [375, 320]) {
       const bigRow = mainRowOf(page, bigLink);
       expect(await firstCellLines(bigRow)).toBe(1);
       expect((await visibleBox(bigRow)).height).toBeLessThan(50);
-      const fits = await page.locator("main table").evaluate((table) => table.getBoundingClientRect().width <= (table.parentElement?.getBoundingClientRect().width ?? 0) + 0.5);
+      const fits = await measureLocator(page.locator("main table"), (table) => table.getBoundingClientRect().width <= (table.parentElement?.getBoundingClientRect().width ?? 0) + 0.5);
       expect(fits).toBe(true);
       const reach = await tapReach(bigLink);
       expect(reach.height).toBeGreaterThanOrEqual(44);

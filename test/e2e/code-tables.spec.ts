@@ -11,7 +11,7 @@ import { leaveWeekdayRange } from "./leave-dates";
 import { loginPage, setupLeaveOrg, waitForHydration } from "./leave-org";
 import { setupExpenseE2E } from "./expense-fixture";
 import { seedReasonOptions } from "./reason-options";
-import { visibleBox } from "./helpers/measure";
+import { visibleBox, measureLocator, measurePage } from "./helpers/measure";
 
 // 04.6-15 — 「코드 추가」는 옆 패널이고 등록에 성공하면 패널이 열린 채 칸이 비고 결과 한 줄이 뜬다(UQ-8 B). 목록을 이어 보려면 Esc로 닫는다
 // (칸이 비어 확인 없이 닫힘 — DR1 A).
@@ -583,7 +583,7 @@ test.describe("증빙 종류 세금 규칙 구역 폭 (07.1-02 PF8)", () => {
       const wrapper = section.locator(".single-column");
       await expect(wrapper).toHaveCount(1);
       await expect(wrapper).toHaveCSS("max-width", "720px");
-      const measured = await section.evaluate((node) => {
+      const measured = await measureLocator(section, (node) => {
         const inner = node.querySelector<HTMLElement>(".single-column");
         const cell = node.closest("td");
         if (!inner || !cell) throw new Error("래퍼 또는 칸 없음");
@@ -611,7 +611,7 @@ test.describe("증빙 종류 세금 규칙 구역 폭 (07.1-02 PF8)", () => {
       await page.goto("/admin/code-tables?tableKey=evidence_type");
       const section = await visibleTaxRuleSection(page);
       await expect(section.locator(".single-column")).toHaveCount(0);
-      const measured = await section.evaluate((node) => {
+      const measured = await measureLocator(section, (node) => {
         const cell = node.closest("td");
         if (!cell) throw new Error("칸 없음");
         const linesOf = () => {
@@ -697,7 +697,7 @@ test.describe("사유 코드표 3종 (07.2-07 X3)", () => {
     for (const [tableKey] of REASON_TABLES) {
       const response = await page.goto(`/admin/code-tables?tableKey=${tableKey}`);
       expect(response?.status()).toBe(200);
-      const { scrollWidth, clientWidth } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
+      const { scrollWidth, clientWidth } = await measurePage(page, () => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
       expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
     }
   });
@@ -722,7 +722,7 @@ test.describe("사유 칸 320 가로 넘침 0 (07.2-07 S15)", () => {
       const dialog = lead.getByRole("dialog");
       await expect(dialog.locator("select")).toBeVisible();
       await dialog.locator("select").selectOption(labels[0] ?? LONG);
-      const overflow = await lead.evaluate(() => {
+      const overflow = await measurePage(lead, () => {
         const dlg = document.querySelector("dialog[open]") as HTMLElement;
         const select = dlg.querySelector("select") as HTMLElement;
         const text = dlg.querySelector("textarea") as HTMLElement;
@@ -757,7 +757,7 @@ test.describe("사유 칸 320 가로 넘침 0 (07.2-07 S15)", () => {
       await waitForHydration(page.getByRole("button", { name: /^임시 저장/ }));
       await page.getByLabel("선결제", { exact: true }).check();
       await page.locator("#prepaidReason-pick").selectOption(labels[0] ?? LONG);
-      const gap = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const gap = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(gap).toBeLessThanOrEqual(0);
       await page.context().close();
     } finally {

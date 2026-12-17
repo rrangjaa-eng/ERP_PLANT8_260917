@@ -14,6 +14,7 @@ import { approvalBasis } from "@/repositories/quote-revisions";
 import { seoulToday } from "@/lib/dates";
 import { loginPage, makePerson, waitForHydration } from "./leave-org";
 import { E2E_ONLINE_VENDOR_NAME, enableOnlineVendorSetting } from "./online-vendor";
+import { measureLocator, measurePage } from "./helpers/measure";
 
 // 07-18 Task 3 (S3 · S4 · D-738) — 폰 견적 표 문 칸. 폰 행에는 문 열 버튼이 없고(행 두 줄 · 주 버튼 하나) 행 탭 시트가 문 행동을 맡는다.
 // 시트 1차 `구매 요청`(구매 문 줄)은 현행 그대로이고, 문이 닫힌 줄의 시트는 PC 행과 같은 이유 낱말을 보인다. 이미 요청한 줄은 행에 `구매 요청 중`.
@@ -100,7 +101,7 @@ test.describe("폰 견적 표 문 칸 (07-18)", () => {
       const cancelledSheet = page.getByRole("dialog", { name: fx.items.cancelled });
       await expect(cancelledSheet.getByText("취소된 줄", { exact: true })).toBeVisible();
       await expect(cancelledSheet.getByRole("button", { name: "지출결의 올리기" })).toHaveCount(0);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       await page.context().close();
     });
   }
@@ -122,7 +123,7 @@ test.describe("폰 견적 표 합계 행 (07.1-19 PA5)", () => {
       await expect(foot.locator("td")).toHaveCount(3);
 
       expect(await foot.innerText()).not.toContain("공급가액");
-      const facts = await table.evaluate((root) => {
+      const facts = await measureLocator(table, (root) => {
         const shown = [...root.querySelectorAll("thead th")].filter((th) => getComputedStyle(th).display !== "none");
         const executionHead = shown.find((th) => (th.textContent ?? "").trim() === "실행가") as HTMLElement | undefined;
         const cells = [...root.querySelectorAll("tfoot td")] as HTMLTableCellElement[];
@@ -156,11 +157,11 @@ test.describe("폰 견적 표 합계 행 (07.1-19 PA5)", () => {
       expect(facts.sumAlign).toBe("right");
       expect(Number(facts.sumBold)).toBeGreaterThanOrEqual(600);
       expect(facts.tableRight, "표 끝 빈 열 0").toBeLessThanOrEqual(facts.innerWidth + 0.5);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       expect(facts.rowHeight, "알림 없는 합계 행은 한 줄").toBeLessThan(80);
 
       // 바닥 알림(저장 결과 · 붙여넣기 · 오류 칸 수)은 첫 칸 안에서 줄바꿈하고 가로로 넘치지 않는다 — 폰에서는 붙여넣기가 없어 같은 마크업의 알림 조각을 직접 넣어 규칙을 잰다.
-      const overflow = await foot.locator("td").first().evaluate((cell) => {
+      const overflow = await measureLocator(foot.locator("td").first(), (cell) => {
         const piece = document.createElement("span");
         piece.setAttribute("data-tone", "danger");
         piece.textContent = "오류 1칸 · 전부 거부 · 지출결의 만들기 실패 · 다시 시도";

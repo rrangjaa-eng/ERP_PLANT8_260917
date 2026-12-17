@@ -13,7 +13,7 @@ import { REQUEST_UNKNOWN_TEXT } from "@/app/(app)/certs/events/request-rules";
 import { createFixtureUser } from "./fixtures";
 import { createCertEvent, seedIpSubmissionsForTest, seedSubmittedCert, withCertFeatureOff } from "./helpers/cert";
 import { collectCertResponses, leakPatternsFor, scanForLeaks } from "./helpers/cert-leak";
-import { visibleBox } from "./helpers/measure";
+import { visibleBox, measureLocator, measurePage } from "./helpers/measure";
 
 // 04.3-04 Task 4 ⑤ · 04.3-15 — I′1 확인증 행사 목록 · I′3 상세 머리. 행사 만들기(I2)는 명단과 함께 없어졌다
 // (새 「QR 생성 신청」은 04.3-10). 전역 설정(기능 · 문의 전화)은 cert.setup.ts가 켠다 — 이 스펙은 기능 끄기를
@@ -460,7 +460,7 @@ test.describe("04.3-10 Task 2 — I′3 경품 표(1280)", () => {
     await page.goto(`/certs/events/${ev.eventId}`);
     const shortRow = page.getByRole("row").filter({ hasText: "카드" });
     await expect(shortRow).toBeVisible();
-    const heights = await shortRow.evaluate((tr) => ({
+    const heights = await measureLocator(shortRow, (tr) => ({
       row: tr.getBoundingClientRect().height,
       delivery: [...tr.children].map((td) => {
         const range = document.createRange();
@@ -470,7 +470,7 @@ test.describe("04.3-10 Task 2 — I′3 경품 표(1280)", () => {
     }));
     expect(heights.delivery.every((lines) => lines <= 1)).toBe(true);
     // 04.6-07 스킨 A: 한 줄 행 높이는 역할 토큰 `--row-h`(옛 리터럴 < 40 대신 계산된 토큰 값 — 한 줄 행은 토큰 높이를 넘지 않는다).
-    const rowH = await page.evaluate(() => {
+    const rowH = await measurePage(page, () => {
       const probe = document.createElement("div");
       probe.style.height = "var(--row-h)";
       document.body.append(probe);

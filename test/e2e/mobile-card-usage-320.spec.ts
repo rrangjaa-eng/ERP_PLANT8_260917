@@ -14,7 +14,7 @@ import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { seoulToday } from "@/lib/dates";
 import { loginPage, makePerson, waitForHydration, type Person } from "./leave-org";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 
 // 06-05 DOM 감사 D1 · O1 — 폰 카드 사용 목록 · 등록 패널 실측(DOM).
 // D1: 320에서 외화 행 2행(`USD 900.00 @1,474.89 · 공급가 1,327,401`)이 한 줄 nowrap이라 문서가 34px 넘쳤다 — 묶음 사이에서만 꺾인다.
@@ -49,13 +49,13 @@ test.describe("폰 카드 사용 (06-05 DOM 감사)", () => {
     await page.goto("/cards");
     const table = page.getByRole("table");
     await expect(table.getByText("1,327,401", { exact: true })).toHaveCount(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     // 07.1-18 — 주 행 셀 아래 줄(.cellSecondary)은 폰에서 숨고, 같은 글자(`secondaryText`)가 접힌 줄 앞에 한 줄로 선다.
     for (const secondary of await table.locator("[class*='cellSecondary']").all()) await expect(secondary).toBeHidden();
     const folded = table.locator("tr[class*='collapsedRow'] td").first();
     for (const segment of ["USD 900.00", "@1,474.89", "공급가 1,327,401"]) await expect(folded).toContainText(segment);
     // 한 줄 말줄임 감싸개(`-webkit-line-clamp: 1`) 밖으로 잘려 나간 줄의 글자는 보이지 않는다 — 보이는 줄 수와 잘려 나간 글자를 따로 잰다.
-    const { tops, hidden } = await folded.evaluate((cell) => {
+    const { tops, hidden } = await measureLocator(folded, (cell) => {
       const set = new Set<number>();
       const hiddenParts: string[] = [];
       const clip = cell.querySelector("[data-cell-text]")?.getBoundingClientRect();
@@ -121,9 +121,9 @@ test.describe("폰 카드 사용 (06-05 DOM 감사)", () => {
     await expect(cell).toHaveCount(1);
     await expect(cell).toHaveText(label);
     // 한 줄 — 칸 안에서 말줄임(scrollWidth > clientWidth), 문서는 넘치지 않는다.
-    expect(await cell.evaluate((element) => element.getClientRects().length)).toBe(1);
-    expect(await cell.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await measureLocator(cell, (element) => element.getClientRects().length)).toBe(1);
+    expect(await measureLocator(cell, (element) => element.scrollWidth > element.clientWidth)).toBe(true);
+    expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     await page.context().close();
   });
 
@@ -154,17 +154,17 @@ test.describe("폰 카드 사용 (06-05 DOM 감사)", () => {
       const usedOn = sheet.getByLabel("사용일");
       await waitForHydration(usedOn);
 
-      const rows = await sheet.evaluate((root) => [...root.querySelectorAll("[data-ui='field-row']")].map((row) => ({ label: (row.querySelector("span, label")?.textContent ?? "").trim(), scroll: [row.scrollWidth, row.clientWidth] })));
+      const rows = await measureLocator(sheet, (root) => [...root.querySelectorAll("[data-ui='field-row']")].map((row) => ({ label: (row.querySelector("span, label")?.textContent ?? "").trim(), scroll: [row.scrollWidth, row.clientWidth] })));
       expect(rows.length, `${width}`).toBeGreaterThan(0);
       expect(rows.filter((row) => (row.scroll[0] ?? 0) > (row.scroll[1] ?? 0)), `${width} 줄 넘침`).toEqual([]);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width} 문서`).toBe(0);
+      expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width} 문서`).toBe(0);
 
       // 사용일에서 Tab으로 폼 끝까지 — 포커스된 요소의 외곽선(굵기 + offset)이 가로로 잘라내는 조상 안인가.
       await usedOn.focus();
       const clipped: string[] = [];
       const seen = new Set<string>();
       for (let step = 0; step < 40; step += 1) {
-        const fact = await page.evaluate(() => {
+        const fact = await measurePage(page, () => {
           const element = document.activeElement;
           if (!(element instanceof HTMLElement) || !element.closest("dialog, [role='dialog']")) return null;
           const name = `${element.tagName.toLowerCase()}:${element.getAttribute("aria-label") ?? element.id ?? ""}:${(element.textContent ?? "").trim().slice(0, 12)}`;
@@ -299,7 +299,7 @@ test.describe("폰 카드 사용 (06-05 DOM 감사)", () => {
       const shown = await table.locator("thead th").evaluateAll((cells) => cells.filter((cell) => getComputedStyle(cell).display !== "none").map((cell) => (cell.textContent ?? "").trim()));
       expect(shown, `${width} 보이는 th`).toEqual(["연결", "결제 합계"]);
 
-      const facts = await table.evaluate((root, names) => {
+      const facts = await measureLocator(table, (root, names) => {
         const rows: { name: string; mainCells: number; mainLinesMax: number; foldedLines: number; foldedText: string; foldedTitle: string; linkCellWidth: number; clippedFullText: boolean; foldedRegisteredRight: number; foldedContentRight: number; registeredClipped: boolean }[] = [];
         const linesOf = (cell: Element): number => {
           const set = new Set<number>();
@@ -365,7 +365,7 @@ test.describe("폰 카드 사용 (06-05 DOM 감사)", () => {
       expect(byName(purchaseVendorName)?.foldedText).toMatch(new RegExp(`구매 요청 ${purchaseNumber} · ${proxyPerson.name} \\d{2}-\\d{2}`));
       // 점검표용 실측(잘림 여부 · 두 값 — `등록` 글자 Range 오른쪽 / 칸 내용 오른쪽 · 연결 칸 폭 F-21).
       console.log(`PA3 ${width} ${JSON.stringify(facts.map((fact) => ({ n: fact.name.slice(0, 8), reg: [fact.foldedRegisteredRight, fact.foldedContentRight], clipped: fact.registeredClipped, link: fact.linkCellWidth })))}`);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width} 문서 넘침`).toBe(0);
+      expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width} 문서 넘침`).toBe(0);
 
       // 권리 없는 계급(주인 — 남이 등록한 줄): 행을 탭하면 행 시트 `등록` 줄에 같은 글자가 있다(정보가 남는 길).
       for (const [vendorName, expected] of [
@@ -494,7 +494,7 @@ test.describe("폰 카드 사용 (06-05 DOM 감사)", () => {
         const value = row.locator("span").nth(1);
         await expect(value, `${width} 등록 글자`).toHaveText(expected);
         // 말줄임으로 잘리지 않는다 — 글자 너비가 칸 안에 다 들어오고 패널 본문 오른쪽 끝을 넘지 않는다.
-        const fit = await value.evaluate((element) => {
+        const fit = await measureLocator(value, (element) => {
           const box = element.getBoundingClientRect();
           const body = element.closest("dialog")?.getBoundingClientRect();
           return { clipped: element.scrollWidth > element.clientWidth + 1, overRight: body ? box.right > body.right + 1 : true };
@@ -547,7 +547,7 @@ test.describe("폰 카드 사용 (06-05 DOM 감사)", () => {
       const table = page.getByRole("table");
       await expect(table.locator("tbody tr").first()).toBeVisible();
 
-      const shape = await table.evaluate((root, names) => {
+      const shape = await measureLocator(table, (root, names) => {
         const linesOf = (cell: Element): number => {
           const set = new Set<number>();
           const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
@@ -597,7 +597,7 @@ test.describe("폰 카드 사용 (06-05 DOM 감사)", () => {
       }
       expect(shape.own.linkWidth, `${width} 연결 칸 폭`).toBeGreaterThanOrEqual(width === 320 ? 98 : 138);
       expect(shape.tableOverRight, `${width} 표 오른쪽`).toBeLessThanOrEqual(0);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width} 문서 넘침`).toBe(0);
+      expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width} 문서 넘침`).toBe(0);
 
       // 폰 수정 = 행 탭 → 수정 패널, 삭제 = 그 패널 `번호` 줄 끝 `삭제` → 확인 없이 보관 → 표 위 결과 줄 `되돌리기`.
       const tap = page.getByRole("row").filter({ hasText: ownName }).getByRole("button", { name: /상세 보기$/ });
@@ -611,7 +611,7 @@ test.describe("폰 카드 사용 (06-05 DOM 감사)", () => {
       // 시트가 올라오는 애니메이션이 끝날 때까지 poll로 잰다(소수점 오차 0.1 허용).
       await expect.poll(async () => (await visibleBox(panelDelete)).width, { message: `${width} 패널 삭제 너비` }).toBeGreaterThanOrEqual(43.9);
       await expect.poll(async () => (await visibleBox(panelDelete)).height, { message: `${width} 패널 삭제 높이` }).toBeGreaterThanOrEqual(43.9);
-      expect(await panel.evaluate((element) => element.scrollWidth - element.clientWidth), `${width} 패널 넘침`).toBeLessThanOrEqual(0);
+      expect(await measureLocator(panel, (element) => element.scrollWidth - element.clientWidth), `${width} 패널 넘침`).toBeLessThanOrEqual(0);
       await waitForHydration(panelDelete);
       await panelDelete.click();
       await expect(page.getByRole("dialog", { name: "카드 사용 수정" })).toHaveCount(0);
@@ -670,7 +670,7 @@ test.describe("폰 카드 사용 (06-05 DOM 감사)", () => {
       expect(colors.actual, `${width} 거부 글자 색`).toBe(colors.danger);
       // 표 위 결과 줄에 겹쳐 남지 않는다.
       await expect(page.locator("p[role='status']").filter({ hasText: rejection }), `${width} 결과 줄 겹침`).toHaveCount(0);
-      expect(await panel.evaluate((element) => element.scrollWidth - element.clientWidth), `${width} 패널 넘침`).toBeLessThanOrEqual(0);
+      expect(await measureLocator(panel, (element) => element.scrollWidth - element.clientWidth), `${width} 패널 넘침`).toBeLessThanOrEqual(0);
       // 거부 뒤 다음 행동 — `새로 고침`으로 최신 version을 받은 뒤 다시 누르면 지워진다.
       const refresh = panel.getByRole("button", { name: "새로 고침" });
       await expect(refresh, `${width} 새로 고침`).toBeVisible();
@@ -776,7 +776,7 @@ test.describe("폰 카드 사용 (06-05 DOM 감사)", () => {
       const editBox = await visibleBox(edit);
       const removeBox = await visibleBox(remove);
       expect(Math.abs(editBox.y - (removeBox.y ?? 99999)), `${width} 윗변 차`).toBeLessThanOrEqual(1);
-      const rowShape = await page.getByRole("row").filter({ hasText: own.name }).first().evaluate((row) => ({ rowHeight: row.getBoundingClientRect().height, actionWidth: [...row.querySelectorAll("td")].at(-1)?.getBoundingClientRect().width ?? 0 }));
+      const rowShape = await measureLocator(page.getByRole("row").filter({ hasText: own.name }).first(), (row) => ({ rowHeight: row.getBoundingClientRect().height, actionWidth: [...row.querySelectorAll("td")].at(-1)?.getBoundingClientRect().width ?? 0 }));
       console.log(`G68 wide ${width} ${JSON.stringify(rowShape)} (G-07.1-68)`);
       await waitForHydration(edit);
       await edit.click();

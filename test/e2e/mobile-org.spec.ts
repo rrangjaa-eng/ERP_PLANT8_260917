@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { makeWorstCaseDuplicates } from "./admin-cap-fixtures";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
@@ -26,7 +26,7 @@ test.describe("폰 375 /admin/people/org 가로 스크롤 금지 (defect 3)", ()
     await loginAs(page);
     await page.goto("/admin/people/org");
 
-    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    const { scrollWidth, clientWidth } = await measurePage(page, () => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     }));
@@ -40,7 +40,7 @@ test.describe("폰 375 /admin/people/org 가로 스크롤 금지 (defect 3)", ()
     const inputs = page.locator("li input");
     const count = await inputs.count();
     expect(count).toBeGreaterThan(0);
-    const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
+    const clientWidth = await measurePage(page, () => document.documentElement.clientWidth);
     for (let i = 0; i < count; i += 1) {
       const box = await visibleBox(inputs.nth(i));
       expect(box.x + box.width).toBeLessThanOrEqual(clientWidth);
@@ -56,7 +56,7 @@ function rowOf(page: Page, name: string): Locator {
 }
 
 async function lineCount(row: Locator): Promise<number> {
-  return row.evaluate((li) => {
+  return measureLocator(row, (li) => {
     const boxes = [...li.querySelectorAll("*")]
       .filter((element) => element.closest("li") === li && (element.tagName === "INPUT" || element.children.length === 0))
       // 접힌 details 안은 상자가 남아도(content-visibility) 보이지 않는다 — checkVisibility가 둘 다 거른다.
@@ -77,7 +77,7 @@ async function lineCount(row: Locator): Promise<number> {
 }
 
 async function ownHeight(row: Locator): Promise<number> {
-  return row.evaluate((li) => {
+  return measureLocator(row, (li) => {
     const top = li.getBoundingClientRect().top;
     const nested = li.querySelector(":scope > ul");
     const end = nested && nested.children.length > 0 ? nested.getBoundingClientRect().top : li.getBoundingClientRect().bottom;
@@ -86,7 +86,7 @@ async function ownHeight(row: Locator): Promise<number> {
 }
 
 async function expectNoHorizontalScroll(page: Page): Promise<void> {
-  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+  const { scrollWidth, clientWidth } = await measurePage(page, () => ({
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
   }));

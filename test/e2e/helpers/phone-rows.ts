@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { measureLocator } from "./measure";
 
 // 07.1-18 — 폰 표 행 실측 도우미(mobile-table-two-line · design-capture-07.1-18이 함께 쓴다). 스펙 파일끼리 import하지 않는다.
 
@@ -23,7 +24,7 @@ export type PhoneRowShape = {
 
 /** 표의 데이터 행(그룹 머리글 · 합계 · 안내 줄 제외)을 브라우저 안에서 잰다. 바깥 변수를 쓰지 않는다. */
 export async function measurePhoneRows(table: Locator): Promise<PhoneRowShape> {
-  return table.evaluate((node): PhoneRowShape => {
+  return measureLocator(table, (node): PhoneRowShape => {
     const visible = (el: Element) => getComputedStyle(el).display !== "none";
     // 글자 줄 수 — 글자 노드의 줄 상자만 센다(요소 상자는 inline-block 같은 것이 윗선이 1px 달라 줄 수를 부풀린다). 숨은 요소 안 글자는 상자가 없어 빠진다.
     const lines = (el: Element): number => {

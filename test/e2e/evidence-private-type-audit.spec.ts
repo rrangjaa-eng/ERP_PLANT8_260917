@@ -12,6 +12,7 @@ import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { loginPage, waitForHydration, type Person } from "./leave-org";
 import { archiveTempRoles, makeEvidenceManagerE2E, setupExpenseE2E, submitLineExpense, uniqueReceipt, type ExpenseE2E } from "./expense-fixture";
 import { loginAsSysadmin } from "./row-actions-helpers";
+import { measureLocator, measurePage } from "./helpers/measure";
 
 // 06.1-14 독립 DOM 감사(실행자가 아닌 별도 에이전트). 판정은 CI=true 프로덕션 빌드의 DOM 실측값으로만 한다(스크린샷 육안 금지).
 // 자격: 관리자(코드표) · 기안자(올린 사람) · 경영관리(전사 보는 범위 임시 계급 — 남의 파일을 붙인 사람) · 결재자(팀장 — 남의 파일을 보면 안 된다) ·
@@ -61,7 +62,7 @@ async function setPrivate(value: boolean): Promise<void> {
 }
 
 async function overflow(page: Page): Promise<[number, number]> {
-  return page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth] as [number, number]);
+  return measurePage(page, () => [document.documentElement.scrollWidth, document.documentElement.clientWidth] as [number, number]);
 }
 
 // 경영관리 — 05-09 임시 계급(전사 보는 범위 · 결재 중 증빙 붙이기) + 06.1 등록(증빙 기록 보기)과 같은 권한.
@@ -155,7 +156,7 @@ test.describe("06.1-14 감사", () => {
       record("응답 코드", width, "관리자", CODE_TABLE_URL, res?.status(), 200, res?.status() === 200);
       const detail = page.locator(detailSel);
       await expect(detail).toHaveCount(1);
-      const dom = await detail.evaluate((tr, id) => {
+      const dom = await measureLocator(detail, (tr, id) => {
         const label = tr.querySelector<HTMLLabelElement>(`label[for="private-to-owner-${id}"]`);
         const input = tr.querySelector<HTMLInputElement>(`#private-to-owner-${id}`);
         const visible = (el: Element | null) => !!el && (el as HTMLElement).getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
@@ -200,7 +201,7 @@ test.describe("06.1-14 감사", () => {
       await expect.poll(privateFlag, { timeout: 10_000 }).toBe(false).catch(() => undefined);
       record("라벨 클릭 → 꺼짐(화면 · DB)", width, "관리자", CODE_TABLE_URL, { checked: afterClick, db: await privateFlag() }, { checked: false, db: false }, afterClick === false && (await privateFlag()) === false);
       // Tab으로 들어와 Space — 앞 탭 가능 요소에 포커스를 두고 Tab.
-      await page.evaluate((id) => {
+      await measurePage(page, (id) => {
         const target = document.getElementById(`private-to-owner-${id}`);
         const tabbables = [...document.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(
           (el) => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0 && el.tabIndex >= 0,
@@ -335,7 +336,7 @@ test.describe("06.1-14 감사", () => {
   }
 
   async function sheetDom(page: Page) {
-    return page.getByRole("dialog").evaluate((dialog) => {
+    return measureLocator(page.getByRole("dialog"), (dialog) => {
       const dt = [...dialog.querySelectorAll("dt")].filter((el) => (el.textContent ?? "").trim() === "증빙");
       const dd = dt.map((el) => el.nextElementSibling).filter((el): el is Element => !!el && el.tagName === "DD");
       return {
@@ -388,7 +389,7 @@ test.describe("06.1-14 캡처", () => {
   test.skip(!CAPTURE_DIR, "CAPTURE_DIR 없음");
 
   async function signature(page: Page, scope: "main" | "dialog") {
-    return page.evaluate((where) => {
+    return measurePage(page, (where) => {
       // 네이티브 <dialog>는 role 속성이 없다 — 열린 dialog를 먼저 찾는다.
       const root = where === "dialog" ? document.querySelector('dialog[open], [role="dialog"]') : document.querySelector("main");
       if (!root) return { elements: [] as string[], facts: {} };
@@ -472,7 +473,7 @@ test.describe("06.1-14 캡처", () => {
       await admin.setViewportSize({ width, height: 900 });
       await admin.goto(CODE_TABLE_URL);
       await expect(admin.locator(`th#code-row-${itemId}`)).toHaveCount(1);
-      out[String(width)] = await admin.evaluate((id) => {
+      out[String(width)] = await measurePage(admin, (id) => {
         const box = (el: Element | null) => {
           if (!el) return null;
           const r = el.getBoundingClientRect();

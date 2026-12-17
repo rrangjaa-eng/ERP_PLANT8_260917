@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measurePage, visibleBox } from "./helpers/measure";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { createRole } from "@/domain/permissions/roles";
 import { loginAsSysadmin } from "./row-actions-helpers";
@@ -91,7 +91,7 @@ for (const width of PHONE_WIDTHS) {
         expect(header.bg, "폰 머리글 면").toBe(readBg);
         expect(header.color, "폰 머리글 글자").toBe(readColor);
       }
-      const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+      const { scrollWidth, clientWidth } = await measurePage(page, () => ({
         scrollWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth,
       }));
@@ -113,7 +113,7 @@ for (const width of PHONE_WIDTHS) {
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.width).toBeGreaterThanOrEqual(44);
     }
-    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    const scrollWidth = await measurePage(page, () => document.documentElement.scrollWidth);
     expect(scrollWidth).toBeLessThanOrEqual(width);
   });
 
@@ -129,7 +129,7 @@ for (const width of PHONE_WIDTHS) {
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.width).toBeGreaterThanOrEqual(44);
     }
-    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    const scrollWidth = await measurePage(page, () => document.documentElement.scrollWidth);
     expect(scrollWidth).toBeLessThanOrEqual(width);
   });
 }

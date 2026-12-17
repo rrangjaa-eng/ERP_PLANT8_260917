@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { randomUUID, randomBytes, createCipheriv } from "node:crypto";
@@ -178,7 +178,7 @@ test.describe("거래처 계좌 칸 정렬 · 해제 실패 줄", () => {
       await expect(error).toBeVisible();
 
       // 머리글 글자 자체의 상자(칸 상자가 아니라) — 칸 오른쪽 안쪽 끝과의 거리를 잰다.
-      const headerGap = await page.getByRole("columnheader", { name: "계좌" }).evaluate((th) => {
+      const headerGap = await measureLocator(page.getByRole("columnheader", { name: "계좌" }), (th) => {
         const range = document.createRange();
         range.selectNodeContents(th);
         const text = range.getBoundingClientRect();

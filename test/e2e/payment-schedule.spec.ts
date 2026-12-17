@@ -34,6 +34,7 @@ import {
   type PayCalendar,
 } from "./pay-schedule-e2e";
 
+import { measureLocator } from "./helpers/measure";
 // 07-01 Task 1 트레이서(D-715 · D-741): 지급 예정일을 비워 둔 승인 지출결의가 지급 대상 목록 예정일 칸에 자동 날짜(증빙 작성일 + 기한 안 마지막
 // 지급 요일)로 보인다 — 화면(.tsx)은 바꾸지 않았다. 기대값은 같은 순수 함수와 시험 DB의 실제 공휴일 표로 셈한다.
 // 새 배지 · 결재 중 묶음 · 규칙 줄 단언은 07-16이 더한다(R7 — 중간 상태).
@@ -408,7 +409,7 @@ test.describe("상세 지급 예정일 표시 · 수정 (07-16 Task 2 · SC-03)"
         await page.goto(`/expenses/${doc.id}`);
         const value = scheduleRow(page);
         await expect(value).toContainText(doc.date);
-        const shape = await value.evaluate(
+        const shape = await measureLocator(value, 
           (dd, { date, rule }) => {
             const lines = (text: string) => {
               const walker = document.createTreeWalker(dd, NodeFilter.SHOW_TEXT);

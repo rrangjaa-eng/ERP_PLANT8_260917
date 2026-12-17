@@ -30,7 +30,7 @@ import {
   type PanelRoute,
   type PanelRouteFixtures,
 } from "./panel-routes";
-import { visibleBox } from "./helpers/measure";
+import { measureAll, measureLocator, measurePage, visibleBox } from "./helpers/measure";
 
 // SYSTEM.md 반응형 규칙 — 320px까지 어느 화면도 문서가 가로로 넘치지 않는다.
 // 넘치면 실패 메시지에 "처음 경계를 넘는 요소"(부모는 안 넘고 자신은 넘는
@@ -42,7 +42,7 @@ test.use({ viewport: { width: 320, height: 640 } });
 type Overflow = { scrollWidth: number; clientWidth: number; culprits: string[]; scrollers: string[] };
 
 async function measure(page: Page): Promise<Overflow> {
-  return page.evaluate(() => {
+  return measurePage(page, () => {
     const root = document.documentElement;
     const limit = root.clientWidth + 0.5;
     const clipped = (el: Element): boolean => {
@@ -244,7 +244,7 @@ test.describe("폭 320 — 어느 화면도 가로로 넘치지 않는다", () =
     // 행(주 행 + 접힌 줄)이 두 줄을 넘지 않는다 — 이름 span은 한 줄 말줄임이고 title이 전체 이름이다.
     // 한계 = 주 행 한 줄(줄 높이와 터치 목표 44 중 큰 쪽 + 위아래 여백) + 접힌 줄 한 줄(접힌 줄 줄 높이 + 아래 여백) — 이름이 두 줄로 꺾이면 줄 높이만큼 넘는다.
     const lines = async (row: import("@playwright/test").Locator) =>
-      row.evaluate((main) => {
+      measureLocator(row, (main) => {
         const fold = main.nextElementSibling;
         const mainCell = main.querySelector("td");
         const foldCell = fold?.querySelector("td");
@@ -272,7 +272,7 @@ test.describe("폭 320 — 어느 화면도 가로로 넘치지 않는다", () =
     const tag = retiredRow.getByText("퇴직", { exact: true }).first();
     const [tagBox, rowBox] = [await visibleBox(tag), await visibleBox(retiredRow)];
     expect.soft(tagBox.x + tagBox.width, "퇴직 태그 오른쪽이 행 안").toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5);
-    expect.soft(await tag.evaluate((element) => element.scrollWidth <= element.clientWidth), "퇴직 태그 잘림 없음").toBe(true);
+    expect.soft(await measureLocator(tag, (element) => element.scrollWidth <= element.clientWidth), "퇴직 태그 잘림 없음").toBe(true);
 
     // `떼기` 연결 실패 뒤에도 그 행이 두 줄을 넘지 않는다.
     const failActions = (route: import("@playwright/test").Route) =>
@@ -344,8 +344,8 @@ test.describe("폭 320 — 어느 화면도 가로로 넘치지 않는다", () =
       // 견적 = 두 줄 합(1,234,567,890 + 2,000,000) — 13자리 글자.
       await expect(block.locator("[data-pnl-value='quote']")).toHaveText("1,236,567,890");
       // 금액 묶음은 꺾이지 않고(nowrap) 블록 · 화면 오른쪽 끝 안에 든다(inline 묶음은 scrollWidth가 0이라 상자 끝으로 잰다).
-      const blockRight = await block.evaluate((node) => Math.min(node.getBoundingClientRect().right, window.innerWidth));
-      const groups = await block.locator("[data-pnl-item]").evaluateAll(
+      const blockRight = await measureLocator(block, (node) => Math.min(node.getBoundingClientRect().right, window.innerWidth));
+      const groups = await measureAll(block.locator("[data-pnl-item]"),
         (nodes, limit) => nodes.map((node) => ({ text: node.textContent ?? "", whiteSpace: getComputedStyle(node).whiteSpace, fits: node.getBoundingClientRect().right <= limit + 0.5 })),
         blockRight,
       );
@@ -372,7 +372,7 @@ test.describe("폭 320 — 어느 화면도 가로로 넘치지 않는다", () =
     }
     // 근거 표의 금액 칸도 칸 안(넘침 없음).
     await page.goto(`/pnl/${fx.projectId}`);
-    const amountCells = await page.locator("tbody td").evaluateAll((cells) =>
+    const amountCells = await measureAll(page.locator("tbody td"), (cells) =>
       cells.filter((cell) => getComputedStyle(cell).display !== "none" && /\d{1,3}(,\d{3})+/.test(cell.textContent ?? "")).map((cell) => ({ text: cell.textContent ?? "", over: cell.scrollWidth - cell.clientWidth })),
     );
     expect(amountCells.length).toBeGreaterThan(0);

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measurePage, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { and, eq } from "drizzle-orm";
@@ -489,7 +489,7 @@ test.describe("PR #104 후속 — 설정 힌트 aria-describedby (ISSUE-001) · 
       expect(Math.abs((await center(unit)) - (await center(field)))).toBeLessThanOrEqual(2);
 
       const gap = (id: string) =>
-        page.evaluate((fieldId) => {
+        measurePage(page, (fieldId) => {
           const input = document.getElementById(fieldId)!.getBoundingClientRect();
           const hint = document.getElementById(`${fieldId}-hint`)!.getBoundingClientRect();
           return Math.round(hint.top - input.bottom);

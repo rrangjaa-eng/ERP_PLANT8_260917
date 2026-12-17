@@ -16,7 +16,7 @@ import {
   registerFile,
 } from "./helpers/evidence";
 import { waitForHydration } from "./leave-org";
-import { visibleBox } from "./helpers/measure";
+import { visibleBox, measurePage } from "./helpers/measure";
 
 // 07.2-09(X1 · D-7281~7284 · DC-8 · UI-SPEC S23) — 증빙 목록 다중 선택 보관 · 한 번 되돌리기. 판정은 CI=true 프로덕션 빌드의 DOM 실측으로 한다.
 // 증빙 표를 비우지 않는다 — 모든 케이스가 `?batch=` 묶음 보기로 자기 줄만 본다(다른 스펙의 기록과 섞이지 않는다).
@@ -221,7 +221,7 @@ test.describe("증빙 일괄 보관 (07.2-09)", () => {
       await expect(bar(page)).toHaveCount(0);
       await expect(page.getByRole("button", { name: /^공개 범위 저장/ })).toHaveCount(0);
       await expect(page.getByRole("button", { name: /^보관 \d/ })).toHaveCount(0);
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });
   }
@@ -285,7 +285,7 @@ test.describe("증빙 일괄 보관 (07.2-09)", () => {
     await expect(rowBoxes(touch.page)).toHaveCount(3);
     await waitForHydration(rowBoxes(touch.page).first());
     expect(await touch.page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
-    const rects = await touch.page.evaluate(() =>
+    const rects = await measurePage(touch.page, () =>
       [...document.querySelectorAll('tbody td [class*="selectLabel"]')].map((label) => {
         const rect = label.getBoundingClientRect();
         return { top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height };

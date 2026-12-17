@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { loginPage, waitForHydration } from "./leave-org";
 import { setupExpenseE2E } from "./expense-fixture";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 
 // 05-07 Task 1(R6-04 · UI-SPEC S14 · SYSTEM §7-8) — 폰 골라내기 시트: 계산된 `max-height`가 토큰 `--sheet-max-h`(뷰포트 높이 × 0.88, 동적 뷰포트 단위) 값이고
 // 행동 줄 버튼 높이가 `--touch-min` 이상이다. 파일 이름이 `mobile-*`라 mobile-375 프로젝트가 잡는다. 기대 값은 계산된 토큰 값과 비교한다(px 리터럴 없음).
@@ -9,7 +9,7 @@ import { visibleBox } from "./helpers/measure";
 const PHONE = { width: 375, height: 800 };
 
 async function tokenPx(page: Page, name: string): Promise<number> {
-  return page.evaluate((token) => {
+  return measurePage(page, (token) => {
     const probe = document.createElement("div");
     probe.style.cssText = `position:absolute;visibility:hidden;height:var(${token})`;
     document.body.append(probe);
@@ -33,7 +33,7 @@ test.describe("폰 골라내기 시트 (R6-04)", () => {
 
     const sheetMax = await tokenPx(page, "--sheet-max-h");
     expect(sheetMax).toBeCloseTo(PHONE.height * 0.88, 0);
-    const measured = await sheet.evaluate((element) => {
+    const measured = await measureLocator(sheet, (element) => {
       const style = getComputedStyle(element);
       const box = element.getBoundingClientRect();
       return { maxHeight: parseFloat(style.maxHeight), bottom: box.bottom, height: box.height, innerHeight: window.innerHeight };
@@ -76,7 +76,7 @@ test.describe("폰 골라내기 시트 (R6-04)", () => {
     expect(full).toBeLessThanOrEqual(sheetMax + 1);
     await sheet.getByRole("textbox", { name: "지급처 이름 검색" }).fill("없는거래처-zzzz");
     await expect(sheet.getByText("조건에 맞는 지급처가 없습니다 ·")).toBeVisible();
-    const empty = await sheet.evaluate((element) => {
+    const empty = await measureLocator(sheet, (element) => {
       const box = element.getBoundingClientRect();
       return { height: box.height, bottom: box.bottom, innerHeight: window.innerHeight, scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth };
     });

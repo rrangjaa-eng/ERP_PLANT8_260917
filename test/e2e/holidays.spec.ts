@@ -12,7 +12,7 @@ import { setPermissionCell } from "@/domain/permissions/matrix";
 import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { insertRole, setRoleArchived } from "@/repositories/roles";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, visibleBox } from "./helpers/measure";
 
 // 04.2-11 — 공휴일 관리 화면(ADMN-11). 확정 상태를 바꾸는 E2E는 이 파일 밖에 두지
 // 않는다 — 같은 파일 안에서 직렬로 돌고, 확정을 누르는 테스트는 시작할 때 다음 해
@@ -192,7 +192,7 @@ test.describe("공휴일 표·확정 버튼의 상태", () => {
 
       const cell = page.getByRole("cell", { name: LONG_NAME, exact: true });
       await expect(cell).toBeVisible();
-      const metrics = await cell.evaluate((el) => {
+      const metrics = await measureLocator(cell, (el) => {
         const style = getComputedStyle(el);
         return {
           textOverflow: style.textOverflow,

@@ -1,6 +1,6 @@
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { db } from "@/db/client";
 import { holidays, holidayYearConfirmations } from "@/db/schema";
@@ -30,7 +30,7 @@ async function login(page: Page): Promise<void> {
 }
 
 async function expectNoHorizontalScroll(page: Page): Promise<void> {
-  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+  const { scrollWidth, clientWidth } = await measurePage(page, () => ({
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
   }));
@@ -40,7 +40,7 @@ async function expectNoHorizontalScroll(page: Page): Promise<void> {
 // 요소 중심에서 (±21.5, ±21.5) 네 점이 모두 그 요소(또는 자손)를 맞히면 누르는 영역이 44×44 이상이다.
 async function expectTouchTarget(target: Locator, label: string): Promise<void> {
   await target.scrollIntoViewIfNeeded();
-  const misses = await target.evaluate((el) => {
+  const misses = await measureLocator(target, (el) => {
     const rect = el.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
@@ -158,7 +158,7 @@ test.describe("폰 375 /admin/holidays", () => {
       const [controlBox, labelBox, fieldsInnerWidth] = await Promise.all([
         visibleBox(control),
         visibleBox(labelEl),
-        page.locator("form#holiday-form > div").first().evaluate((el) => {
+        measureLocator(page.locator("form#holiday-form > div").first(), (el) => {
           const style = getComputedStyle(el);
           return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
         }),

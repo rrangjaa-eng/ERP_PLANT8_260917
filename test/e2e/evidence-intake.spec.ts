@@ -32,7 +32,7 @@ import {
   uploadFixtures,
   waitForServerAction,
 } from "./helpers/evidence";
-import { visibleBox } from "./helpers/measure";
+import { visibleBox, measureAll, measureLocator, measurePage } from "./helpers/measure";
 
 // 06.1-05 — 증빙 목록(S1 끌어 놓기 + S2 일괄 저장 편집 표). 등록 권한자는 회사 전체 증빙을 보므로 케이스마다 증빙 표를 비우고 시작한다.
 // 판정은 CI=true 프로덕션 빌드에서 한다(CLAUDE.md §5).
@@ -299,7 +299,7 @@ test("320 — 필터 줄 쌓기 · 긴 가맹점 이름이 있어도 가로 넘�
   await page.goto("/expenses/evidence");
   await expect(evidenceRows(page)).toHaveCount(2);
   await expectStateSelectAlone(page);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
@@ -313,7 +313,7 @@ test("(DX-1) 60자 거래처는 한 줄 말줄임 — 행 높이 = 짧은 줄과
   const long = evidenceTable(page).locator(`[title="${LONG_MERCHANT}"]`);
   const short = evidenceTable(page).locator('[title="가맹점가"]');
   await expect(long).toHaveCount(1);
-  expect(await long.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  expect(await measureLocator(long, (element) => element.scrollWidth > element.clientWidth)).toBe(true);
   // 줄 높이는 글자 칸끼리 잰다 — 행 높이는 마지막 행의 아래 선 유무(표 규칙)로 1px 갈린다.
   const [longBox, shortBox] = await Promise.all([visibleBox(long), visibleBox(short)]);
   expect(longBox.height).toBe(shortBox.height);
@@ -733,7 +733,7 @@ test("(H3) 375 — 합계 행은 한 줄 `합계 612,300`(부제 숨김) · 1280
 
   await page.setViewportSize({ width: 375, height: 800 });
   await expect(footer).toBeVisible();
-  const phone = await footer.evaluate((cell) => {
+  const phone = await measureLocator(footer, (cell) => {
     const range = document.createRange();
     range.selectNodeContents(cell);
     return { text: (cell as HTMLElement).innerText.replace(/\s+/g, " ").trim(), lines: new Set(Array.from(range.getClientRects()).map((rect) => Math.round(rect.top))).size };
@@ -747,7 +747,7 @@ test("일괄 등록 영역 안내 글은 1280 · 1024에서 보이는 꼴 하나
   for (const width of [1280, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/expenses/evidence");
-    const shown = await page.locator('[data-variant="bulk-import"] span[class*="bulkHint"] > span:visible').evaluateAll((els) =>
+    const shown = await measureAll(page.locator('[data-variant="bulk-import"] span[class*="bulkHint"] > span:visible'), (els) =>
       els.map((el) => {
         const range = document.createRange();
         range.selectNodeContents(el);

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measurePage, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 
@@ -74,7 +74,7 @@ test.describe("설정 화면 묶음 링크", () => {
     const box = await visibleBox(page.getByLabel("묶음", { exact: true }));
     test.info().annotations.push({ type: "select-height", description: String(box.height) });
     expect(box.height).toBeGreaterThanOrEqual(40);
-    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    const { scrollWidth, clientWidth } = await measurePage(page, () => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     }));

@@ -5,7 +5,7 @@ import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { insertRole, setRoleArchived } from "@/repositories/roles";
 import { archiveTempRoles, insertTempRole } from "./expense-fixture";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 
 // 07-21 독립 DOM 감사(0721-dom-audit) P2 수정 측정 — 비활성 이유 줄(색 · 줄 수) · 폰 권한표(결과 줄 화면 안 · 저장 중 면).
 
@@ -64,7 +64,7 @@ for (const width of WIDTHS) {
         const linkBox = await visibleBox(link);
         expect.soft(linkBox.width).toBeGreaterThanOrEqual(44);
         expect.soft(linkBox.height).toBeGreaterThanOrEqual(44);
-        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect.soft(overflow).toBeLessThanOrEqual(0);
       }
     });
@@ -117,7 +117,7 @@ for (const width of [375, 320] as const) {
         release();
         const result = page.getByRole("status").filter({ has: page.getByRole("button", { name: "되돌리기", exact: true }) });
         await expect(result).toBeVisible();
-        const rect = await result.evaluate((el) => {
+        const rect = await measureLocator(result, (el) => {
           const r = el.getBoundingClientRect();
           return { top: r.top, bottom: r.bottom, inner: window.innerHeight };
         });

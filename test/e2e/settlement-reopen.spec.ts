@@ -1,5 +1,5 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measurePage, visibleBox } from "./helpers/measure";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { seoulToday } from "@/lib/dates";
 import { findProjectById } from "@/repositories/projects";
@@ -195,7 +195,7 @@ for (const width of [375, 320] as const) {
 
     await dialog.getByLabel("사유").fill("가".repeat(500));
     await expect(primary).not.toHaveAttribute("aria-disabled", "true");
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     await page.screenshot({ path: `${SHOTS}/confirm-long-${width}.png` });
     await page.context().close();

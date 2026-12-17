@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import "@/domain/leave";
 import { getApprovalView, withdrawDocument } from "@/domain/approvals";
 import { submitLeave } from "@/domain/leave";
@@ -54,7 +54,7 @@ test.describe("폰 결재 시트 (04.1-05)", () => {
 
     const lead = await loginPage(browser, baseURL, org.teamLead, PHONE);
     await lead.goto("/approvals");
-    const scroll = await lead.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+    const scroll = await measurePage(lead, () => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     expect(scroll[0]).toBeLessThanOrEqual(scroll[1] ?? 0);
 
     // 내 결재 행 탭 대상 = button + aria-haspopup="dialog"(T4).
@@ -116,7 +116,7 @@ test.describe("폰 결재 시트 (04.1-05)", () => {
     // 올라오는 애니메이션(`sheetIn`)이 끝난 뒤의 자리를 잰다.
     await panel.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
 
-    const geometry = await panel.evaluate((element) => {
+    const geometry = await measureLocator(panel, (element) => {
       const box = element.getBoundingClientRect();
       const style = getComputedStyle(element);
       return {
@@ -346,7 +346,7 @@ test.describe("폰 결재 시트 (04.1-05)", () => {
     await lead.setViewportSize({ width: 375, height: 420 });
     await expect
       .poll(async () => {
-        await lead.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await measurePage(lead, () => window.scrollTo(0, document.documentElement.scrollHeight));
         const content = await visibleBox(lead.locator("main dl").last());
         const lineBox = await visibleBox(line);
         if (!content || !lineBox) throw new Error("본문 · 충돌 줄 없음");

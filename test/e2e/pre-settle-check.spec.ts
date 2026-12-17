@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Browser, type Locator, type Page, type Request as PwRequest } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { files } from "@/db/schema";
@@ -304,7 +304,7 @@ test.describe("정산 결재 문서 — 증빙 대기 건수 행(07.1-01 PD3)", 
 
 // 섹션 가로 넘침 — section 스크롤 폭과, 섹션 안 표의 오른쪽 끝이 섹션 오른쪽 끝을 넘는 양 중 큰 값(px).
 async function sectionOverflow(section: Locator): Promise<number> {
-  return section.evaluate((element) => {
+  return measureLocator(section, (element) => {
     const right = element.getBoundingClientRect().right;
     const tables = [...element.querySelectorAll("table")].map((table) => table.getBoundingClientRect().right - right);
     return Math.max(element.scrollWidth - element.clientWidth, ...tables);
@@ -501,7 +501,7 @@ test.describe("완료 전 점검 — 정산 결재 문서(O-16 · PS-4)", () => 
       await expect(page).toHaveURL(new RegExp(`/projects/${fx.projectId}#pre-settle-check$`));
       const heading = page.locator("#pre-settle-check");
       await expect(heading).toBeFocused();
-      const bar = await page.evaluate(() => {
+      const bar = await measurePage(page, () => {
         const probe = document.createElement("div");
         probe.style.cssText = "height:var(--shell-top);position:absolute;visibility:hidden;width:1px";
         document.body.append(probe);
@@ -627,7 +627,7 @@ test.describe("완료 전 점검 — 섹션 마감(S18 · 06-22)", () => {
     const cell = preSettleSection(page).getByRole("row").filter({ hasText: fx.itemName }).getByRole("cell").filter({ hasText: fx.itemName });
     const text = cell.getByText(fx.itemName, { exact: true });
     const measure = () =>
-      text.evaluate((element) => {
+      measureLocator(text, (element) => {
         const td = element.closest("td");
         const pad = td ? Number.parseFloat(getComputedStyle(td).paddingLeft) + Number.parseFloat(getComputedStyle(td).paddingRight) : 0;
         return { cw: element.clientWidth, sw: element.scrollWidth, cell: (td?.clientWidth ?? 0) - pad, title: element.closest("[title]")?.getAttribute("title") ?? null };

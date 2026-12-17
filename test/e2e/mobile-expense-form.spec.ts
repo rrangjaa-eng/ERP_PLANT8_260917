@@ -5,7 +5,7 @@ import { detachOwnEvidence } from "@/domain/evidence-records/attach";
 import { createIntakeManager, insertLinkFixture, insertRecordFixture } from "@/test/integration/fixtures/evidence";
 import { loginPage, waitForHydration } from "./leave-org";
 import { setupExpenseE2E, submitLineExpense, uniqueReceipt, type ExpenseE2E, type LineKey } from "./expense-fixture";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox, waitForStreamSettled } from "./helpers/measure";
 
 // 05-05 Task 2 — 폰(UX-03 · D-69): 견적 줄 행 시트의 문서 행동 3차 하나(U2) · 폰 폼 고정 제출 줄 · 사진 축소 업로드. 파일 이름이 `mobile-*`라
 // mobile-375 프로젝트가 잡는다. 크기 · 간격 기대 값은 계산된 토큰 값과 비교한다(px 리터럴 없음).
@@ -17,7 +17,7 @@ const FAILURE_LINE = "지출결의 만들기 실패 · 다시 시도";
 
 // CSS 토큰(`--touch-min` · `--s-4`)을 그 화면에서 픽셀로 푼다.
 async function tokenPx(page: Page, name: string): Promise<number> {
-  return page.evaluate((token) => {
+  return measurePage(page, (token) => {
     const probe = document.createElement("div");
     probe.style.cssText = `position:absolute;visibility:hidden;height:var(${token})`;
     document.body.append(probe);
@@ -154,7 +154,7 @@ test.describe("폰 폼 — 고정 제출 줄 · 사진 축소", () => {
     expect(barBox.y + barBox.height, "제출 줄이 하단 탭 위").toBeLessThanOrEqual(tabsBox.y + 1);
 
     // 결재선(마지막 값 칸) 아래끝 ≤ 제출 줄 위끝 — 스크롤 끝에서.
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await measurePage(page, () => window.scrollTo(0, document.documentElement.scrollHeight));
     const routeBox = await visibleBox(page.locator("dl dd").last());
     const barAfter = await visibleBox(bar);
     expect(routeBox.y + routeBox.height, "결재선이 제출 줄에 가려지지 않는다").toBeLessThanOrEqual(barAfter.y + 1);
@@ -178,6 +178,9 @@ test.describe("폰 폼 — 고정 제출 줄 · 사진 축소", () => {
     await expect(region).toHaveCount(1);
     expect(await region.evaluate((el) => getComputedStyle(el).display)).not.toBe("contents");
 
+    await waitForStreamSettled(page);
+    // 비어 있는 라이브 영역은 크기가 0이라 measureLocator의 '보임' 대기가 영원히 실패한다 — 스트림 끝은 위에서 기다렸다.
+    /* eslint-disable no-restricted-syntax -- 빈 라이브 영역(크기 0)이 대상이라 measureLocator를 못 쓴다 */
     const measured = await region.evaluate((el) => {
       const actions = el.parentElement;
       if (!actions) throw new Error("행동 줄 없음");
@@ -195,6 +198,7 @@ test.describe("폰 폼 — 고정 제출 줄 · 사진 축소", () => {
       actions.insertBefore(el, next);
       return { withRegion, without };
     });
+    /* eslint-enable no-restricted-syntax */
     expect(measured.withRegion).toEqual(measured.without);
 
     const save = page.getByRole("button", { name: /^임시 저장/ });
@@ -271,7 +275,7 @@ test.describe("폰 시트 3차 자리 — 375×667 · 320×568", () => {
         const touchMin = await tokenPx(page, "--touch-min");
         const finalBox = await visibleBox(action);
         expect(finalBox.height).toBeGreaterThanOrEqual(touchMin - 0.5);
-        const overflow = await sheet.evaluate((node) => {
+        const overflow = await measureLocator(sheet, (node) => {
           const body = node.querySelector("dl")?.parentElement;
           return {
             page: document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -392,7 +396,7 @@ test.describe("증빙일 칸 숨김 · 다시 (07.1-16 C-91 폰)", () => {
 
       const page = await loginPage(browser, baseURL, fx.pm);
       await page.setViewportSize({ width, height: PHONE.height });
-      const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      const overflow = () => measurePage(page, () => document.documentElement.scrollWidth - window.innerWidth);
       await page.goto(`/expenses/${expenseId}`);
       await waitForHydration(page.getByRole("button", { name: /^임시 저장/ }));
       await expect(page.locator("#evidenceDate")).toHaveCount(0);

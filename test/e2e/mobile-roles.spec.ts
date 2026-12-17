@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createFixtureUser } from "./fixtures";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
+import { measureLocator, measurePage } from "./helpers/measure";
 
 // defect 3(wave 5 DOM 감사, 375px): /admin/people/roles의 scrollWidth(416)가
 // clientWidth(375)를 넘었다 — 같은 원인(people.module.css .select에 width
@@ -22,7 +23,7 @@ test.describe("폰 375 /admin/people/roles 가로 스크롤 금지 · 머리글 
     await loginAs(page);
     await page.goto("/admin/people/roles");
 
-    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    const { scrollWidth, clientWidth } = await measurePage(page, () => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     }));
@@ -52,7 +53,7 @@ test.describe("폰 375 /admin/people/roles 가로 스크롤 금지 · 머리글 
     const count = await headers.count();
     expect(count).toBe(3);
     for (let i = 0; i < count; i += 1) {
-      const lineCount = await headers.nth(i).evaluate((el) => {
+      const lineCount = await measureLocator(headers.nth(i), (el) => {
         const range = document.createRange();
         range.selectNodeContents(el);
         return range.getClientRects().length;
@@ -66,7 +67,7 @@ test.describe("폰 375 /admin/people/roles 가로 스크롤 금지 · 머리글 
 // 행 줄 수 — 보이는 칸마다 글자 줄(같은 높이의 글자 조각을 한 줄로 묶는다)을 세어 주 행의 최댓값 + 바로 뒤 접힌 줄의 줄 수.
 async function rowLines(page: Page, roleName: string): Promise<number> {
   const row = page.locator("table tbody tr").filter({ has: page.getByRole("cell", { name: roleName, exact: true }) }).first();
-  return row.evaluate((tr) => {
+  return measureLocator(row, (tr) => {
     const visible = (el: Element) => getComputedStyle(el).display !== "none" && el.getBoundingClientRect().height > 0;
     const lineCount = (el: Element): number => {
       const range = document.createRange();
@@ -124,7 +125,7 @@ test.describe("폰 320 계급 화면 (06.2 S1)", () => {
     await loginAs(page);
     await page.goto("/admin/people/roles");
     await expect(collapsedLineOf(page, "대표")).toBeVisible();
-    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    const { scrollWidth, clientWidth } = await measurePage(page, () => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     }));

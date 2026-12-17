@@ -10,6 +10,7 @@ import { eq } from "drizzle-orm";
 import { createProject } from "@/domain/projects";
 import { getCurrentQuoteRevision, saveQuoteLines } from "@/domain/quotes/lines";
 
+import { measurePage } from "./helpers/measure";
 // 웨이브 6 DOM 감사 P3 — 견적 표 첫 칸(행 번호). SYSTEM §7-3(853) 「첫 칸(행 번호) --text-tag --text-faint, 폭 --row-number-w(28)」.
 // 열 폭 판정은 칸 안쪽(패딩 뺀 내용) 폭이다 — 자동 표 배치가 남는 폭을 번호 칸에도 나눠 주어 폭이 78~116까지 늘었다.
 async function openQuoteTable(page: Page) {
@@ -57,7 +58,7 @@ async function resolvedStyle(page: Page, property: "fontSize" | "color" | "width
 test.describe("견적 표 번호 칸 (P3)", () => {
   test("번호 숫자는 --text-tag 600 --text-faint이고 번호 칸 내용 폭은 --row-number-w이다", async ({ page }) => {
     await openQuoteTable(page);
-    const m = await page.evaluate(() => {
+    const m = await measurePage(page, () => {
       const th = [...document.querySelectorAll("th")].find((t) => t.textContent?.trim() === "번호")!;
       const table = th.closest("table")!;
       const index = [...th.parentElement!.children].indexOf(th);

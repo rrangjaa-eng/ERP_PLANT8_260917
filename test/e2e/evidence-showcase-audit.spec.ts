@@ -3,7 +3,7 @@ import { test, expect, type Browser, type Locator, type Page } from "@playwright
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { STATUS_KIND } from "@/ui/status-tag/status-map";
-import { visibleBox } from "./helpers/measure";
+import { visibleBox, measureAll, measureLocator, measurePage } from "./helpers/measure";
 
 // 06.1-03 Task 4 ② — 독립 DOM 감사(별도 에이전트 · 실행자 아님). 스크린샷 육안 판정 없이 DOM 수치(getComputedStyle ·
 // getBoundingClientRect · scrollWidth/clientWidth · aria 속성 · 요소 수)로만 판정한다. 기준 값은 tokens.css를 그 화면에서
@@ -93,12 +93,12 @@ async function tokenLength(page: Page, token: string): Promise<number> {
 }
 
 async function docFits(page: Page, route: string, width: number): Promise<void> {
-  const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+  const m = await measurePage(page, () => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
   check("문서 가로 넘침 없음", route, width, m, `sw <= cw(${width})`, m.sw <= m.cw);
 }
 
 async function fits(locator: Locator, item: string, route: string, width: number): Promise<void> {
-  const m = await locator.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
+  const m = await measureLocator(locator, (el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
   check(item, route, width, m, "sw <= cw", m.sw <= m.cw);
 }
 
@@ -159,7 +159,7 @@ for (const width of WIDTHS) {
       const bulk = page.locator('[data-gallery="bulk-import"]');
       const root = bulk.locator('[data-variant="bulk-import"]');
       const drop = root.locator(":scope > div:not([aria-live])").first();
-      const dropStyle = await drop.evaluate((el) => {
+      const dropStyle = await measureLocator(drop, (el) => {
         const s = getComputedStyle(el);
         return { style: s.borderTopStyle, h: el.getBoundingClientRect().height };
       });
@@ -188,7 +188,7 @@ for (const width of WIDTHS) {
       const pcCount = await drop.getByText(pcHint, { exact: true }).count();
       const phoneCount = await drop.getByText(phoneHint, { exact: true }).count();
       check("영역 글자 두 꼴", route, width, { pc: pcCount, phone: phoneCount }, `「${pcHint}」 1 · 「${phoneHint}」 1`, pcCount === 1 && phoneCount === 1);
-      const shown = await drop.locator(":scope > span:first-child > span:visible").evaluateAll((els) =>
+      const shown = await measureAll(drop.locator(":scope > span:first-child > span:visible"), (els) =>
         els.map((el) => {
           const range = document.createRange();
           range.selectNodeContents(el);
@@ -199,7 +199,7 @@ for (const width of WIDTHS) {
 
       // 디자인 검토 결함 A — 2차 「파일 고르기」 라벨은 어느 폭에서도 한 줄이고 버튼 상자를 넘지 않는다(줄어드는 쪽은 안내 글자).
       const pick = drop.getByRole("button", { name: /^파일 고르기/ });
-      const pickLines = await pick.evaluate((el) => {
+      const pickLines = await measureLocator(pick, (el) => {
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
         let node: Node | null = walker.nextNode();
         while (node && !(node.textContent ?? "").includes("파일 고르기")) node = walker.nextNode();
@@ -266,7 +266,7 @@ for (const width of WIDTHS) {
       check("미리 고른 행 d1 — 700 · 왼쪽 선 --focus-w --accent · aria-selected", route, width, paint, `700 · ${focusW}px · ${accent} · true`, paint.weight === "700" && near(paint.bw, focusW, 0.1) && paint.bc === accent && paint.selected === "true");
 
       const d3 = dialog.locator('[data-pick-id="d3"]');
-      const blocked = await d3.evaluate((el) => {
+      const blocked = await measureLocator(d3, (el) => {
         const id = el.getAttribute("aria-describedby");
         const reason = id ? document.getElementById(id) : null;
         return { disabled: el.getAttribute("aria-disabled"), reason: reason?.textContent ?? null, inRow: reason ? el.contains(reason) : false, reasonTop: reason ? reason.getBoundingClientRect().top : 0, titleTop: el.getBoundingClientRect().top };

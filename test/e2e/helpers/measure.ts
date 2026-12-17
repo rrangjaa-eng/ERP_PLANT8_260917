@@ -46,7 +46,7 @@ export async function measureLocator<R, Arg = void, E extends SVGElement | HTMLE
 ): Promise<R> {
   await waitForStreamSettled(locator.page());
   await expect(locator.first()).toBeVisible();
-  return locator.evaluate<R, Arg, E>(fn, arg as Arg);
+  return locator.evaluate<R, Arg, E>(fn, arg);
 }
 
 /** 스트림이 끝난 뒤 locator.evaluateAll로 일치하는 모든 요소를 한 번에 잰다. */
@@ -56,5 +56,5 @@ export async function measureAll<R, Arg = void, E extends SVGElement | HTMLEleme
   arg?: Arg,
 ): Promise<R> {
   await waitForStreamSettled(locator.page());
-  return locator.evaluateAll<R, Arg, E>(fn, arg as Arg);
+  return locator.evaluateAll<R, Arg, E>(fn, arg);
 }

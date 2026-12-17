@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
 import { test, expect, type Browser, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { actionLog, expenseEvidenceReviews, expensePayments, expenses, files, projects, quoteLines, settingsHistorized, vendors } from "@/db/schema";
@@ -971,7 +971,7 @@ test.describe("제자리 증빙 확인 · 보관 (06-17 Task 4)", () => {
     const dialog = await openEvidence(page, fx.lines.tracer.itemName, doc.number);
     const subtitle = dialog.locator(`p[title^="${doc.number} · "]`);
     await expect(subtitle).toBeVisible();
-    const measured = await subtitle.evaluate((element) => {
+    const measured = await measureLocator(subtitle, (element) => {
       const style = getComputedStyle(element);
       return {
         clamp: style.webkitLineClamp,
@@ -1828,12 +1828,12 @@ async function payNow(payer: Person, items: { expenseId: string; short?: { krw: 
 }
 
 function pageOverflow(page: Page): Promise<number> {
-  return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  return measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 }
 
 // 요소 글자가 몇 줄로 그려졌나(Range 줄 사각형의 서로 다른 윗변 수).
 function textLines(locator: ReturnType<Page["locator"]>, text: string): Promise<number> {
-  return locator.evaluate((element, wanted) => {
+  return measureLocator(locator, (element, wanted) => {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     const tops = new Set<number>();
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {

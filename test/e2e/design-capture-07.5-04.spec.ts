@@ -6,6 +6,7 @@ import { db } from "@/db/client";
 import { fieldDefinitions, projects } from "@/db/schema";
 import { runSeed, type SeedResult } from "../../scripts/codex-design-review/seeds";
 import { createE2EProjectEditor } from "./fixtures";
+import { measurePage } from "./helpers/measure";
 
 // 07.5-04 디자인 검토 증거(S5): Codex 경로 캡처가 놓치는 상태 넷 — (a) 기본 목록(`year=all`) (b) 선택 칸 거르개 고름 (c) 「행사 장소」 값 검색 결과
 // (d) 맞는 행 없는 거르개 → 필터 중 EMPTY, 1440 · 1280 · 1024 · 768 · 375 · 320마다. 덧붙여 추가 칸 0개 계급 · 7칸 계급의 표를 1440 · 1280 · 768에서 잰다(정의 유무 비교).
@@ -63,7 +64,7 @@ async function login(browser: Browser, baseURL: string | undefined, account: { e
 
 // 표 넘침(가로 스크롤 상자 · 문서) · 보이는 머리글 순서 · 이름 열 폭 · 추가 칸 머리글 DOM 유무 · 거르개 select · 폰 「필터」 펼침 안 select 위치.
 async function measure(page: Page, width: number) {
-  return page.evaluate(
+  return measurePage(page, 
     ({ w, labels }) => {
       const r1 = (n: number) => Math.round(n * 10) / 10;
       const box = (el: Element | null) => {

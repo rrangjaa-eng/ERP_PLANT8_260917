@@ -3,7 +3,7 @@ import { approveDocument, getApprovalView } from "@/domain/approvals";
 import { EXPENSE_DOCUMENT_KIND } from "@/domain/expenses";
 import { loginPage, waitForHydration } from "./leave-org";
 import { makeEvidenceManagerE2E, setupExpenseE2E, submitLineExpense, type ExpenseE2E } from "./expense-fixture";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, visibleBox } from "./helpers/measure";
 
 // 05-09 웨이브 11 화면 검토 수정(폰 375 × 667 — 검토 실측과 같은 창):
 // D1 확인 시트 행동 줄에 kbd(Esc · Ctrl+Enter)를 그리지 않는다(UI-SPEC :313).
@@ -19,7 +19,7 @@ async function approveAll(fx: ExpenseE2E, expenseId: string): Promise<void> {
 }
 
 async function boxOf(page: Page, selector: string) {
-  return page.locator(selector).evaluate((el) => {
+  return measureLocator(page.locator(selector), (el) => {
     const rect = el.getBoundingClientRect();
     return { y: rect.y, height: rect.height };
   });

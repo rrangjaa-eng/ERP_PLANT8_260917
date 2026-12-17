@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { like } from "drizzle-orm";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { db } from "@/db/client";
 import { vendors } from "@/db/schema";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
@@ -583,7 +583,7 @@ test.describe("거래처 옆 패널 — PC 1280 (04.6-04)", () => {
     await page.goto(`/admin/vendors?editId=${target.id}`);
     const dialog = panel(page);
     await expect(dialog.locator("#name")).toBeVisible();
-    const metrics = await dialog.evaluate((element) => {
+    const metrics = await measureLocator(dialog, (element) => {
       const rect = (selector: string) => element.querySelector(selector)?.getBoundingClientRect() ?? null;
       const fields = element.querySelector("form > div")!.getBoundingClientRect();
       const pairs = ["name", "defaultEvidenceType"].map((id) => ({
@@ -599,7 +599,7 @@ test.describe("거래처 옆 패널 — PC 1280 (04.6-04)", () => {
     expect(Math.abs(metrics.pairs[0]!.input.width - metrics.pairs[1]!.input.width)).toBeLessThanOrEqual(1);
     expect(metrics.hint).not.toBeNull();
     expect(Math.abs(metrics.hint!.left - metrics.pairs[0]!.input.left)).toBeLessThanOrEqual(1);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });
 });
@@ -625,7 +625,7 @@ test.describe("거래처 옆 패널 — 폰 시트 (04.6-04)", () => {
 
     const submit = dialog.getByRole("button", { name: "거래처 등록" });
     const submitBox = await visibleBox(submit);
-    const viewport = await page.evaluate(() => ({ top: window.visualViewport?.offsetTop ?? 0, height: window.visualViewport?.height ?? window.innerHeight }));
+    const viewport = await measurePage(page, () => ({ top: window.visualViewport?.offsetTop ?? 0, height: window.visualViewport?.height ?? window.innerHeight }));
     expect(submitBox.y).toBeGreaterThanOrEqual(viewport.top);
     expect(submitBox.y + submitBox.height).toBeLessThanOrEqual(viewport.top + viewport.height + 1);
 
@@ -645,7 +645,7 @@ test.describe("거래처 옆 패널 — 폰 시트 (04.6-04)", () => {
         return box ? [Math.round(box.x), Math.round(box.width)] : null;
       })
       .toEqual([0, 320]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    expect(await measurePage(page, () => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
 });
 
@@ -733,7 +733,7 @@ test.describe("프로젝트 옆 패널 — PC 1280 (04.6-10)", () => {
     // 이동 중에는 숨은 뼈대 틀의 제목이 DOM에 함께 붙을 수 있다 — 보이는 제목만 잰다.
     // 문서 기준 위치(스크롤을 더한다) — 배치가 밀렸는지만 잰다. 스크롤 자체는 따로 단언한다.
     const titleTop = async () =>
-      page.locator('[data-ui="screen-title"]:visible').evaluate((element) => Math.round(element.getBoundingClientRect().top + window.scrollY));
+      measureLocator(page.locator('[data-ui="screen-title"]:visible'), (element) => Math.round(element.getBoundingClientRect().top + window.scrollY));
     const beforeTitle = await titleTop();
 
     await page.route(

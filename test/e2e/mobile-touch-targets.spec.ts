@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measurePage, visibleBox } from "./helpers/measure";
 import { createProject } from "@/domain/projects";
 import { CEO_ROLE_ID, DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID, TEAM_LEAD_ROLE_ID } from "@/domain/permissions/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
@@ -78,7 +78,7 @@ async function login(page: Page, who: Credentials) {
 }
 
 async function expectNoOverflow(page: Page, label: string) {
-  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+  const { scrollWidth, clientWidth } = await measurePage(page, () => ({
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
   }));
@@ -229,7 +229,7 @@ test.describe("폰 터치 목표 44 (quick 260929-npq · 04-UI-REVIEW 지적 1·
 // 사용자 카드 답 2026-10-03 20:15 KST: 44로 올림(04.6-10): 사용자 결정 ② 「행동 버튼 44」 — 폰(<700) 목록 머리 1차는 --touch-min, PC는 --control-h 그대로.
 test.describe("목록 머리 1차 높이 — 폰 44 · PC 변함 없음 (사용자 결정 ②)", () => {
   async function tokenHeight(page: Page, token: string) {
-    return page.evaluate((name) => {
+    return measurePage(page, (name) => {
       const probe = document.createElement("span");
       probe.style.cssText = `display:block;height:var(${name});`;
       document.body.append(probe);
@@ -365,7 +365,7 @@ const CHECKBOX_ROUTES = [["admin", "/admin/action-log"], ["lead", "/expenses"], 
 type CheckboxAudit = { total: number; small: string[]; overlaps: string[]; inputSizes: number[] };
 
 async function auditCheckboxLabels(page: Page): Promise<CheckboxAudit> {
-  return page.evaluate((): CheckboxAudit => {
+  return measurePage(page, (): CheckboxAudit => {
     const labels = Array.from(document.querySelectorAll<HTMLLabelElement>('label:has(> input[type="checkbox"])')).filter(
       (label) => label.getClientRects().length > 0 && !label.closest("thead"),
     );
@@ -415,7 +415,7 @@ test.describe("폰 체크박스 래퍼 44 (07.1-18 W19)", () => {
       await login(page, seed.admin);
       await page.setViewportSize({ width, height: 800 });
       await page.goto("/account");
-      const measured = await page.evaluate(() => {
+      const measured = await measurePage(page, () => {
         const label = document.createElement("label");
         label.innerHTML = '<input type="checkbox"> 임시 체크';
         document.querySelector("main")!.appendChild(label);
@@ -436,7 +436,7 @@ test.describe("폰 체크박스 래퍼 44 (07.1-18 W19)", () => {
     await login(page, seed.admin);
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/account");
-    const height = await page.evaluate(() => {
+    const height = await measurePage(page, () => {
       const label = document.createElement("label");
       label.innerHTML = '<input type="checkbox"> 임시 체크';
       document.querySelector("main")!.appendChild(label);

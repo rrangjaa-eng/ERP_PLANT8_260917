@@ -14,7 +14,7 @@ import { seoulToday } from "@/lib/dates";
 import { setupExpenseE2E, submitLineExpense, type ExpenseE2E } from "./expense-fixture";
 import { loginPage, makePerson, waitForHydration, type Person } from "./leave-org";
 import { clearEvidence, holdServerAction, isServerAction, loginAs } from "./helpers/evidence";
-import { visibleBox } from "./helpers/measure";
+import { visibleBox, measurePage } from "./helpers/measure";
 
 // 06.1-08 S5(EVID-07 · RP-4): 작성자 증빙 고르기 — 임시 지출결의 화면 → `증빙 고르기 N` → PickDialog 다중 → 붙임 → 문서 섹션 읽기 행.
 // 판정은 CI=true 프로덕션 빌드에서 한다(CLAUDE.md §5). 등록 권한자는 회사 전체 증빙을 보므로 케이스마다 증빙 표를 비우고 시작한다.
@@ -616,7 +616,7 @@ test("구매 요청 목록(폰 375) — 구매 완료 미배정 내 행은 시�
   expect(pickBox.height).toBeGreaterThanOrEqual(44);
   expect(cancelBox.height).toBeGreaterThanOrEqual(44);
   expect(pickBox.y).toBeLessThan(cancelBox.y);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await page.context().close();
 });

@@ -3,6 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { archiveE2EFieldDefinitions, createE2EFieldDefinition, createE2EVendorEditor, createFixtureUser } from "./fixtures";
 
+import { measureLocator, measurePage } from "./helpers/measure";
 // 07.5-01: 거래처 목록의 추가 칸 열 · 검색 · 거르개.
 // 칸은 만들어지는 순간부터 전용 계급(createE2EVendorEditor)에만 보인다 — 같은 시각 다른 desktop 워커의 거래처 표 열을 흔들지 않는다.
 // 단언 규칙(eng A-7): 머리글은 이름으로만 찾고 머리글 배열 전체 · 열 개수를 단언하지 않는다.
@@ -66,7 +67,7 @@ test.describe("거래처 목록 추가 칸 열 (07.5-01)", () => {
 
     // 폭 상한 — 계산 max-width가 아니라 실측: 칸 안 감싸개 span 실측 폭 ≤ --field-w-select(eng r2 N4).
     // <td> 자체 폭은 표 자동 배치가 남는 폭을 나눠 주므로(CSS 2.1 §17.5.2) 상한을 걸지 않는다 — 상한은 감싸개의 몫이다.
-    const measured = await page.locator("tr", { hasText: withLong }).locator("td").nth(at).evaluate((cell) => {
+    const measured = await measureLocator(page.locator("tr", { hasText: withLong }).locator("td").nth(at), (cell) => {
       const wrapper = cell.querySelector("span");
       const limit = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--field-w-select"));
       return {
@@ -113,7 +114,7 @@ test.describe("거래처 목록 추가 칸 열 (07.5-01)", () => {
     const folded = row.locator("xpath=following-sibling::tr[1]");
     await expect(folded).toBeVisible();
     await expect(folded).toContainText(value);
-    const tablet = await page.evaluate((target) => {
+    const tablet = await measurePage(page, (target) => {
       const cell = [...document.querySelectorAll("tbody td")].find((td) => td.textContent?.trim() === target);
       return {
         columnShown: cell ? getComputedStyle(cell).display !== "none" : false,
@@ -122,7 +123,7 @@ test.describe("거래처 목록 추가 칸 열 (07.5-01)", () => {
     }, value);
     expect(tablet.columnShown).toBe(false);
     expect(tablet.overflow).toBeLessThanOrEqual(0);
-    const nameWidth768 = await page.locator("tbody tr", { hasText: name }).first().locator("td").first().evaluate((cell) => cell.getBoundingClientRect().width);
+    const nameWidth768 = await measureLocator(page.locator("tbody tr", { hasText: name }).first().locator("td").first(), (cell) => cell.getBoundingClientRect().width);
 
     // 1280 — 열로 선다
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -130,7 +131,7 @@ test.describe("거래처 목록 추가 칸 열 (07.5-01)", () => {
     await expect(page.locator("thead th", { hasText: columnLabel })).toBeVisible();
     await expect(page.locator("tbody tr", { hasText: name }).first().locator("td", { hasText: value })).toBeVisible();
     await expect(page.locator("tbody tr", { hasText: name }).first().locator("xpath=following-sibling::tr[1]")).toBeHidden();
-    const nameWidth1280 = await page.locator("tbody tr", { hasText: name }).first().locator("td").first().evaluate((cell) => cell.getBoundingClientRect().width);
+    const nameWidth1280 = await measureLocator(page.locator("tbody tr", { hasText: name }).first().locator("td").first(), (cell) => cell.getBoundingClientRect().width);
     console.log(`[F1] 이름 칸 폭 768=${Math.round(nameWidth768)} 1280=${Math.round(nameWidth1280)}`);
   });
 
@@ -231,7 +232,7 @@ test.describe("거래처 목록 추가 칸 열 (07.5-01)", () => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto("/admin/vendors");
     await expect(page.getByLabel(selectLabel, { exact: true })).toBeVisible();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });
 });

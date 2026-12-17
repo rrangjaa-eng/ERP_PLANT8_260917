@@ -14,6 +14,7 @@ import { rejectDocument } from "@/domain/approvals";
 import { submitExpense } from "@/domain/expenses";
 import { EXPENSE_DOCUMENT_KIND } from "@/domain/expenses/access";
 import { findApprovalGraphByDocument } from "@/repositories/approvals";
+import { measureLocator } from "./helpers/measure";
 
 // 05-10 Task 2 — 결재함의 지출결의: PC 행 승인은 확인 없이 즉시(토스트 `승인 · 결재 요청됨 → {다음}`) · 0건 빈 화면의 행동은 expenses 보기 권한이 있을 때만 ·
 // 시트를 연 뒤 경영관리 권한자가 증빙을 바꾸면 승인이 `{붙인 사람}이 HH:MM에 증빙을 바꿈 · 새로 고침`으로 거부되고 시트는 열려 있다.
@@ -217,7 +218,7 @@ test.describe("결재함 — 지출결의 (05-10)", () => {
     await expect(phoneRow).toBeVisible();
     await expect(phone.getByText("사후 추인", { exact: true }).filter({ visible: true })).toHaveCount(1);
     // 보이는 글자 조각의 줄 위치만 센다(칸 · 요소 상자는 빼고, 같은 줄의 다른 글자 크기는 10px 안에서 한 줄로 묶는다).
-    const lineTops = await phoneRow.evaluate((row) => {
+    const lineTops = await measureLocator(phoneRow, (row) => {
       const rows = [row, row.nextElementSibling].filter((element): element is Element => element !== null && (element === row || element.querySelector("[colspan]") !== null));
       const tops: number[] = [];
       for (const element of rows) {
@@ -307,7 +308,7 @@ async function expectPreviousRejection(label: import("@playwright/test").Locator
   await expect(lines.nth(1)).toHaveText(new RegExp(`^${"[^·]+"} · \\d{2}-\\d{2} \\d{2}:\\d{2} · 총 2회$`));
   // 전문이 넘치지 않고 줄바꿈된다(keep-all) — 값 칸 가로 넘침 0 · 여러 줄. 재기 전에 보이는지 기다린다(숨은 스트리밍 조각은 크기가 0).
   await expect(value).toBeVisible();
-  expect(await value.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-  expect(await lines.nth(0).evaluate((element) => element.getBoundingClientRect().height > parseFloat(getComputedStyle(element).lineHeight) * 1.5)).toBe(true);
+  expect(await measureLocator(value, (element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(await measureLocator(lines.nth(0), (element) => element.getBoundingClientRect().height > parseFloat(getComputedStyle(element).lineHeight) * 1.5)).toBe(true);
 }
 

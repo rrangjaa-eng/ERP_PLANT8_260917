@@ -1,5 +1,5 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
-import { visibleBox } from "./helpers/measure";
+import { measurePage, visibleBox } from "./helpers/measure";
 import { rejectDocument } from "@/domain/approvals";
 import { submitLeave } from "@/domain/leave";
 import { leaveWeekdayRange, onStableSeoulDay } from "./leave-dates";
@@ -20,7 +20,7 @@ async function login(browser: Browser, baseURL: string | undefined, person: Pers
 }
 
 async function noHorizontalScroll(page: Page): Promise<void> {
-  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+  const { scrollWidth, clientWidth } = await measurePage(page, () => ({
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
   }));
@@ -92,7 +92,7 @@ test.describe("폰 375 연차 목록 (04.1-06 · S1 · S10)", () => {
 
       const note = page.getByLabel("비고");
       await note.scrollIntoViewIfNeeded();
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await measurePage(page, () => window.scrollTo(0, document.documentElement.scrollHeight));
       const noteBox = await visibleBox(note);
       const barAfter = await visibleBox(bar);
       if (!noteBox || !barAfter) throw new Error("비고 · 행동 줄 상자 없음");
@@ -116,7 +116,7 @@ test.describe("폰 375 연차 목록 (04.1-06 · S1 · S10)", () => {
 
       const route = page.getByTestId("approval-route-line");
       await expect(route).toBeVisible();
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await measurePage(page, () => window.scrollTo(0, document.documentElement.scrollHeight));
       const routeBox = await visibleBox(route);
       const barBox = await visibleBox(page.getByTestId("leave-form-actions"));
       if (!routeBox || !barBox) throw new Error("결재선 · 행동 줄 상자 없음");

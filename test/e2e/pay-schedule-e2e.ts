@@ -9,7 +9,7 @@ import { createExpenseFromLines, EXPENSE_DOCUMENT_KIND } from "@/domain/expenses
 import { confirmEvidence } from "@/domain/evidence-reviews";
 import { loadHolidayLookup } from "@/domain/holidays/calendar";
 import type { HolidayLookup } from "@/domain/holidays/business-day";
-import { resolvePaySchedule, thisWeekPayDate, type PaySchedule, type PayScheduleConfig } from "@/domain/payments/pay-schedule";
+import { payWeekIndex, resolvePaySchedule, thisWeekPayDate, type PaySchedule, type PayScheduleConfig } from "@/domain/payments/pay-schedule";
 import { loadPayScheduleConfig } from "@/domain/payments/pay-schedule-load";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { seoulToday } from "@/lib/dates";
@@ -110,6 +110,16 @@ export async function submittedDoc(fx: ExpenseE2E, key: LineKey, issuedOn: strin
   const submitted = await submitReadyDraft(fx.pm.viewer, id);
   if (submitted.kind !== "submitted") throw new Error("제출 실패");
   return id;
+}
+
+// 결재 중 건(기준일 = 오늘 · 거래처 기한 7일) — 기한 창이 7일이라 지급 요일이 창 안에 반드시 하나 있고, 어느 날 · 어느 시각이든 이번 주 · 다음 주 머리글에 든다
+// (통합 test/integration/payments/pay-week-clock.test.ts 「기한 7일 · 기준일 오늘」이 2026~2027 전 날짜를 훑어 못 박는다). 그래서 날짜를 찾는 루프도 skip도 없다.
+export async function approvingDoc(fx: ExpenseE2E, key: LineKey, cal: PayCalendar): Promise<{ id: string; schedule: PaySchedule }> {
+  await setVendorTerm(fx, 7);
+  const id = await submittedDoc(fx, key, cal.today);
+  const schedule = resolvePaySchedule({ baseDate: cal.today, termDays: 7, manualDate: null, approvedAt: null, now: new Date(), lookup: cal.lookup, cfg: cal.cfg });
+  expect([0, 1]).toContain(payWeekIndex(schedule.payDate, cal.today));
+  return { id, schedule };
 }
 
 // 마감 지나 다음 주로 밀린 승인 건(pushReason cutoff) — 기준일은 기한보다 2주 더 앞(첫 후보가 이미 지남), 승인은 이번 주 지급일 마감 1분 뒤.

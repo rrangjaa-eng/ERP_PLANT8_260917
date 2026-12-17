@@ -358,6 +358,49 @@ sleep 40`,
     expect(seen).toBe(true);
   }, 30000);
 
+  it("래퍼에 SIGTERM이 오면 진짜 CLI도 끝내고 push·unlock을 한 뒤 143으로 끝난다", async () => {
+    const s = setup();
+    // 갱신 임박(잠금을 잡는다) + 자식이 실행 중 auth.json을 새로 쓴다 → 종료 정리의 push로만 공유 사본에 오른다(감시는 2초 주기).
+    put(s.local, auth("rt-local-0001", new Date(Date.now() - 9 * 86400_000).toISOString()));
+    const pidFile = join(s.root, "real.pid");
+    const real = fakeReal(
+      s.root,
+      `printf '%s' '${auth("rt-term-0006", new Date().toISOString())}' > "$HOME/.codex/auth.json.tmp"; mv "$HOME/.codex/auth.json.tmp" "$HOME/.codex/auth.json"
+echo $$ > "${pidFile}"
+exec sleep 300`,
+    );
+    const child = spawn("/bin/bash", [WRAPPER], {
+      env: {
+        NODE_ENV: "test",
+        PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
+        HOME: s.home,
+        CODEX_AUTH_SHARED_DIR: s.shared,
+        CODEX_REAL_BIN: real,
+        CODEX_SYNC_SCRIPT: SYNC,
+      },
+      stdio: "ignore",
+    });
+    const exited = new Promise<number | null>((done) => child.on("exit", (code) => done(code)));
+    const start = Date.now();
+    while (!existsSync(pidFile) && Date.now() - start < 10000) await new Promise((r) => setTimeout(r, 50));
+    const realPid = Number(readFileSync(pidFile, "utf8").trim());
+    child.kill("SIGTERM");
+    const code = await Promise.race([exited, new Promise<string>((r) => setTimeout(() => r("timeout"), 8000))]);
+    const alive = (() => {
+      try {
+        process.kill(realPid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+    if (alive) process.kill(realPid, "SIGKILL");
+    expect(alive).toBe(false);
+    expect(code).toBe(143);
+    expect(existsSync(s.sharedFile) && refreshOf(s.sharedFile)).toBe("rt-term-0006");
+    expect(existsSync(join(s.shared, "refresh.lock"))).toBe(false);
+  }, 30000);
+
   it("갱신이 임박했으면(last_refresh 7.5일+) 실행 중 refresh.lock을 잡고 끝나면 푼다", () => {
     const s = setup();
     put(s.local, auth("rt-local-0001", new Date(Date.now() - 9 * 86400_000).toISOString()));

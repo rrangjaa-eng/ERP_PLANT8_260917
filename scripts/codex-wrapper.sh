@@ -41,9 +41,37 @@ SNAPSHOT="$(mtime_of)"
 ) >/dev/null &
 WATCHER=$!
 
-# 진짜 CLI는 포그라운드로 돌려 stdin·TTY·^C·신호가 그대로 전달된다.
-"$REAL_CODEX" "$@"
-STATUS=$?
+# 진짜 CLI는 백그라운드로 띄우고 wait 한다 — 호출자가 래퍼에 TERM/INT/HUP을 보내면(예: spawnSync timeout) 래퍼만 죽고
+# 진짜 CLI가 출력 파이프를 쥔 채 남지 않도록 신호를 자식에 전달하고, 자식을 거둔 뒤 정리(watcher 종료·push·unlock)를 한 번만 한다.
+# 같은 프로세스 그룹이라 TTY의 ^C는 그대로 둘 다에 간다. 백그라운드 실행은 stdin을 /dev/null로 바꾸므로 <&0을 명시한다
+# (stdin이 닫혀 있으면 <&0이 실패하므로 그때는 리다이렉트 없이 부른다).
+GOT_SIGNAL=0
+forward_signal() {
+  GOT_SIGNAL="$2"
+  kill -s "$1" "$CHILD" 2>/dev/null
+}
+CHILD=""
+trap 'forward_signal TERM 15' TERM
+trap 'forward_signal INT 2' INT
+trap 'forward_signal HUP 1' HUP
+
+if { true <&0; } 2>/dev/null; then
+  "$REAL_CODEX" "$@" <&0 &
+else
+  "$REAL_CODEX" "$@" &
+fi
+CHILD=$!
+
+# 신호로 wait가 중간에 깨어나도 자식이 끝날 때까지 다시 기다린다.
+while :; do
+  wait "$CHILD"
+  STATUS=$?
+  kill -0 "$CHILD" 2>/dev/null || break
+done
+if [ "$GOT_SIGNAL" != "0" ]; then
+  STATUS=$((128 + GOT_SIGNAL))
+fi
+trap '' TERM INT HUP
 
 kill "$WATCHER" 2>/dev/null
 wait "$WATCHER" 2>/dev/null

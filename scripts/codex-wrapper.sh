@@ -43,7 +43,9 @@ WATCHER=$!
 
 # 진짜 CLI는 백그라운드로 띄우고 wait 한다 — 호출자가 래퍼에 TERM/INT/HUP을 보내면(예: spawnSync timeout) 래퍼만 죽고
 # 진짜 CLI가 출력 파이프를 쥔 채 남지 않도록 신호를 자식에 전달하고, 자식을 거둔 뒤 정리(watcher 종료·push·unlock)를 한 번만 한다.
-# 같은 프로세스 그룹이라 TTY의 ^C는 그대로 둘 다에 간다. 백그라운드 실행은 stdin을 /dev/null로 바꾸므로 <&0을 명시한다
+# 비대화형 bash는 &로 띄운 자식의 INT·QUIT를 무시로 시작시키므로(SigIgn 0x6), 진짜 CLI는 env --default-signal로 기본 동작을
+# 되살려 띄운다(그래야 전달한 INT가 먹는다. env가 그 옵션을 모르면 그냥 띄운다). TTY의 ^C는 같은 프로세스 그룹이라 래퍼와
+# 자식에 모두 가고, 래퍼는 INT를 자식에 한 번 더 전달할 뿐이다. 백그라운드 실행은 stdin을 /dev/null로 바꾸므로 <&0을 명시한다
 # (stdin이 닫혀 있으면 <&0이 실패하므로 그때는 리다이렉트 없이 부른다).
 GOT_SIGNAL=0
 forward_signal() {
@@ -55,12 +57,24 @@ trap 'forward_signal TERM 15' TERM
 trap 'forward_signal INT 2' INT
 trap 'forward_signal HUP 1' HUP
 
+LAUNCH=()
+if env --default-signal=INT,QUIT true >/dev/null 2>&1; then
+  LAUNCH=(env --default-signal=INT,QUIT)
+fi
 if { true <&0; } 2>/dev/null; then
-  "$REAL_CODEX" "$@" <&0 &
+  "${LAUNCH[@]}" "$REAL_CODEX" "$@" <&0 &
 else
-  "$REAL_CODEX" "$@" &
+  "${LAUNCH[@]}" "$REAL_CODEX" "$@" &
 fi
 CHILD=$!
+# CHILD가 정해지기 전에 온 신호는 위 핸들러가 자식에 못 보냈다 — 여기서 다시 전달한다.
+if [ "$GOT_SIGNAL" != "0" ]; then
+  case "$GOT_SIGNAL" in
+    15) kill -s TERM "$CHILD" 2>/dev/null ;;
+    2) kill -s INT "$CHILD" 2>/dev/null ;;
+    1) kill -s HUP "$CHILD" 2>/dev/null ;;
+  esac
+fi
 
 # 신호로 wait가 중간에 깨어나도 자식이 끝날 때까지 다시 기다린다.
 while :; do

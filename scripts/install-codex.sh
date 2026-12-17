@@ -50,28 +50,36 @@ real_ok() {
 if [ "$CURRENT_VERSION" = "$CODEX_VERSION" ]; then
   echo "install-codex: codex $CODEX_VERSION already installed — skipping"
 else
-  pnpm add -g --config.global-bin-dir="$REAL_BIN_DIR" "@openai/codex@$CODEX_VERSION" >/dev/null 2>&1
+  timeout 180 pnpm add -g --config.global-bin-dir="$REAL_BIN_DIR" "@openai/codex@$CODEX_VERSION" >/dev/null 2>&1
   if ! real_ok; then
-    pnpm add -g --force --config.global-bin-dir="$REAL_BIN_DIR" "@openai/codex@$CODEX_VERSION" >/dev/null 2>&1
+    timeout 180 pnpm add -g --force --config.global-bin-dir="$REAL_BIN_DIR" "@openai/codex@$CODEX_VERSION" >/dev/null 2>&1
   fi
 fi
-# 진짜 CLI가 검증되지 않으면 옛 ~/.local/bin/codex를 건드리지 않는다.
+# 업그레이드(최신 추적)가 실패해도 이미 동작하던 옛 진짜 CLI는 그대로 두고 이어 간다. 동작하는 CLI가 전혀 없을 때만
+# CLI가 필요한 단계(래퍼 설치·login status)를 건너뛴다 — 자격 복원과 공유 사본 동기화는 CLI 없이도 한다.
+HAVE_CLI=1
 if ! real_ok; then
-  echo "install-codex: real codex $CODEX_VERSION not found in $REAL_BIN_DIR after pnpm add -g — keeping existing $BIN_DIR/codex" >&2
-  exit 0
+  if [ -n "$CURRENT_VERSION" ] && [ "$("$REAL_BIN_DIR/codex" --version 2>/dev/null | awk '{print $NF}')" = "$CURRENT_VERSION" ]; then
+    echo "install-codex: real codex $CODEX_VERSION not installed — keeping working codex $CURRENT_VERSION" >&2
+  else
+    HAVE_CLI=0
+    echo "install-codex: real codex $CODEX_VERSION not found in $REAL_BIN_DIR after pnpm add -g — keeping existing $BIN_DIR/codex" >&2
+  fi
 fi
 
 # 래퍼 설치: 체크인된 scripts/codex-wrapper.sh에 동기화 스크립트·진짜 CLI의 절대 경로를 박아 복사한다.
-rm -f "$BIN_DIR/codex"
-if sed -e "s|@SYNC_SCRIPT@|$SCRIPT_DIR/codex-auth-sync.sh|" -e "s|@REAL_CODEX@|$REAL_BIN_DIR/codex|" \
-  "$SCRIPT_DIR/codex-wrapper.sh" > "$BIN_DIR/codex" 2>/dev/null; then
-  chmod 755 "$BIN_DIR/codex"
-else
-  echo "install-codex: failed to write codex wrapper to $BIN_DIR" >&2
-  exit 0
-fi
-if [ "$BIN_ON_PATH" = "0" ]; then
-  echo "install-codex: codex installed in $BIN_DIR, which is not on PATH"
+if [ "$HAVE_CLI" = "1" ]; then
+  rm -f "$BIN_DIR/codex"
+  if sed -e "s|@SYNC_SCRIPT@|$SCRIPT_DIR/codex-auth-sync.sh|" -e "s|@REAL_CODEX@|$REAL_BIN_DIR/codex|" \
+    "$SCRIPT_DIR/codex-wrapper.sh" > "$BIN_DIR/codex" 2>/dev/null; then
+    chmod 755 "$BIN_DIR/codex"
+  else
+    echo "install-codex: failed to write codex wrapper to $BIN_DIR" >&2
+    exit 0
+  fi
+  if [ "$BIN_ON_PATH" = "0" ]; then
+    echo "install-codex: codex installed in $BIN_DIR, which is not on PATH"
+  fi
 fi
 
 if [ -n "${CODEX_AUTH_JSON_B64:-}" ]; then
@@ -132,7 +140,9 @@ fi
 bash "$SCRIPT_DIR/codex-auth-sync.sh" pull || true
 bash "$SCRIPT_DIR/codex-auth-sync.sh" push || true
 
-codex login status || true
+if [ "$HAVE_CLI" = "1" ]; then
+  codex login status || true
+fi
 
 echo "install-codex: Codex needs api.openai.com, chatgpt.com and auth.openai.com — they pass through the proxy in Claude Code cloud sessions; if blocked in another environment, add them to that environment's network allowlist"
 

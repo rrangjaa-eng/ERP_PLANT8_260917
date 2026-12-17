@@ -8,6 +8,7 @@ import {
   buildPrompt,
   codexArgs,
   codexEnv,
+  codexModelScript,
   crossCheck,
   envFileSecrets,
   envFileTexts,
@@ -104,7 +105,7 @@ const codexImages = images.map((img, i) => {
   return copy;
 });
 // 모델은 실행 때마다 scripts/codex-model.sh로 조회한다. 조회에 실패해 비면 model 옵션을 넣지 않고 CLI 기본값을 쓴다.
-const codexModel = (spawnSync("bash", ["scripts/codex-model.sh"], {
+const codexModel = (spawnSync("bash", [codexModelScript()], {
   env: codexEnv(process.env),
   stdio: ["ignore", "pipe", "ignore"],
   encoding: "utf8",

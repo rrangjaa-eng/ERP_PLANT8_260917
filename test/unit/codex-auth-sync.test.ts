@@ -401,6 +401,39 @@ exec sleep 300`,
     expect(existsSync(join(s.shared, "refresh.lock"))).toBe(false);
   }, 30000);
 
+  it("래퍼에 SIGINT가 오면 진짜 CLI가 INT를 받는다(자식이 INT 무시로 시작하지 않는다)", async () => {
+    const s = setup();
+    put(s.local, auth("rt-local-0001", new Date().toISOString()));
+    const marker = join(s.root, "int.marker");
+    const ready = join(s.root, "ready");
+    const real = fakeReal(
+      s.root,
+      `trap 'echo got-int > "${marker}"; exit 0' INT
+touch "${ready}"
+while :; do sleep 0.1; done`,
+    );
+    const child = spawn("/bin/bash", [WRAPPER], {
+      env: {
+        NODE_ENV: "test",
+        PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
+        HOME: s.home,
+        CODEX_AUTH_SHARED_DIR: s.shared,
+        CODEX_REAL_BIN: real,
+        CODEX_SYNC_SCRIPT: SYNC,
+      },
+      stdio: "ignore",
+    });
+    const exited = new Promise<number | null>((done) => child.on("exit", (code) => done(code)));
+    const start = Date.now();
+    while (!existsSync(ready) && Date.now() - start < 10000) await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 300));
+    child.kill("SIGINT");
+    const code = await Promise.race([exited, new Promise<string>((r) => setTimeout(() => r("timeout"), 8000))]);
+    if (code === "timeout") child.kill("SIGKILL");
+    expect(existsSync(marker)).toBe(true);
+    expect(code).toBe(130);
+  }, 30000);
+
   it("갱신이 임박했으면(last_refresh 7.5일+) 실행 중 refresh.lock을 잡고 끝나면 푼다", () => {
     const s = setup();
     put(s.local, auth("rt-local-0001", new Date(Date.now() - 9 * 86400_000).toISOString()));

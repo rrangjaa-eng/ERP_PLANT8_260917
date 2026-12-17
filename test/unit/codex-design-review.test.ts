@@ -10,6 +10,7 @@ import {
   buildPrompt,
   codexArgs,
   codexEnv,
+  codexModelScript,
   assertRealPaths,
   countLines,
   crossCheck,
@@ -876,5 +877,19 @@ describe("scripts/codex-design-review.sh 건너뜀 계약", () => {
     const { result } = run(["/admin/people", "--out", join(dir, "CLAUDE.md")]);
     expect(result.status).toBe(2);
     expect(existsSync(join(dir, "CLAUDE.md"))).toBe(false);
+  });
+});
+
+describe("codexModelScript", () => {
+  it("현재 작업 폴더와 상관없이 저장소의 codex-model.sh 절대 경로를 낸다", () => {
+    const original = process.cwd();
+    process.chdir(tmpdir());
+    try {
+      const path = codexModelScript();
+      expect(path).toBe(resolve(original, "scripts/codex-model.sh"));
+      expect(existsSync(path)).toBe(true);
+    } finally {
+      process.chdir(original);
+    }
   });
 });

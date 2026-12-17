@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const VIEWPORTS = [
   { width: 375, height: 800 },
@@ -532,4 +533,9 @@ export function renderReport(input: {
     "",
   );
   return lines.join("\n");
+}
+
+// 모델 조회 스크립트의 절대 경로 — 작업 폴더가 저장소 루트가 아니어도 이 파일 위치 기준으로 찾는다.
+export function codexModelScript(): string {
+  return fileURLToPath(new URL("../codex-model.sh", import.meta.url));
 }

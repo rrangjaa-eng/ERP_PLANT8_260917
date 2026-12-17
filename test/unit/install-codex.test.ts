@@ -124,7 +124,7 @@ describe("scripts/install-codex.sh 래퍼 설치", () => {
 });
 
 describe("scripts/install-codex.sh 진짜 CLI 검증", () => {
-  function runStub(pnpmBody: string, installedVersion?: string) {
+  function runStub(pnpmBody: string, installedVersion?: string, envAuth?: string) {
     const home = mkdtempSync(join(tmpdir(), "install-codex-"));
     const stubs = join(home, "stubs");
     mkdirSync(stubs);
@@ -132,6 +132,9 @@ describe("scripts/install-codex.sh 진짜 CLI 검증", () => {
     mkdirSync(join(home, ".local", "bin"), { recursive: true });
     writeFileSync(join(home, ".local", "bin", "codex"), "OLD-CODEX");
     writeFileSync(join(stubs, "pnpm"), `#!/bin/bash\necho "$*" >> "${home}/pnpm.log"\n${pnpmBody}\n`);
+    // timeout 스텁: 받은 인자를 남기고 시간 제한 값만 떼어 그대로 실행한다.
+    writeFileSync(join(stubs, "timeout"), `#!/bin/sh\necho "$*" >> "${home}/timeout.log"\nshift\nexec "$@"\n`);
+    chmodSync(join(stubs, "timeout"), 0o755);
     chmodSync(join(stubs, "pnpm"), 0o755);
     if (installedVersion !== undefined) {
       const dir = join(home, ".local", "lib", "codex-cli", "bin");
@@ -142,6 +145,7 @@ describe("scripts/install-codex.sh 진짜 CLI 검증", () => {
     const real = join(home, ".local", "lib", "codex-cli", "bin", "codex");
     const result = spawnSync("/bin/bash", [SCRIPT], {
       env: {
+        ...(envAuth === undefined ? {} : { CODEX_AUTH_JSON_B64: Buffer.from(envAuth).toString("base64") }),
         NODE_ENV: "test",
         PATH: `${stubs}:${dirname(process.execPath)}:/usr/bin:/bin`,
         HOME: home,
@@ -195,5 +199,30 @@ describe("scripts/install-codex.sh 진짜 CLI 검증", () => {
   it("최신 조회 결과가 버전 모양이 아니면 무시한다", () => {
     const { home } = runStub('case "$1" in view) echo "ERR! not found" ;; esac', "0.176.0");
     expect(readFileSync(join(home, "pnpm.log"), "utf8")).not.toContain("add");
+  });
+
+  it("pnpm add -g를 timeout 180으로 감싼다", () => {
+    const { home } = runStub('case "$1" in view) echo 0.178.0 ;; esac');
+    expect(readFileSync(join(home, "timeout.log"), "utf8")).toContain("180 pnpm add -g");
+  });
+
+  it("업그레이드 설치가 실패해도 동작하던 옛 CLI를 두고 자격 복원·login status까지 이어 간다", () => {
+    const { result, home, real, output } = runStub(
+      'case "$1" in view) echo 0.178.0 ;; add) exit 1 ;; esac',
+      "0.176.0",
+      auth("rt-env-0001", "2026-09-01T00:00:00Z"),
+    );
+    expect(result.status).toBe(0);
+    expect(refreshOf(join(home, ".codex", "auth.json"))).toBe("rt-env-0001");
+    expect(readFileSync(join(home, ".local", "bin", "codex"), "utf8")).toContain(real);
+    expect(output).toContain("keeping");
+    expect(output).not.toContain("rt-env-0001");
+  });
+
+  it("동작하는 CLI가 전혀 없어도 자격 복원은 한다(래퍼는 옛것을 그대로 둔다)", () => {
+    const { result, home } = runStub("exit 1", undefined, auth("rt-env-0002", "2026-09-01T00:00:00Z"));
+    expect(result.status).toBe(0);
+    expect(refreshOf(join(home, ".codex", "auth.json"))).toBe("rt-env-0002");
+    expect(readFileSync(join(home, ".local", "bin", "codex"), "utf8")).toBe("OLD-CODEX");
   });
 });

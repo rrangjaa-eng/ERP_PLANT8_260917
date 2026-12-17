@@ -15,6 +15,7 @@ import { insertVendor } from "@/repositories/vendors";
 import { addDays, kstToday } from "@/lib/kst-date";
 import { buildQuoteXlsx, HEADER, type TestSheet } from "@/test/support/quote-xlsx";
 
+import { measurePage } from "./helpers/measure";
 // 07.2-14(X2 · UI-SPEC S10) — 견적 엑셀 올리기 화면: 입구 · 시트 고르기 · 결과 줄 · 건너뜀 펼침 · 거절 줄 · 승인 차수 · 폭별 노출 · 표 위 줄 순서(DC-12).
 // 담당 PM(DEFAULT_ROLE_ID — projects 쓰기)이 1280에서 연다. 서버 규칙(파서 · 권리 · 크기)은 단위 · 통합 시험이 잰다.
 
@@ -294,7 +295,7 @@ test.describe("견적 엑셀 올리기 (07.2-14 · S10)", () => {
       await page.setViewportSize({ width, height: 800 });
       await expect(page.getByRole("button", { name: "엑셀 올리기" })).toHaveCount(0);
       await expect(resultLine(page, "엑셀 올림")).toHaveCount(0);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(await measurePage(page, () => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     }
   });
 });

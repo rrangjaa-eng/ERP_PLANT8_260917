@@ -11,6 +11,7 @@ import { SYSTEM_VIEWER, type Viewer } from "@/domain/viewer";
 import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { lotteFixture } from "@/test/fixtures/evidence-import/build";
 import { addLotteCard, clearEvidence, createIntakeRole, registerFile, teamIdByName } from "./helpers/evidence";
+import { measurePage } from "./helpers/measure";
 
 // 06.1-16 캡처 쌍(BASE 36fedd7 · 이 가지) — 같은 시드 · 같은 경로를 375 · 320 · 768 · 1280에서 찍는다. BASE에도 있는 API만 쓴다.
 // 상태 셋: 출발 목록(?state=all&type=card_receipt) · 그 목록에서 연 S8 · Esc 뒤 도착 화면. 사진은 비교 기록용이고 판정은 DOM 실측(CAPTURE_JSON).
@@ -26,7 +27,7 @@ const won = (n: number) => n.toLocaleString("en-US");
 type Measure = { count: number; rects: string[]; url: string; selects: { id: string; value: string; text: string }[]; marked: string[]; title: string; scrollWidth: number; clientWidth: number };
 
 async function measure(page: Page): Promise<Measure> {
-  return page.evaluate(() => {
+  return measurePage(page, () => {
     const roots = [...document.querySelectorAll("#main-content, [role=dialog]")];
     const rects: string[] = [];
     for (const root of roots) {

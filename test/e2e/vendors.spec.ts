@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
+import { measureLocator, visibleBox } from "./helpers/measure";
 import { archiveE2EFieldDefinitions, createE2EFieldDefinition, createE2EVendorEditor, createFixtureUser, uniqueBusinessNo } from "./fixtures";
 import { waitForHydration } from "./leave-org";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
@@ -305,7 +306,7 @@ test.describe("거래처 행 동작 간격 --s-4 (260930-f3l FINDING-001)", () =
 
         // 글자 박스 전제 — 요소 상자 너비와 안 글자 Range 너비의 차 ≤ 0.5.
         for (const action of [edit, hide, remove]) {
-          const delta = await action.evaluate((element) => {
+          const delta = await measureLocator(action, (element) => {
             const range = document.createRange();
             range.selectNodeContents(element);
             const rects = Array.from(range.getClientRects());
@@ -351,8 +352,8 @@ test.describe("거래처 행 동작 간격 --s-4 (260930-f3l FINDING-001)", () =
         row.getByRole("button", { name: "숨기기" }),
         row.getByRole("button", { name: "삭제" }),
       ]) {
-        const box = await action.boundingBox();
-        expect(box!.height).toBeGreaterThanOrEqual(44);
+        const box = await visibleBox(action);
+        expect(box.height).toBeGreaterThanOrEqual(44);
       }
     } finally {
       await cleanup();
@@ -688,7 +689,7 @@ test.describe("거래처 지급 기한 · 동시 수정 (07-20 SC-17)", () => {
       await page.goto("/admin/vendors?new=1");
       const panel = panelOf(page);
       // 패널 열림 모션 중에는 두 상자가 따로 움직여 보인다 — 한 번의 평가로 같은 순간의 두 중심을 잰다.
-      const gap = await panel.locator("#paymentTermDays").evaluate((input) => {
+      const gap = await measureLocator(panel.locator("#paymentTermDays"), (input) => {
         const unit = document.getElementById("paymentTermDays-unit")!;
         const center = (el: Element) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2;
         return Math.abs(center(input) - center(unit));
@@ -714,7 +715,7 @@ test.describe("거래처 지급 기한 · 동시 수정 (07-20 SC-17)", () => {
       const panel = panelOf(page);
       await panel.getByLabel("이름").fill(`${name}-B`);
       const body = panel.locator("#vendor-form > div").first();
-      await body.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      await measureLocator(body, (el) => el.scrollTo(0, el.scrollHeight));
       await panel.getByRole("button", { name: "거래처 저장" }).click();
       const alert = panel.locator("#vendor-form-alert");
       await expect(alert.getByRole("alert")).toContainText("다른 사람이 먼저 수정 · 새로 불러오기");
@@ -741,10 +742,10 @@ test.describe("거래처 지급 기한 · 동시 수정 (07-20 SC-17)", () => {
       await loginAsSysadmin(page);
       await page.goto(`/admin/vendors?editId=${vendor.id}`);
       const panel = panelOf(page);
-      await panel.locator("#vendor-form > div").first().evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      await measureLocator(panel.locator("#vendor-form > div").first(), (el) => el.scrollTo(0, el.scrollHeight));
       await expect(panel.getByRole("button", { name: "거래처 저장" })).toBeInViewport();
       await expect(panel.getByRole("button", { name: /취소/ })).toBeInViewport();
-      const [actionsBottom, panelBottom] = await panel.evaluate((dialog) => {
+      const [actionsBottom, panelBottom] = await measureLocator(panel, (dialog) => {
         const actions = dialog.querySelector("#vendor-form > div:last-child") as HTMLElement;
         return [actions.getBoundingClientRect().bottom, dialog.getBoundingClientRect().bottom];
       });
@@ -987,7 +988,7 @@ test.describe("거래처 검색 · 파일 받기 (07-20 SC-16)", () => {
         await page.setViewportSize({ width, height: 800 });
         await loginAsSysadmin(page);
         const tableTop = (target: import("@playwright/test").Page) =>
-          target.locator("table").evaluate((element) => element.getBoundingClientRect().top);
+          measureLocator(target.locator("table"), (element) => element.getBoundingClientRect().top);
 
         const ssr = await page.context().newPage();
         await ssr.setViewportSize({ width, height: 800 });
@@ -1328,7 +1329,7 @@ test.describe("거래처 패널 select 줄 간격 · 등록 계좌 권한 (07-20
 
   // 칸 줄(라벨의 부모) 아래 끝 → 폼에서 다음 라벨 위 끝. 패널 열림 모션 중에도 같은 순간을 재도록 한 번의 평가로 잰다.
   async function gapsBelow(page: import("@playwright/test").Page, ids: string[]): Promise<Record<string, number>> {
-    return page.locator("#vendor-form").evaluate((form, wanted) => {
+    return measureLocator(page.locator("#vendor-form"), (form, wanted) => {
       const labels = [...form.querySelectorAll("label[for]")];
       const out: Record<string, number> = {};
       for (const id of wanted) {

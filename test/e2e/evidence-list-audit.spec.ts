@@ -32,6 +32,7 @@ import {
   uploadFixtures,
   waitForServerAction,
 } from "./helpers/evidence";
+import { visibleBox, measureAll, measureLocator, measurePage } from "./helpers/measure";
 
 // 06.1-05 Task 4 ② — 독립 DOM 감사(실행자가 아닌 별도 에이전트). 판정은 CI=true 프로덕션 빌드의 DOM 실측값으로만 한다(스크린샷 육안 금지).
 // 자격 둘: 등록 계급(evidence.intake 쓰기 — 이 화면을 쓰는 사람)과 기획 PM · 팀장(권한 없음 — 404가 판정 대상). 「없다」는 그 권한을 가진 자격으로만 잰다.
@@ -133,7 +134,7 @@ async function goto(page: Page, width: number, url: string): Promise<number | un
 }
 
 async function docOverflow(page: Page): Promise<{ scrollWidth: number; clientWidth: number }> {
-  return page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
+  return measurePage(page, () => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
 }
 
 // 토큰 식(`var(--x)`)을 같은 부모 안의 같은 태그 탐침에 걸어 그 자리의 computed 값을 얻고, 실제 요소 computed 값과 견준다.
@@ -189,7 +190,7 @@ async function classAudit(page: Page, name: string, width: number, url: string, 
 
 // 한 요소 안 글자가 몇 줄로 그려졌나(Range 사각형의 서로 다른 top 수).
 async function textLines(target: Locator): Promise<number> {
-  return target.evaluate((element) => {
+  return measureLocator(target, (element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
     const tops = new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top)));
@@ -328,12 +329,12 @@ test("① intake × 6폭 × 기본 · state=all · state=all&batch — 머리글
       record("격자(role=grid) 수", width, role, url, grid, editable ? 1 : 0, grid === (editable ? 1 : 0));
 
       // 필터 select 높이 · 폰 첫 줄
-      const boxes = await Promise.all((["상태", "종류", "기간"] as const).map((name) => filterSelect(page, name).boundingBox()));
-      const heights = boxes.map((box) => Math.round((box?.height ?? 0) * 10) / 10);
+      const boxes = await Promise.all((["상태", "종류", "기간"] as const).map((name) => visibleBox(filterSelect(page, name))));
+      const heights = boxes.map((box) => Math.round(box.height * 10) / 10);
       if (phone) {
         // SYSTEM §3 터치 목표 — 폼 입력은 40(시트 · 고정 줄 밖). 플랜 문구 「≥ 44」는 SYSTEM에 없다(디자인 검토 P2 · 사용자 카드로 정정).
         record("폰 필터 select 높이 = 40 (SYSTEM §3 폼 입력)", width, role, url, heights, "각 40", heights.every((height) => height === 40));
-        const tops = await page.locator("main select[id^='evidence-filter-']").evaluateAll((elements) => elements.map((element) => (element.parentElement as HTMLElement).offsetTop));
+        const tops = await measureAll(page.locator("main select[id^='evidence-filter-']"), (elements) => elements.map((element) => (element.parentElement as HTMLElement).offsetTop));
         const alone = tops[0] !== undefined && tops[1] !== undefined && tops[2] !== undefined && tops[1] > tops[0] && tops[2] > tops[0];
         record("폰 필터 줄 첫 줄 = 상태 select 홀로(offsetTop)", width, role, url, tops, "상태 < 종류 · 기간", alone);
       } else {
@@ -381,7 +382,7 @@ test("① intake × 6폭 × 기본 · state=all · state=all&batch — 머리글
         let multiLine = 0;
         for (let index = 0; index < cellCount; index++) {
           const cell = actionCells.nth(index);
-          const tops = await cell.locator("button, a").evaluateAll((elements) => elements.map((element) => (element as HTMLElement).offsetTop));
+          const tops = await measureAll(cell.locator("button, a"), (elements) => elements.map((element) => (element as HTMLElement).offsetTop));
           // 글자 span만 잰다 — 버튼 안 빈 pendingSlot 칸(…자리)은 글자 줄이 아니다.
           const lines = await textLines(cell.locator("button > span").first());
           if (new Set(tops).size > 1 || lines > 1) multiLine++;
@@ -393,11 +394,11 @@ test("① intake × 6폭 × 기본 · state=all · state=all&batch — 머리글
       const long = evidenceTable(page).locator(`[title="${LONG_MERCHANT}"]`);
       if ((await long.count()) > 0) {
         const short = evidenceTable(page).locator('[title="가맹점가"]').first();
-        const [longBox, shortBox] = await Promise.all([long.first().boundingBox(), short.boundingBox()]);
+        const [longBox, shortBox] = await Promise.all([visibleBox(long.first()), visibleBox(short)]);
         const longLines = await textLines(long.first());
-        const truncated = await long.first().evaluate((element) => element.scrollWidth > element.clientWidth);
+        const truncated = await measureLocator(long.first(), (element) => element.scrollWidth > element.clientWidth);
         record("60자 거래처 글자 줄 수", width, role, url, longLines, 1, longLines === 1);
-        record("60자 거래처 높이 = 짧은 거래처 높이", width, role, url, `${longBox?.height}/${shortBox?.height}`, "같음", longBox?.height === shortBox?.height);
+        record("60자 거래처 높이 = 짧은 거래처 높이", width, role, url, `${longBox.height}/${shortBox.height}`, "같음", longBox.height === shortBox.height);
         record("60자 거래처 title 전문 · 말줄임", width, role, url, `title ${LONG_MERCHANT.length}자 · scrollWidth>clientWidth ${truncated}`, "title 60자 · 말줄임", truncated);
       } else if (!url.includes("state=all") || url.includes("batch")) {
         record("60자 거래처 줄 존재", width, role, url, "DOM 0", "1", url === "/expenses/evidence" ? null : false);
@@ -430,7 +431,7 @@ test("① intake × 6폭 × 기본 · state=all · state=all&batch — 머리글
       if (phone) {
         // SYSTEM §7-3 폰 — 합계 행의 부제(줄 수 · 공급가 · 세액)는 숨기고 합계 금액만 한 줄(디자인 검토 H3).
         const phoneFoot = /^합계 ([\d,-]+)$/.exec(footText.trim());
-        const footLines = await evidenceTable(page).locator("tfoot td").evaluate((cell) => {
+        const footLines = await measureLocator(evidenceTable(page).locator("tfoot td"), (cell) => {
           const range = document.createRange();
           range.selectNodeContents(cell);
           return new Set(Array.from(range.getClientRects()).map((rect) => Math.round(rect.top))).size;
@@ -502,7 +503,7 @@ test("② intake 1280 · 1024 — 결과 행 조각 · 0 조각 없음 · 80자 
     record("결과 행 글자", width, role, url, text, "`{파일} · 롯데카드 매입내역` · 등록 4 · 확인 필요 1 · 카드 미등록 1", text.includes("롯데카드 매입내역") && /등록 4/.test(text) && /확인 필요 1/.test(text) && /카드 미등록 1/.test(text));
     const zeroPieces = (text.match(/(등록|확인 필요|이미 등록|상쇄|카드 미등록|거래처 생성|되살림|이름 다름) 0/g) ?? []).length;
     record("0인 조각 글자 수", width, role, url, zeroPieces, 0, zeroPieces === 0);
-    const resultOverflow = await resultRow(page).evaluate((element) => ({ sw: element.scrollWidth, cw: element.clientWidth }));
+    const resultOverflow = await measureLocator(resultRow(page), (element) => ({ sw: element.scrollWidth, cw: element.clientWidth }));
     const doc = await docOverflow(page);
     const titleLines = await textLines(resultRow(page).locator("span").first());
     record("80자 파일 이름 결과 행 넘침", width, role, url, `행 ${resultOverflow.sw}/${resultOverflow.cw} · 문서 ${doc.scrollWidth}/${doc.clientWidth} · 제목 ${titleLines}줄`, "scrollWidth <= clientWidth(행 · 문서)", resultOverflow.sw <= resultOverflow.cw && doc.scrollWidth <= doc.clientWidth);
@@ -764,7 +765,7 @@ test("⑥ intake 1280 · 375 — 사람이 바꾼 칸 → 떠났다 돌아오면
     // 부모 .restoreBanner가 flex라 자식 inline-flex는 CSS 규칙대로 flex로 blockify된다 — computed `flex`가 선언 `inline-flex`의 결과다.
     await classAudit(page, "restoreActions", width, url, [["column-gap", "var(--s-2)"]], { display: "flex", "flex-wrap": "nowrap" });
     await classAudit(page, "restoreAction", width, url, [["color", "var(--text-link)"], ["font-size", "var(--text-aux)"], ["font-weight", "var(--fw-medium)"]], { "text-decoration-line": "underline" });
-    const boxes = await moduleClass(page, "restoreAction").evaluateAll((elements) => elements.map((element) => ({ w: Math.round(element.getBoundingClientRect().width), h: Math.round(element.getBoundingClientRect().height) })));
+    const boxes = await measureAll(moduleClass(page, "restoreAction"), (elements) => elements.map((element) => ({ w: Math.round(element.getBoundingClientRect().width), h: Math.round(element.getBoundingClientRect().height) })));
     if (width < 700) record("폰 복원 · 버림 버튼 ≥ 44×44", width, role, url, boxes, "각 ≥ 44×44", boxes.length === 2 && boxes.every((box) => box.w >= 44 && box.h >= 44));
     else record("복원 · 버림 버튼 크기(참고)", width, role, url, boxes, "—", null);
   }
@@ -785,15 +786,15 @@ test("⑦ intake 375 · 320 — 행 탭 칸 · 시트 닫기 · 시트 줄 ≥ 4
   for (const width of [375, 320] as const) {
     await goto(page, width, url);
     const tap = evidenceTable(page).getByRole("button", { name: /상세 보기$/ }).first();
-    const tapBox = await tap.boundingBox();
-    record("폰 행 탭 칸 ≥ 44×44", width, role, url, `${Math.round(tapBox?.width ?? 0)}×${Math.round(tapBox?.height ?? 0)}`, "≥ 44×44", (tapBox?.width ?? 0) >= 44 && (tapBox?.height ?? 0) >= 44);
+    const tapBox = await visibleBox(tap);
+    record("폰 행 탭 칸 ≥ 44×44", width, role, url, `${Math.round(tapBox.width)}×${Math.round(tapBox.height)}`, "≥ 44×44", tapBox.width >= 44 && tapBox.height >= 44);
     await tap.click();
     const sheet = page.locator("dialog[open]");
     await expect(sheet).toBeVisible();
     const close = sheet.getByRole("button", { name: "닫기" });
-    const closeBox = await close.boundingBox();
-    record("RowSheet 닫기 ≥ 44×44", width, role, url, `${Math.round(closeBox?.width ?? 0)}×${Math.round(closeBox?.height ?? 0)}`, "≥ 44×44", (closeBox?.width ?? 0) >= 44 && (closeBox?.height ?? 0) >= 44);
-    const rows = await sheet.locator("dt").evaluateAll((elements) => elements.map((element) => {
+    const closeBox = await visibleBox(close);
+    record("RowSheet 닫기 ≥ 44×44", width, role, url, `${Math.round(closeBox.width)}×${Math.round(closeBox.height)}`, "≥ 44×44", closeBox.width >= 44 && closeBox.height >= 44);
+    const rows = await measureAll(sheet.locator("dt"), (elements) => elements.map((element) => {
       const row = (element.parentElement?.tagName === "DIV" ? element.parentElement : element) as HTMLElement;
       return Math.round(row.getBoundingClientRect().height);
     }));
@@ -821,9 +822,9 @@ test("⑦ intake 375 · 320 — 행 탭 칸 · 시트 닫기 · 시트 줄 ≥ 4
       const text = (await empty.innerText()).replace(/\s+/g, " ").trim();
       record("빈 상태 글자", width, role, emptyUrl, text, `${message} ${action}`, text === `${message} ${action}`);
       const button = empty.getByRole("link", { name: action });
-      const box = await button.boundingBox();
-      if (width < 700) record("폰 ListEmpty 버튼 ≥ 44×44", width, role, emptyUrl, `${Math.round(box?.width ?? 0)}×${Math.round(box?.height ?? 0)}`, "≥ 44×44", (box?.width ?? 0) >= 44 && (box?.height ?? 0) >= 44);
-      else record("ListEmpty 버튼 크기(참고)", width, role, emptyUrl, `${Math.round(box?.width ?? 0)}×${Math.round(box?.height ?? 0)}`, "—", null);
+      const box = await visibleBox(button);
+      if (width < 700) record("폰 ListEmpty 버튼 ≥ 44×44", width, role, emptyUrl, `${Math.round(box.width)}×${Math.round(box.height)}`, "≥ 44×44", box.width >= 44 && box.height >= 44);
+      else record("ListEmpty 버튼 크기(참고)", width, role, emptyUrl, `${Math.round(box.width)}×${Math.round(box.height)}`, "—", null);
       const primaries = await primaryButtons(page).count();
       record("빈 상태 1차 DOM 수", width, role, emptyUrl, primaries, 0, primaries === 0);
       const overflow = await docOverflow(page);
@@ -857,7 +858,7 @@ test("⑧ intake 6폭 — 101줄 2쪽: 페이지 줄 범위 글자 · 이전/다
       const primary = (await primaryButtons(page).innerText()).replace(/\s+/g, " ");
       record("1차 N = 필터 결과 전체 제안 수", width, role, url, primary, "공개 범위 저장 101", /공개 범위 저장 101/.test(primary));
     }
-    const links = await nav.getByRole("link").evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().height)));
+    const links = await measureAll(nav.getByRole("link"), (elements) => elements.map((element) => Math.round(element.getBoundingClientRect().height)));
     if (width < 700) record("폰 페이지 줄 링크 높이 ≥ 44", width, role, url, links, "각 ≥ 44", links.every((height) => height >= 44));
     const overflow = await docOverflow(page);
     record("넘침", width, role, url, `${overflow.scrollWidth}/${overflow.clientWidth}`, "<=", overflow.scrollWidth <= overflow.clientWidth);
@@ -889,7 +890,7 @@ test("⑨ intake 6폭 — /expenses 필터 줄 끝 `증빙 {N}`(N = 할 일 줄 
       const ordered = await precedesAll([["필터 폼 첫 칸", form.locator("select, input").first()], ["진입 링크", link]]);
       record("진입 링크 = 필터 줄 끝(폼 안 · 필터 뒤)", width, role, url, `폼 안 ${inside} · ${ordered.order.join(" → ")}`, "폼 안 true · 필터 → 링크", inside && ordered.ok);
     }
-    const box = count > 0 ? await link.first().boundingBox() : null;
+    const box = count > 0 ? await visibleBox(link.first()) : null;
     if (width < 700) record("폰 진입 링크 ≥ 44 높이", width, role, url, `${Math.round(box?.width ?? 0)}×${Math.round(box?.height ?? 0)}`, "높이 ≥ 44", (box?.height ?? 0) >= 44);
     const overflow = await docOverflow(page);
     record("/expenses 넘침", width, role, url, `${overflow.scrollWidth}/${overflow.clientWidth}`, "<=", overflow.scrollWidth <= overflow.clientWidth);
@@ -949,7 +950,7 @@ async function rowIndexByName(page: Page, name: string): Promise<number> {
 
 // 글자(Range) 폭 — 칸 폭이 머리글 · 가장 넓은 값 중 큰 쪽에 맞는지(3회차 R3-3) 잴 때 쓴다.
 async function textWidth(target: Locator): Promise<number> {
-  return target.evaluate((element) => {
+  return measureLocator(target, (element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
     return range.getBoundingClientRect().width;
@@ -995,12 +996,12 @@ test("⑪ intake 1280 · 1024 · 768 · 700 — 며칠째 열: 날짜 바로 뒤
     const valueWidth = await textWidth(old.locator("span").first());
     const headerWidth = await textWidth(header);
     const pad = await old.evaluate((element) => parseFloat(getComputedStyle(element).paddingLeft) + parseFloat(getComputedStyle(element).paddingRight));
-    const cellWidth = (await old.boundingBox())?.width ?? 0;
+    const cellWidth = (await visibleBox(old)).width;
     record("며칠째 칸 폭 ≥ max(머리글, 값) + padding", width, role, url, `칸 ${cellWidth.toFixed(1)} · 머리글 ${headerWidth.toFixed(1)} · 값 ${valueWidth.toFixed(1)} · padding ${pad}`, "칸 ≥ max + padding", cellWidth + 0.5 >= Math.max(headerWidth, valueWidth) + pad);
 
     // 거래처 칸 하한 — `.counterpartyCell` min-width가 9em px로 실제 걸렸다(auto · 0px이면 실패).
     const counterparty = moduleClass(page, "counterpartyCell").first();
-    const minWidth = await counterparty.evaluate((element) => {
+    const minWidth = await measureLocator(counterparty, (element) => {
       const probe = document.createElement("div");
       probe.style.minWidth = "9em";
       element.appendChild(probe);
@@ -1262,7 +1263,7 @@ test("W13 증빙 파일 받기 — 단추 글자 한 줄 · 단추 안 (1024 · 
       await goto(page, width, `/expenses/evidence?state=all&batch=${batchId}`);
       const button = page.getByRole("button", { name: "파일 받기" });
       await expect(button).toHaveAttribute("aria-disabled", "true");
-      const label = await button.evaluate((node) => {
+      const label = await measureLocator(button, (node) => {
         const tops = new Set<number>();
         const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
         for (let text = walker.nextNode(); text; text = walker.nextNode()) {

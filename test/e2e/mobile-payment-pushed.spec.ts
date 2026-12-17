@@ -2,10 +2,10 @@ import { test, expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { projects, vendors } from "@/db/schema";
-import { payWeekIndex, resolvePaySchedule } from "@/domain/payments/pay-schedule";
 import { loginPage } from "./leave-org";
 import { setupExpenseE2E, archiveTempRoles } from "./expense-fixture";
-import { addDays, payTargetsUrl, makeTeamPayer, payCalendar, pushedDoc, submittedDoc, targetsGrid } from "./pay-schedule-e2e";
+import { approvingDoc, payTargetsUrl, makeTeamPayer, payCalendar, pushedDoc, targetsGrid } from "./pay-schedule-e2e";
+import { measureLocator } from "./helpers/measure";
 
 // 07-16 Task 1(K5): 폰 375 — 밀린 건의 `마감 지나 밀림`은 그 행 P2 접힌 줄의 첫 요소이고 행은 두 줄(주 행 + 접힌 줄)이다.
 // PC의 제목 아래 2행은 폰에서 숨는다(같은 말을 두 번 보이지 않는다 — SYSTEM §7-3 폰 전략).
@@ -26,7 +26,7 @@ test("폰 375 — `마감 지나 밀림`이 P2 접힌 줄 맨 앞 · 행 두 줄
   await expect(table).toBeVisible();
   const rowGroup = table.locator("tbody").filter({ has: page.getByRole("link", { name: itemName }) });
   await expect(rowGroup).toHaveCount(1);
-  const shape = await rowGroup.evaluate((tbody) => {
+  const shape = await measureLocator(rowGroup, (tbody) => {
     const visible = [...tbody.querySelectorAll(":scope > tr")].filter((tr) => tr instanceof HTMLElement && tr.offsetParent !== null);
     const collapsed = visible.at(-1)?.querySelector("td");
     const first = collapsed?.querySelector("[data-cell-text] > div > span");
@@ -58,13 +58,9 @@ test("폰 375 · 320 — 결재 중 행은 제목 한 줄 말줄임 · 빈 접�
   const cal = await payCalendar();
   const fx = await setupExpenseE2E();
   const payer = await makeTeamPayer(fx);
-  const issuedOn = addDays(cal.today, 7 - cal.cfg.termDays);
-  const approving = resolvePaySchedule({ baseDate: issuedOn, termDays: cal.cfg.termDays, manualDate: null, approvedAt: null, now: new Date(), lookup: cal.lookup, cfg: cal.cfg });
-  const week = payWeekIndex(approving.payDate, cal.today);
-  test.skip(week !== 0 && week !== 1, "결재 중 건이 이번 주 · 다음 주 밖");
   const longName = `${fx.projectName} 2026 하반기 브랜드 체험 팝업스토어 현장 운영 및 철수`;
   await db.update(projects).set({ name: longName }).where(eq(projects.id, fx.projectId));
-  await submittedDoc(fx, "phone", issuedOn);
+  await approvingDoc(fx, "phone", cal);
   await pushedDoc(fx, "tracer", payer, cal);
   const itemName = fx.lines.phone.itemName;
 
@@ -75,7 +71,7 @@ test("폰 375 · 320 — 결재 중 행은 제목 한 줄 말줄임 · 빈 접�
     await expect(table).toBeVisible();
     const rowGroup = table.locator("tbody").filter({ hasText: itemName });
     await expect(rowGroup).toHaveCount(1);
-    const shape = await rowGroup.evaluate((tbody, name) => {
+    const shape = await measureLocator(rowGroup, (tbody, name) => {
       const visible = [...tbody.querySelectorAll(":scope > tr")].filter((tr) => tr instanceof HTMLElement && tr.offsetParent !== null);
       const title = [...tbody.querySelectorAll("span")].find((span) => span.children.length === 0 && span.textContent?.includes(name));
       const style = title ? getComputedStyle(title) : null;
@@ -113,7 +109,7 @@ test("폰 375 · 320 — 확인 전 거래처 + 밀림 행은 접힌 줄에 계�
     await expect(table).toBeVisible();
     const rowGroup = table.locator("tbody").filter({ has: page.getByRole("link", { name: itemName }) });
     await expect(rowGroup).toHaveCount(1);
-    const shape = await rowGroup.evaluate((tbody) => {
+    const shape = await measureLocator(rowGroup, (tbody) => {
       const visible = [...tbody.querySelectorAll(":scope > tr")].filter((tr) => tr instanceof HTMLElement && tr.offsetParent !== null);
       const collapsed = visible.at(-1)?.querySelector("td") as HTMLElement | undefined;
       const style = collapsed ? getComputedStyle(collapsed) : null;

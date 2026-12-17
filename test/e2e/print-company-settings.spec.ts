@@ -7,6 +7,7 @@ import { createFixtureUser } from "./fixtures";
 import { setupExpenseE2E, submitLineExpense, type ExpenseE2E } from "./expense-fixture";
 import { loginPage } from "./leave-org";
 
+import { measureLocator } from "./helpers/measure";
 // 07.4-01 D-7405 · D-7406 — 설정 「회사 정보」 다섯 키(회사명 · 주소 · 사업자번호 · 대표자 · 전화)가 형식 · 길이 오류를 화면에 그 문장으로 막고,
 // 종이 머리는 빈 항목만 이름째 빼며 회사명이 비면 워드마크 자리에 「PLANT8」을 찍는다. 공용 설정 행을 바꾸므로 desktop-settings 한 워커에서만 돈다
 // (playwright.config.ts DESKTOP_SETTINGS_SPECS) — 값은 끝나면 원래대로 되돌린다.
@@ -133,7 +134,7 @@ test("전부 비우면 워드마크 자리에 「PLANT8」, 출력 줄은 그대
     await expect(header.getByText(/^출력 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)).toHaveCount(1);
     await expect(header.locator("p")).toHaveCount(0);
     // 빈 요소가 틈을 만들지 않는다 — 머리 높이가 A줄 높이와 같다.
-    const heights = await header.evaluate((el) => ({ header: el.getBoundingClientRect().height, top: (el.firstElementChild as HTMLElement).getBoundingClientRect().height }));
+    const heights = await measureLocator(header, (el) => ({ header: el.getBoundingClientRect().height, top: (el.firstElementChild as HTMLElement).getBoundingClientRect().height }));
     expect(Math.abs(heights.header - heights.top)).toBeLessThanOrEqual(1);
   } finally {
     await paper.context().close();

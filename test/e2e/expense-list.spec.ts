@@ -18,6 +18,7 @@ import { orgUnitIdByName } from "../integration/approvals-fixtures";
 import { submitReadyDraft, testVendorAccount } from "../integration/fixtures/expenses";
 import { loginPage, makePerson, setupLeaveOrg, waitForHydration } from "./leave-org";
 import { setupExpenseE2E, type ExpenseE2E } from "./expense-fixture";
+import { measureLocator, measurePage } from "./helpers/measure";
 
 // 05-08(EXP-08 · UI-SPEC S8): 지출결의 목록 `/expenses` — 팀장이 팀원의 프로젝트 미연결 팀 비용을 2행 `프로젝트 미연결 · {종류}`로 본다.
 // 판정은 DOM 실측(글자 · 링크)이다. 문서는 도메인 함수로 만든다(증빙은 메모리 가짜 저장소 — 제출 게이트 ⑧만 통과시킨다).
@@ -188,7 +189,7 @@ test.describe("보기 · 빈 상태 · 폭", () => {
     await submittedTeamCost(fx.pm.viewer, `폭-${randomUUID().slice(0, 4)}`);
     const page = await loginPage(browser, baseURL, fx.lead);
     const visibleHeaders = () => page.locator("main table thead th:visible").allInnerTexts();
-    const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+    const noOverflow = () => measurePage(page, () => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/expenses");
@@ -362,7 +363,7 @@ test.describe("목록 검색 (06.5 D-6508)", () => {
       const form = page.getByRole("form", { name: "지출결의 보기" });
       const search = form.getByRole("textbox", { name: "검색" });
       await expect(search).toBeVisible();
-      const measure = await form.evaluate((element) => {
+      const measure = await measureLocator(form, (element) => {
         const input = element.querySelector<HTMLInputElement>('input[name="q"]');
         const formBox = element.getBoundingClientRect();
         const inputBox = input?.getBoundingClientRect();
@@ -389,7 +390,7 @@ test.describe("목록 팀 · 월 · 내 것만 (07.1-09 W11)", () => {
 
   // 필터 칸 다섯의 래퍼 아래 변(flex-end 정렬이라 한 줄이면 같다 — 래퍼 높이는 칸 종류마다 달라 위 변은 다르다)과 이름 순서.
   async function filterLine(page: Page) {
-    return filterForm(page).evaluate((form) => {
+    return measureLocator(filterForm(page), (form) => {
       const controls = Array.from(form.querySelectorAll<HTMLElement>("input[name], select[name]"));
       return controls.map((control) => ({ name: control.getAttribute("name") ?? "", bottom: Math.round((control.closest("div")?.getBoundingClientRect().bottom ?? 0) * 10) / 10 }));
     });
@@ -566,7 +567,7 @@ test.describe("목록 종결 숨김 (07.2-11 S22)", () => {
       const totals = page.getByRole("region", { name: "합계" });
       const excluded = totals.getByText("종결 2건 제외", { exact: true });
       await expect(excluded).toBeVisible();
-      const measure = await page.evaluate(() => {
+      const measure = await measurePage(page, () => {
         const label = document.querySelector("#expense-filter-closed")?.closest("label")?.getBoundingClientRect();
         const amount = document.querySelector('section[aria-label="합계"] p:nth-of-type(2)')?.getBoundingClientRect();
         const fragment = Array.from(document.querySelectorAll('section[aria-label="합계"] p')).find((node) => node.textContent === "종결 2건 제외")?.getBoundingClientRect();

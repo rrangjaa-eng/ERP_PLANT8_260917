@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { codeItems, projects } from "@/db/schema";
@@ -642,8 +643,7 @@ test.describe("상태 모달 → 기간 칸 · 폰 부제 순서 (04-44, PROJ-04
       const tops: Record<string, number> = {};
       for (const [key, locator] of Object.entries(items)) {
         await expect(locator).toBeVisible();
-        const box = await locator.boundingBox();
-        if (!box) throw new Error(`${key} 항목이 보이지 않습니다`);
+        const box = await visibleBox(locator);
         tops[key] = box.y;
       }
       return tops;

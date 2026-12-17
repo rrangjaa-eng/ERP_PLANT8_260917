@@ -16,6 +16,7 @@ import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { addDays, kstToday } from "@/lib/kst-date";
 import { saveProjectLedger } from "@/domain/projects/ledger";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
+import { measureLocator, measurePage } from "./helpers/measure";
 
 // 06-18(S16 · D-610) — 발행 요청: PM이 `발행 요청 추가` → 일괄 저장 → `신청됨`, 매출 기록 권한자가 `발행 줄로` → 일괄 저장 → `발행됨` + 2행.
 // 글자 · 색 기대는 리터럴 대신 계산된 역할 토큰 값과 비교한다.
@@ -263,7 +264,7 @@ test.describe("발행 요청 — S16 상태 마감 (06-18 Task 3)", () => {
 
     const memo = requestTable(page).locator("span[title]", { hasText: "긴메모" }).locator("visible=true");
     await expect(memo).toHaveAttribute("title", long);
-    const metrics = await memo.evaluate((node) => {
+    const metrics = await measureLocator(memo, (node) => {
       const style = getComputedStyle(node);
       return { clamp: style.getPropertyValue("-webkit-line-clamp"), clientHeight: node.clientHeight, scrollHeight: node.scrollHeight, lineHeight: parseFloat(style.lineHeight) };
     });
@@ -282,14 +283,14 @@ test.describe("발행 요청 — S16 상태 마감 (06-18 Task 3)", () => {
       const memo = requestTable(page).locator("span[title]", { hasText: "긴메모" }).locator("visible=true");
       await expect(memo).toHaveCount(1);
       await expect(memo).toHaveAttribute("title", long);
-      const metrics = await memo.evaluate((node) => {
+      const metrics = await measureLocator(memo, (node) => {
         const style = getComputedStyle(node);
         return { clamp: style.getPropertyValue("-webkit-line-clamp"), clientHeight: node.clientHeight, scrollHeight: node.scrollHeight, lineHeight: parseFloat(style.lineHeight) };
       });
       expect(metrics.clamp, `${width}px`).toBe("2");
       expect(metrics.scrollHeight, `${width}px`).toBeGreaterThan(metrics.clientHeight);
       expect(metrics.clientHeight, `${width}px`).toBeLessThanOrEqual(metrics.lineHeight * 2 + 1);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}px`).toBe(width);
+      expect(await measurePage(page, () => document.documentElement.scrollWidth), `${width}px`).toBe(width);
       await context.close();
     }
   });
@@ -564,12 +565,12 @@ test.describe("발행 요청 — 06-21 DOM 감사 반영", () => {
       const list = page.locator("table", { has: page.locator("caption", { hasText: /^발행 요청$/ }) });
       const memo = list.locator(`[title="${long}"]`).locator("visible=true");
       await expect(memo, `${width}px`).toHaveCount(1);
-      const clipped = await memo.evaluate((node) => {
+      const clipped = await measureLocator(memo, (node) => {
         const clip = [node, ...Array.from(node.querySelectorAll<HTMLElement>("*"))].find((element) => getComputedStyle(element).textOverflow === "ellipsis");
         return clip ? clip.scrollWidth > clip.clientWidth : false;
       });
       expect(clipped, `${width}px 메모 말줄임`).toBe(true);
-      const overflow = await page.evaluate(() => ({
+      const overflow = await measurePage(page, () => ({
         doc: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         table: Math.max(...Array.from(document.querySelectorAll("main table")).map((table) => table.scrollWidth - (table.parentElement?.clientWidth ?? 0))),
       }));

@@ -20,6 +20,7 @@ import { insertLinkFixture, setRecordVisibilityFixture } from "@/test/integratio
 import { measurePhoneRows } from "./helpers/phone-rows";
 import { addBcCard, addLotteCard, clearEvidence, createIntakeRole, EVIDENCE_COL, evidenceCell, evidenceRows, focusGridCell, registerFile, teamIdByName, uploadFixture } from "./helpers/evidence";
 import { waitForHydration } from "./leave-org";
+import { visibleBox, measureAll, measureLocator, measurePage } from "./helpers/measure";
 
 // 06.1-09 Task 4 독립 DOM 감사(실행자가 아닌 별도 에이전트). 판정은 CI=true 프로덕션 빌드의 DOM 실측값으로만 한다(스크린샷 육안 금지).
 // 자격(실제 권한 · 관리자 아님): 경영관리(intake + cards.proxy + expenses.payments + 보임 card_usage.value · amount) · intake만 · 카드 사용을 등록한 사람(role-pm 기획1팀) ·
@@ -39,13 +40,13 @@ function record(item: string, width: number | string, role: string, url: string,
 }
 
 async function box(locator: Locator): Promise<{ w: number; h: number } | null> {
-  const b = await locator.boundingBox().catch(() => null);
+  const b = await visibleBox(locator).catch(() => null);
   return b ? { w: Math.round(b.width), h: Math.round(b.height) } : null;
 }
 const big = (b: { w: number; h: number } | null) => !!b && b.w >= 44 && b.h >= 44;
 
 async function docOverflow(page: Page): Promise<[number, number]> {
-  return page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth] as [number, number]);
+  return measurePage(page, () => [document.documentElement.scrollWidth, document.documentElement.clientWidth] as [number, number]);
 }
 
 async function tokenColor(page: Page, token: string): Promise<string> {
@@ -199,7 +200,7 @@ test("S1 결과 행 — 조각 글자 · 0 조각 부재 · 링크 href · 넘�
     const row = resultRow(page);
     await expect(row).toContainText("등록 3", { timeout: 30_000 });
     const url = "/expenses/evidence(S1)";
-    const facts = await row.evaluate((li) => ({
+    const facts = await measureLocator(row, (li) => ({
       text: (li.textContent ?? "").replace(/\s+/g, " ").trim(),
       links: [...li.querySelectorAll("a")].map((a) => {
         const num = a.querySelector("[data-kind]");
@@ -263,7 +264,7 @@ test("S2 행 행동 배타 · 전부 막힘 이유 글자 · `대리 등록` hre
     // 행 행동 열은 편집 폭(≥1024 — useEditableWidth)에서만 있다. 서버 스냅숏은 PC라 수화 뒤 한 번 바뀐다 — 그 뒤 안정된 DOM을 잰다.
     if (EDIT) await expect.poll(() => page.getByRole("link", { name: "대리 등록", exact: true }).count(), { timeout: 10_000 }).toBeGreaterThan(0).catch(() => undefined);
     else await expect.poll(() => page.getByRole("link", { name: "대리 등록", exact: true }).count(), { timeout: 10_000 }).toBe(0).catch(() => undefined);
-    const rows = await evidenceRows(page).evaluateAll((trs, ids) => {
+    const rows = await measureAll(evidenceRows(page), (trs, ids) => {
       return trs.map((tr) => {
         const links = [...tr.querySelectorAll("a")].filter((a) => (a.textContent ?? "").trim() === "대리 등록");
         const attach = [...tr.querySelectorAll("button")].filter((b) => (b.textContent ?? "").trim() === "붙이기");
@@ -348,7 +349,7 @@ test("S2 행 행동 배타 · 전부 막힘 이유 글자 · `대리 등록` hre
     record("S8 패널 응답", width, "경영관리", s8url, response?.status() ?? null, 200, response?.status() === 200);
     const sheet = page.getByRole("dialog", { name: "카드 사용 등록" });
     await expect(sheet).toBeVisible();
-    const facts = await sheet.evaluate((root) => {
+    const facts = await measureLocator(sheet, (root) => {
       const rows = [...root.querySelectorAll("[data-ui='field-row']")].map((r) => {
         const label = (r.querySelector("span, label")?.textContent ?? "").trim();
         const inputs = r.querySelectorAll("input:not([type=hidden]):not([type=radio]), select, textarea, [role=combobox]").length;
@@ -382,7 +383,7 @@ test("S2 행 행동 배타 · 전부 막힘 이유 글자 · `대리 등록` hre
     await expect(page).toHaveURL(/\/expenses\/evidence\?state=unmatched&registered=[0-9a-f-]{36}$/, { timeout: 20_000 });
     const toast = page.getByRole("status").filter({ hasText: /^카드 사용 등록 · / });
     await expect(toast).toBeVisible();
-    const t = await toast.evaluate((el) => {
+    const t = await measureLocator(toast, (el) => {
       const r = el.getBoundingClientRect();
       return { text: (el.textContent ?? "").trim(), left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom), vw: window.innerWidth, vh: window.innerHeight, live: el.getAttribute("aria-live") };
     });
@@ -451,7 +452,7 @@ test("S4 카드 사용 후보 — 값 바뀜 2행 · 막힌 행 aria-disabled + 
     const dialog = page.getByRole("dialog", { name: "붙일 문서 고르기" });
     await expect(dialog).toBeVisible();
     await expect(dialog.locator("[aria-busy]")).toHaveCount(0);
-    const options = await dialog.getByRole("option").evaluateAll((els) =>
+    const options = await measureAll(dialog.getByRole("option"), (els) =>
       els.map((el) => ({ text: (el.textContent ?? "").replace(/\s+/g, " ").trim(), disabled: el.getAttribute("aria-disabled") === "true", h: Math.round(el.getBoundingClientRect().height) })),
     );
     const cardOptions = options.filter((o) => [...expected.keys()].some((n) => n && o.text.includes(n)));
@@ -468,7 +469,7 @@ test("S4 카드 사용 후보 — 값 바뀜 2행 · 막힌 행 aria-disabled + 
     await pick.click();
     const fileWins = await dialog.getByText(FILE_WINS, { exact: true }).count();
     record("S4 값 바뀜 행 고름 → 결과 줄", width, "경영관리", url, fileWins, 1, fileWins === 1);
-    const scroll = await dialog.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+    const scroll = await measureLocator(dialog, (el) => [el.scrollWidth, el.clientWidth]);
     record("S4 모달 가로 넘침 없음", width, "경영관리", url, scroll, "≤", (scroll[0] ?? 0) <= (scroll[1] ?? 0));
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
@@ -511,14 +512,14 @@ test("S5 카드 사용 수정 패널 — 작성자 막힌 행 · 결과 줄 DOM 
     const dialog = page.getByRole("dialog", { name: "증빙 고르기" });
     await expect(dialog).toBeVisible();
     await expect(dialog.locator("[aria-busy]")).toHaveCount(0);
-    const options = await dialog.getByRole("option").evaluateAll((els) => els.map((el) => ({ text: (el.textContent ?? "").replace(/\s+/g, " ").trim(), disabled: el.getAttribute("aria-disabled") === "true", h: Math.round(el.getBoundingClientRect().height) })));
+    const options = await measureAll(dialog.getByRole("option"), (els) => els.map((el) => ({ text: (el.textContent ?? "").replace(/\s+/g, " ").trim(), disabled: el.getAttribute("aria-disabled") === "true", h: Math.round(el.getBoundingClientRect().height) })));
     const blocked = options.find((o) => o.text.includes(blockedText));
     record("S5 막힌 행 `합계 a → b · 붙이기는 경영관리` aria-disabled", width, "작성자(PM)", url, blocked ? `${blocked.disabled}` : "없음", "true", blocked?.disabled === true);
     record("S5 고를 수 있는 행 수", width, "작성자(PM)", url, options.filter((o) => !o.disabled).length, 1, options.filter((o) => !o.disabled).length === 1);
     if (PHONE(width)) {
       record("S5 행 탭 높이(폰)", width, "작성자(PM)", url, options.map((o) => o.h), "≥44", options.every((o) => o.h >= 44));
       // Codex 후보 — 폰 시트가 내용과 무관하게 최대 높이(88dvh)로 서는가(SYSTEM §7-8 「높이 내용 따라 최대 --sheet-max-h」).
-      const sheet = await dialog.evaluate((el) => {
+      const sheet = await measureLocator(dialog, (el) => {
         const r = el.getBoundingClientRect();
         const opts = [...el.querySelectorAll("[role=option]")];
         const last = opts.at(-1)?.getBoundingClientRect();
@@ -533,7 +534,7 @@ test("S5 카드 사용 수정 패널 — 작성자 막힌 행 · 결과 줄 DOM 
     record("S5 작성자 — 결과 줄 `고르면 카드 사용 합계…` DOM 0", width, "작성자(PM)", url, resultLine, 0, resultLine === 0);
     const primary = dialog.getByRole("button", { name: "이 증빙 붙이기" });
     record("S5 1차 `이 증빙 붙이기`", width, "작성자(PM)", url, await primary.count(), 1, (await primary.count()) === 1);
-    const scroll = await dialog.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+    const scroll = await measureLocator(dialog, (el) => [el.scrollWidth, el.clientWidth]);
     record("S5 모달 가로 넘침 없음", width, "작성자(PM)", url, scroll, "≤", (scroll[0] ?? 0) <= (scroll[1] ?? 0));
     const [sw, cw] = await docOverflow(page);
     record("S5 문서 가로 넘침 없음", width, "작성자(PM)", url, [sw, cw], "≤", sw <= cw);
@@ -604,7 +605,7 @@ test("M10 `등록한 카드와 다름` — 2행 안 글자 · 색 = 2행 색 · 
     await page.setViewportSize({ width, height: 900 });
     await page.goto(url);
     await expect(evidenceRows(page)).toHaveCount(1);
-    const facts = await evidenceRows(page).first().evaluate((tr) => {
+    const facts = await measureLocator(evidenceRows(page).first(), (tr) => {
       const link = [...tr.querySelectorAll("a")].find((a) => /-K\d{4}$/.test((a.textContent ?? "").trim()));
       const parent = link?.parentElement ?? null;
       const textNodes = parent ? [...parent.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent ?? "") : [];
@@ -627,7 +628,7 @@ test("M10 `등록한 카드와 다름` — 2행 안 글자 · 색 = 2행 색 · 
       const foldedText = ((await folded.textContent()) ?? "").replace(/\s+/g, " ").trim();
       record("M10 폰 접힌 줄에 <K번호> · 등록한 카드와 다름이 글자로(링크 0)", width, "경영관리", url, foldedText, "…-K#### · 등록한 카드와 다름…", /-K\d{4}/.test(foldedText) && foldedText.includes("등록한 카드와 다름") && (await folded.locator("a").count()) === 0);
       // 표식은 거래 종류 글자보다 앞에 서서 한 줄 말줄임에 잘리지 않는다(320에서 「등록한 카드와」까지만 보이던 결함) — 자기 상자가 한 줄이고 감싸개 안쪽에 온전히 든다.
-      const clip = await folded.getByText("등록한 카드와 다름").first().evaluate((el) => {
+      const clip = await measureLocator(folded.getByText("등록한 카드와 다름").first(), (el) => {
         const wrapper = el.closest("[data-cell-text]");
         const r = el.getBoundingClientRect();
         const w = wrapper?.getBoundingClientRect() ?? null;
@@ -746,7 +747,7 @@ test("G-06.1-40 S8 출발 목록 복귀 — 출발 셋 × 닫는 법 셋 × 폭 
     const x = sheet.getByRole("button", { name: "닫기", exact: true });
     const xb = await box(x);
     record("G40 ⑵ 닫기 x 접근 이름 「닫기」 1개 · ≥44×44", width, "경영관리", s8, { count: await x.count(), box: xb }, "1 · ≥44×44", (await x.count()) === 1 && big(xb));
-    const sc = await sheet.evaluate((r) => [r.scrollWidth, r.clientWidth]);
+    const sc = await measureLocator(sheet, (r) => [r.scrollWidth, r.clientWidth]);
     record("G40 ⑵ 패널 scrollWidth ≤ clientWidth", width, "경영관리", s8, sc, "≤", (sc[0] ?? 0) <= (sc[1] ?? 0));
     const [sw0, cw0] = await docOverflow(page);
     record("G40 ⑵ 문서 가로 넘침 없음(열린 채)", width, "경영관리", s8, [sw0, cw0], "≤", sw0 <= cw0);

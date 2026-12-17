@@ -21,6 +21,7 @@ import { seoulToday } from "@/lib/dates";
 import { loginPage, makePerson, waitForHydration, type Person } from "./leave-org";
 import { setupExpenseE2E } from "./expense-fixture";
 import { submitReadyDraft } from "../integration/fixtures/expenses";
+import { measureLocator, measurePage } from "./helpers/measure";
 
 // 06-05(EXP-07 · UI-SPEC S8 · S9): 법인카드 사용 — 직원 본인 등록 → 옆 패널 → 뒤 목록 카드 그룹.
 // 사람 · 팀 · 카드는 도메인 함수로 만든다(스펙마다 전용 본부 · 팀).
@@ -665,9 +666,9 @@ test.describe("법인카드 사용 등록 (06-05)", () => {
     await page.goto("/cards");
     const cardFilter = page.getByLabel("카드", { exact: true });
     await expect(cardFilter.locator("option", { hasText: longLabel })).toHaveCount(1);
-    const width = await cardFilter.evaluate((element) => element.getBoundingClientRect().width);
+    const width = await measureLocator(cardFilter, (element) => element.getBoundingClientRect().width);
     expect(width).toBeLessThanOrEqual(280);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     await page.context().close();
   });
 
@@ -694,7 +695,7 @@ test.describe("법인카드 사용 등록 (06-05)", () => {
     // 한 줄 말줄임 + title — 넘침(scrollWidth > clientWidth)이 실제로 잘리고, 줄 높이가 한 줄이다.
     const expectEllipsis = async (target: import("@playwright/test").Locator, label: string) => {
       await expect(target, `${label} title 있는 칸`).toBeVisible();
-      const measured = await target.evaluate((element) => {
+      const measured = await measureLocator(target, (element) => {
         const style = getComputedStyle(element);
         const lineHeight = Number.parseFloat(style.lineHeight);
         return {
@@ -716,7 +717,7 @@ test.describe("법인카드 사용 등록 (06-05)", () => {
       const page = await loginPage(browser, baseURL, holder.person, { width, height: 900 });
       await page.goto("/cards");
       await expectEllipsis(page.getByRole("table").locator(`[title="${merchantName}"]:visible`).first(), `${width}px 목록 가맹점`);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px 문서 넘침`).toBe(0);
+      expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px 문서 넘침`).toBe(0);
       if (width === 1280) editHref = await page.locator('a[href*="editId="]').first().getAttribute("href");
       if (!editHref) throw new Error("수정 링크 없음");
       await page.goto(editHref);
@@ -725,7 +726,7 @@ test.describe("법인카드 사용 등록 (06-05)", () => {
       await expectEllipsis(sheet.locator(`[title="${merchantName}"]`), `${width}px 패널 가맹점`);
       await expectEllipsis(sheet.locator(`[title*="${longLabel}"]`), `${width}px 패널 카드 이름`);
       await expect(sheet.getByRole("button", { name: "가맹점 바꾸기" })).toBeVisible();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px 패널 문서 넘침`).toBe(0);
+      expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px 패널 문서 넘침`).toBe(0);
       await page.context().close();
     }
   });
@@ -1074,7 +1075,7 @@ test.describe("[07.1-11 W12] 보관 카드 표시", () => {
     await page.goto("/cards");
     const header = page.locator("tbody tr[class*='groupRow']").filter({ hasText: "(보관)" }).locator("th, td").first();
     await expect(header).toBeVisible();
-    const clipped = await header.evaluate((cell) => {
+    const clipped = await measureLocator(header, (cell) => {
       const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const at = node.textContent?.indexOf("(보관)") ?? -1;

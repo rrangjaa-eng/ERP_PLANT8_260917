@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { createAccount } from "@/domain/auth/accounts";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { createFixtureUser } from "./fixtures";
@@ -23,13 +24,11 @@ async function loginAs(page: Page, roleId: string): Promise<{ email: string; pas
 // 안에서 같음(왼쪽 정렬)을 확인한다. 태스크 2가 관리자 화면·폼 케이스에
 // 재사용한다.
 async function expectSingleColumn(page: Page, locator: Locator): Promise<void> {
-  const box = await locator.boundingBox();
-  expect(box).not.toBeNull();
-  expect(Math.abs(box!.width - 720)).toBeLessThanOrEqual(1);
+  const box = await visibleBox(locator);
+  expect(Math.abs(box.width - 720)).toBeLessThanOrEqual(1);
 
-  const h1Box = await page.locator("main h1").first().boundingBox();
-  expect(h1Box).not.toBeNull();
-  expect(Math.abs(box!.x - h1Box!.x)).toBeLessThanOrEqual(1);
+  const h1Box = await visibleBox(page.locator("main h1").first());
+  expect(Math.abs(box.x - h1Box.x)).toBeLessThanOrEqual(1);
 }
 
 test.describe("단일 기둥 최대 폭 — /account (F-02 트레이서)", () => {
@@ -44,9 +43,8 @@ test.describe("단일 기둥 최대 폭 — /account (F-02 트레이서)", () =>
 
     await expectSingleColumn(page, form);
 
-    const inputBox = await currentPasswordInput.boundingBox();
-    expect(inputBox).not.toBeNull();
-    expect(inputBox!.width).toBeLessThanOrEqual(720);
+    const inputBox = await visibleBox(currentPasswordInput);
+    expect(inputBox.width).toBeLessThanOrEqual(720);
   });
 });
 
@@ -56,7 +54,7 @@ async function expectSidePanel(page: Page, formSelector: string): Promise<void> 
   await expect(dialog.locator(formSelector)).toBeVisible();
   await expect
     .poll(async () => {
-      const box = await dialog.boundingBox();
+      const box = await visibleBox(dialog);
       return box ? [Math.round(box.width), Math.round(box.x + box.width)] : null;
     })
     .toEqual([480, 1280]);
@@ -189,7 +187,7 @@ test.describe("단일 기둥 최대 폭 — 관리자 화면·폼 전면 적용 
     await expect(dialog.locator("#vendor-form")).toBeVisible();
     await expect
       .poll(async () => {
-        const box = await dialog.boundingBox();
+        const box = await visibleBox(dialog);
         return box ? [Math.round(box.width), Math.round(box.x + box.width)] : null;
       })
       .toEqual([480, 1280]);
@@ -205,8 +203,7 @@ test.describe("단일 기둥 최대 폭 — 관리자 화면·폼 전면 적용 
     await loginAs(page, SYSADMIN_ROLE_ID);
     await page.goto("/admin/code-tables");
     const table = page.locator("main table");
-    const box = await table.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThan(720);
+    const box = await visibleBox(table);
+    expect(box.width).toBeGreaterThan(720);
   });
 });

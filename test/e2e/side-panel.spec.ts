@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { like } from "drizzle-orm";
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { db } from "@/db/client";
 import { vendors } from "@/db/schema";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
@@ -81,8 +82,7 @@ function scrollY(page: Page): Promise<number> {
 }
 
 async function firstRowBox(page: Page): Promise<{ x: number; y: number }> {
-  const box = await page.locator("table tbody tr").first().boundingBox();
-  if (!box) throw new Error("첫 행 상자를 잴 수 없다");
+  const box = await visibleBox(page.locator("table tbody tr").first());
   return { x: box.x, y: box.y };
 }
 
@@ -104,7 +104,7 @@ test.describe("거래처 옆 패널 — PC 1280 (04.6-04)", () => {
     await expect(dialog.locator("#name")).toBeFocused();
     await expect
       .poll(async () => {
-        const box = await dialog.boundingBox();
+        const box = await visibleBox(dialog);
         return box ? [Math.round(box.x + box.width), Math.round(box.width)] : null;
       })
       .toEqual([1280, 480]);
@@ -125,9 +125,8 @@ test.describe("거래처 옆 패널 — PC 1280 (04.6-04)", () => {
     // 목록 자리의 「수정」 링크 좌표를 누른다 — 바뀐 칸이 있으면 가림막 누르기는 무시되고, 뒤 링크는 눌리지 않는다.
     await panel(page).locator("#name").fill("x");
     const editLink = page.locator("table tbody tr").first().getByRole("link", { name: "수정" });
-    const box = await editLink.boundingBox();
-    expect(box).not.toBeNull();
-    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    const box = await visibleBox(editLink);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(panel(page)).toBeVisible();
     await expect(page).toHaveURL(/\?new=1$/);
     await expect(page.getByRole("dialog", { name: "입력 버리기" })).toHaveCount(0);
@@ -176,9 +175,9 @@ test.describe("거래처 옆 패널 — PC 1280 (04.6-04)", () => {
     const submit = dialog.getByRole("button", { name: "거래처 등록" });
     const order = await submit.evaluate((element, cancelHandle) => cancelHandle.compareDocumentPosition(element), await cancel.elementHandle());
     expect(order & 4 /* DOCUMENT_POSITION_FOLLOWING */).toBeTruthy();
-    const cancelBox = await cancel.boundingBox();
-    const submitBox = await submit.boundingBox();
-    expect(cancelBox!.x).toBeLessThan(submitBox!.x);
+    const cancelBox = await visibleBox(cancel);
+    const submitBox = await visibleBox(submit);
+    expect(cancelBox.x).toBeLessThan(submitBox.x);
   });
 
   test("뒤 문서 스크롤이 잠기고 배치가 움직이지 않는다 · 본문 overscroll-behavior contain(D18)", async ({ page }) => {
@@ -214,9 +213,9 @@ test.describe("거래처 옆 패널 — PC 1280 (04.6-04)", () => {
       if (how === "Esc") await page.keyboard.press("Escape");
       else if (how === "닫기 x") {
         const close = dialog.getByRole("button", { name: "닫기" });
-        const box = await close.boundingBox();
-        expect(box!.width).toBeGreaterThanOrEqual(44);
-        expect(box!.height).toBeGreaterThanOrEqual(44);
+        const box = await visibleBox(close);
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
         await close.click();
       } else if (how === "취소") await dialog.getByRole("button", { name: "취소" }).click();
       else await page.mouse.click(100, 400);
@@ -584,7 +583,7 @@ test.describe("거래처 옆 패널 — PC 1280 (04.6-04)", () => {
     await page.goto(`/admin/vendors?editId=${target.id}`);
     const dialog = panel(page);
     await expect(dialog.locator("#name")).toBeVisible();
-    const metrics = await dialog.evaluate((element) => {
+    const metrics = await measureLocator(dialog, (element) => {
       const rect = (selector: string) => element.querySelector(selector)?.getBoundingClientRect() ?? null;
       const fields = element.querySelector("form > div")!.getBoundingClientRect();
       const pairs = ["name", "defaultEvidenceType"].map((id) => ({
@@ -600,7 +599,7 @@ test.describe("거래처 옆 패널 — PC 1280 (04.6-04)", () => {
     expect(Math.abs(metrics.pairs[0]!.input.width - metrics.pairs[1]!.input.width)).toBeLessThanOrEqual(1);
     expect(metrics.hint).not.toBeNull();
     expect(Math.abs(metrics.hint!.left - metrics.pairs[0]!.input.left)).toBeLessThanOrEqual(1);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });
 });
@@ -616,17 +615,17 @@ test.describe("거래처 옆 패널 — 폰 시트 (04.6-04)", () => {
     await expect(dialog.locator("#name")).toBeFocused();
     await expect
       .poll(async () => {
-        const box = await dialog.boundingBox();
+        const box = await visibleBox(dialog);
         return box ? [Math.round(box.x), Math.round(box.width), Math.round(box.y + box.height)] : null;
       })
       .toEqual([0, 390, 844]);
-    const box = (await dialog.boundingBox())!;
+    const box = await visibleBox(dialog);
     expect(box.height).toBeLessThanOrEqual(844 * 0.88 + 1);
     expect(await backdropColor(page, PANEL)).toBe(await tokenAsColor(page, "--scrim-dialog"));
 
     const submit = dialog.getByRole("button", { name: "거래처 등록" });
-    const submitBox = (await submit.boundingBox())!;
-    const viewport = await page.evaluate(() => ({ top: window.visualViewport?.offsetTop ?? 0, height: window.visualViewport?.height ?? window.innerHeight }));
+    const submitBox = await visibleBox(submit);
+    const viewport = await measurePage(page, () => ({ top: window.visualViewport?.offsetTop ?? 0, height: window.visualViewport?.height ?? window.innerHeight }));
     expect(submitBox.y).toBeGreaterThanOrEqual(viewport.top);
     expect(submitBox.y + submitBox.height).toBeLessThanOrEqual(viewport.top + viewport.height + 1);
 
@@ -642,11 +641,11 @@ test.describe("거래처 옆 패널 — 폰 시트 (04.6-04)", () => {
     const dialog = panel(page);
     await expect
       .poll(async () => {
-        const box = await dialog.boundingBox();
+        const box = await visibleBox(dialog);
         return box ? [Math.round(box.x), Math.round(box.width)] : null;
       })
       .toEqual([0, 320]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    expect(await measurePage(page, () => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
 });
 
@@ -734,7 +733,7 @@ test.describe("프로젝트 옆 패널 — PC 1280 (04.6-10)", () => {
     // 이동 중에는 숨은 뼈대 틀의 제목이 DOM에 함께 붙을 수 있다 — 보이는 제목만 잰다.
     // 문서 기준 위치(스크롤을 더한다) — 배치가 밀렸는지만 잰다. 스크롤 자체는 따로 단언한다.
     const titleTop = async () =>
-      page.locator('[data-ui="screen-title"]:visible').evaluate((element) => Math.round(element.getBoundingClientRect().top + window.scrollY));
+      measureLocator(page.locator('[data-ui="screen-title"]:visible'), (element) => Math.round(element.getBoundingClientRect().top + window.scrollY));
     const beforeTitle = await titleTop();
 
     await page.route(

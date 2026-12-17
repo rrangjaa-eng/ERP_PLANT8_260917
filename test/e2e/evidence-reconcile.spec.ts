@@ -12,6 +12,7 @@ import { SYSTEM_VIEWER, type Viewer } from "@/domain/viewer";
 import { lotteFixture } from "@/test/fixtures/evidence-import/build";
 import { addLotteCard, attachRecordFixture, clearEvidence, createIntakeRole, EVIDENCE_COL, evidenceCell, evidenceRows, focusGridCell, loginAs, registerFile, teamIdByName, uploadFixture } from "./helpers/evidence";
 import { waitForHydration } from "./leave-org";
+import { measurePage } from "./helpers/measure";
 
 // 06.1-09 — 카드 파일 등록 → 1 · 2단계 대사 → S1 결과 행 `카드 사용에 붙음 n · 짝 없음 n`(UI-SPEC S1 카드 서식 추가 줄).
 // 판정은 CI=true 프로덕션 빌드에서 한다(CLAUDE.md §5).
@@ -74,7 +75,7 @@ test("카드 사용 둘 + 롯데 3줄 → 결과 행 `카드 사용에 붙음 2 
   await expect(page).toHaveURL(/\/expenses\/evidence\?state=unmatched&batch=[0-9a-f-]{36}$/);
   await expect(evidenceRows(page)).toHaveCount(1);
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await measurePage(page, () => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: test.info().outputPath("reconcile-unmatched-390.png") });
 });
 

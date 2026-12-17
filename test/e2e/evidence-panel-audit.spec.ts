@@ -15,6 +15,7 @@ import { createIntakeManager, insertLinkFixture, insertRecordFixture } from "@/t
 import { setupExpenseE2E, submitLineExpense, type ExpenseE2E } from "./expense-fixture";
 import { loginPage } from "./leave-org";
 import { clearEvidence, evidenceTable, focusGridCell, loginAs } from "./helpers/evidence";
+import { visibleBox, measureLocator, measurePage } from "./helpers/measure";
 
 // 06.1-07 독립 DOM 감사(실행자가 아닌 별도 에이전트). S3 증빙 패널(≥1024 옆 패널) · 1024 미만 읽기 시트를 CI=true 프로덕션 빌드의 DOM 실측값으로만 판정한다.
 // 자격(실제 권한으로 로그인 · 관리자 아님): ① 경영관리(createIntakeManager) ② 금액 못 보는 등록 계급(evidence.amount 없음) ③ 기안 PM(/expenses/evidence 404).
@@ -56,7 +57,7 @@ const TOKEN_COLORS = new Set([
 const TOKEN_RADII = new Set(["0px", ...[...TOKENS_CSS.matchAll(/--radius-[a-z-]+:\s*([0-9.]+px)/g)].map((m) => m[1] ?? "")]);
 
 async function offTokens(page: Page, root: string): Promise<string[]> {
-  const raw = await page.evaluate((selector) => {
+  const raw = await measurePage(page, (selector) => {
     const out: string[] = [];
     const bodyFont = getComputedStyle(document.body).fontFamily;
     for (const scope of document.querySelectorAll(selector)) {
@@ -88,9 +89,9 @@ async function offTokens(page: Page, root: string): Promise<string[]> {
 
 // 문서가 넘치면(scrollWidth > clientWidth) 어느 요소가 넘치게 했는지 test-results에 남긴다(단언은 호출한 쪽 그대로 · F-12 진단).
 async function docOverflow(page: Page): Promise<[number, number]> {
-  const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth] as [number, number]);
+  const [sw, cw] = await measurePage(page, () => [document.documentElement.scrollWidth, document.documentElement.clientWidth] as [number, number]);
   if (sw > cw) {
-    const offenders = await page.evaluate((viewport) => {
+    const offenders = await measurePage(page, (viewport) => {
       const describe = (el: Element): string => {
         const parts: string[] = [];
         for (let node: Element | null = el; node && node !== document.documentElement && parts.length < 4; node = node.parentElement) {
@@ -121,7 +122,7 @@ async function axe(page: Page): Promise<string[]> {
 }
 
 async function box(locator: Locator): Promise<{ w: number; h: number } | null> {
-  const b = await locator.boundingBox().catch(() => null);
+  const b = await visibleBox(locator).catch(() => null);
   return b ? { w: Math.round(b.width), h: Math.round(b.height) } : null;
 }
 const big = (b: { w: number; h: number } | null) => !!b && b.w >= 44 && b.h >= 44;
@@ -322,7 +323,7 @@ for (const width of WIDTHS) {
         const primary = panel.locator('[data-ui="primary-button"]');
         record("패널 1차 버튼 수", width, ROLE, where, await primary.count(), state.primary, (await primary.count()) === state.primary);
         // 패널은 showModal — 뒤 목록은 비활성이다. 뒤 목록의 1차(공개 범위 저장)는 다른 면이라 참고로만 적는다.
-        const behind = await page.evaluate(() => [...document.querySelectorAll('[data-ui="primary-button"]')].filter((e) => e.getClientRects().length > 0 && !e.closest("dialog")).map((e) => (e.textContent ?? "").trim()));
+        const behind = await measurePage(page, () => [...document.querySelectorAll('[data-ui="primary-button"]')].filter((e) => e.getClientRects().length > 0 && !e.closest("dialog")).map((e) => (e.textContent ?? "").trim()));
         record("뒤 목록에 보이는 1차(참고 — 모달 뒤 비활성 면)", width, ROLE, where, behind, "—", null);
         const locks = await lockLines(panel);
         record("잠김 줄 글자", width, ROLE, where, locks, state.lock ? [state.lock] : [], JSON.stringify(locks) === JSON.stringify(state.lock ? [state.lock] : []));
@@ -336,7 +337,7 @@ for (const width of WIDTHS) {
         record("닫기 x 접근 이름 「닫기」", width, ROLE, where, await close.count(), 1, (await close.count()) === 1);
         const initial = await activeDescription(page);
         record("열린 직후 포커스(편집이면 공급가 칸)", width, ROLE, where, initial, state.editable ? "input#evidence-panel-supply" : "패널 안", state.editable ? initial.startsWith("input#evidence-panel-supply") : await panel.evaluate((el) => el.contains(document.activeElement)));
-        const pw = await panel.evaluate((el) => [el.scrollWidth, el.clientWidth, Math.round(el.getBoundingClientRect().width)]);
+        const pw = await measureLocator(panel, (el) => [el.scrollWidth, el.clientWidth, Math.round(el.getBoundingClientRect().width)]);
         record("패널 가로 넘침 0 · 폭(480)", width, ROLE, where, pw, "scrollWidth <= clientWidth · 480", (pw[0] ?? 0) <= (pw[1] ?? 0) && pw[2] === 480);
         { const v = await axe(page); record("axe 위반(패널)", width, ROLE, where, v, [], v.length === 0); }
         const off = await offTokens(page, "dialog[open]");
@@ -351,12 +352,12 @@ for (const width of WIDTHS) {
           const expectPreview = `세액 ${fmt(server.vat)} · 합계 ${fmt(server.total)}`;
           await expect.soft(preview).toHaveText(expectPreview);
           record("입력 아래 줄 = 서버 값(열 때)", width, ROLE, where, (await preview.textContent())?.trim() ?? null, expectPreview, (await preview.textContent())?.trim() === expectPreview);
-          const style = await supplyInput.evaluate((el) => ({ numeric: getComputedStyle(el).fontVariantNumeric, align: getComputedStyle(el).textAlign, h: Math.round(el.getBoundingClientRect().height) }));
+          const style = await measureLocator(supplyInput, (el) => ({ numeric: getComputedStyle(el).fontVariantNumeric, align: getComputedStyle(el).textAlign, h: Math.round(el.getBoundingClientRect().height) }));
           record("공급가 칸 tabular-nums · text-align right", width, ROLE, where, style, { numeric: "tabular-nums", align: "right" }, style.numeric.includes("tabular-nums") && style.align === "right");
           const previewNum = await preview.locator("span", { hasText: /^[\d,]+$/ }).first().evaluate((el) => ({ numeric: getComputedStyle(el).fontVariantNumeric })).catch(() => null);
           record("입력 아래 줄 금액 tabular-nums", width, ROLE, where, previewNum, "tabular-nums", !!previewNum && previewNum.numeric.includes("tabular-nums"));
           // 입력 아래 줄 낱말 간격 — 텍스트 노드 · 금액 요소 사이 x 간격(px).
-          const gaps = await preview.evaluate((el) => {
+          const gaps = await measureLocator(preview, (el) => {
             const parts: { text: string; left: number; right: number }[] = [];
             // 글자를 한 덩이(안쪽 span 하나)로 감쌌으면 그 안의 조각 사이를 잰다(06.1-07 D-3 고침 뒤 — 겉 조각 하나만 재면 빈 판정이다).
             const root = el.childNodes.length === 1 && el.firstElementChild ? el.firstElementChild : el;
@@ -433,7 +434,7 @@ for (const width of WIDTHS) {
         const closeBox = await box(closeBtn.first());
         if (PHONE(width)) record("폰 시트 닫기 x ≥ 44×44", width, ROLE, where, closeBox, "≥ 44×44", big(closeBox));
         else record("시트 닫기 x 크기(참고)", width, ROLE, where, closeBox, "—", null);
-        const sw2 = await sheet.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+        const sw2 = await measureLocator(sheet, (el) => [el.scrollWidth, el.clientWidth]);
         record("시트 가로 넘침 0", width, ROLE, where, sw2, "scrollWidth <= clientWidth", (sw2[0] ?? 0) <= (sw2[1] ?? 0));
         const [dsw, dcw] = await docOverflow(page);
         record("문서 scrollWidth <= clientWidth(시트 열림)", width, ROLE, where, `${dsw}/${dcw}`, "scrollWidth <= clientWidth", dsw <= dcw);
@@ -459,7 +460,7 @@ for (const width of WIDTHS) {
       await opener(page, name).click();
       const dialog = PANEL(width) ? page.getByRole("dialog", { name: `세금계산서 · ${name}` }) : page.getByRole("dialog", { name });
       await expect(dialog).toBeVisible();
-      const m = await dialog.evaluate((el) => {
+      const m = await measureLocator(dialog, (el) => {
         const title = el.querySelector("h1, h2, h3");
         return { dialog: [el.scrollWidth, el.clientWidth], title: title ? [title.scrollWidth, title.clientWidth] : null };
       });

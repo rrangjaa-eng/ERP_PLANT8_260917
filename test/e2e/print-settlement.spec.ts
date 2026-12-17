@@ -33,6 +33,7 @@ import { pnlBlock } from "./project-pnl-helpers";
 import { setupSettlementE2E, submitSettlementE2E, type SettlementE2E } from "./settlement-fixture";
 import { insertTempRole } from "./temp-roles";
 
+import { measureAttached, measureLocator } from "./helpers/measure";
 // 07.4-03 — 프로젝트 정산서 인쇄 라우트 `/print/settlements/[id]`(id = 프로젝트 id)와 정산 결재 화면 「인쇄」 입구.
 // 열람자는 전사 범위 임시 계급 둘 — pnl 보기가 있는 계급(F-S1)과 없는 계급(F-S2). 기본 계급에는 pnl 보기가 없다(domain/seed/role-defaults.ts).
 // 기록은 응답을 기다리지 않으므로 행 수 단언은 expect.poll이다.
@@ -349,7 +350,7 @@ test.describe("두 목록 · 0행 · 여러 쪽 · 금액 열", () => {
     await page.emulateMedia({ media: "print" });
     const usageDate = purchaseRows.nth(0).locator("td").nth(5).locator("span", { hasText: /^카드 사용/ }).locator("span", { hasText: new RegExp(`^${rich.usage.usedOn.slice(5)}$`) });
     await expect(usageDate).toHaveCount(1);
-    expect(await usageDate.evaluate((element) => element.getClientRects().length)).toBe(1);
+    expect(await measureLocator(usageDate, (element) => element.getClientRects().length)).toBe(1);
     const tdSizes = await sheet.locator("table td").evaluateAll((cells) => [...new Set(cells.map((cell) => getComputedStyle(cell).fontSize))]);
     expect(tdSizes).toEqual(["12px"]);
     await page.emulateMedia({ media: "screen" });
@@ -358,7 +359,7 @@ test.describe("두 목록 · 0행 · 여러 쪽 · 금액 열", () => {
     await expect(sheet.locator("td", { hasText: /합계/ })).toHaveCount(0);
     for (const caption of ["지출결의", "구매 요청"]) {
       await expect(tableOf(page, caption).locator("caption")).toHaveCount(1);
-      const box = await tableOf(page, caption).locator("caption").evaluate((element) => {
+      const box = await measureAttached(tableOf(page, caption).locator("caption"), (element) => {
         const rect = element.getBoundingClientRect();
         return { width: rect.width, height: rect.height, clip: getComputedStyle(element).clip };
       });

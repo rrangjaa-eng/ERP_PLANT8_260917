@@ -6,6 +6,7 @@ import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { insertVendor } from "@/repositories/vendors";
 import { VIEWPORTS } from "../../scripts/codex-design-review/lib";
 import { archiveE2EFieldDefinitions, createE2EFieldDefinition, createE2EVendorEditor } from "./fixtures";
+import { measurePage } from "./helpers/measure";
 
 // 07.5-01 디자인 검토 증거: Codex 경로 캡처가 놓치는 상태 셋 —
 // (a) 폰 375 · 320의 접힌 줄(추가 칸 값이 P2 줄에 이어진 거래처 행) (b) 검색어 = 추가 칸 값 (c) 「지역」 선택 칸 거르개를 고른 목록.
@@ -36,7 +37,7 @@ async function shot(page: Page, name: string, suffix: string | number): Promise<
 }
 
 async function measure(page: Page, width: number, headerLabels: string[]) {
-  return page.evaluate(
+  return measurePage(page, 
     ({ w, labels }) => {
       const box = (el: Element | null) => {
         if (!el) return null;

@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const VIEWPORTS = [
   { width: 375, height: 800 },
@@ -372,11 +373,12 @@ export function buildPrompt(input: {
   return `${head}\n${body}\n`;
 }
 
-export function codexArgs(prompt: string, imageFiles: string[]): string[] {
+export function codexArgs(prompt: string, imageFiles: string[], model = ""): string[] {
   // -i <FILE>...은 뒤 인자를 모두 파일로 먹는다 — 프롬프트를 첫 -i보다 앞에 둔다.
   // --ephemeral: Codex 세션 파일(프롬프트·도구 실행 기록)을 CODEX_HOME에 남기지 않는다.
-  // 모델·추론 강도 고정(사용자 결정 2026-12-05): GPT-6.2 Astra · medium. Codex CLI 0.174.0 이상(scripts/install-codex.sh).
-  return ["exec", "--ephemeral", "--skip-git-repo-check", "-s", "read-only", "-c", "model=gpt-6.2-astra", "-c", "model_reasoning_effort=medium", prompt, ...imageFiles.flatMap((f) => ["-i", f])];
+  // 모델: 실행 때 최신 모델 조회(scripts/codex-model.sh), 추론 medium. 모델이 비면 model 옵션을 넣지 않아 CLI 기본값(서버 추천)을 쓴다.
+  const modelArgs = model === "" ? [] : ["-c", `model=${model}`];
+  return ["exec", "--ephemeral", "--skip-git-repo-check", "-s", "read-only", ...modelArgs, "-c", "model_reasoning_effort=medium", prompt, ...imageFiles.flatMap((f) => ["-i", f])];
 }
 
 export function parseCodexFindings(stdout: string): Finding[] {
@@ -531,4 +533,9 @@ export function renderReport(input: {
     "",
   );
   return lines.join("\n");
+}
+
+// 모델 조회 스크립트의 절대 경로 — 작업 폴더가 저장소 루트가 아니어도 이 파일 위치 기준으로 찾는다.
+export function codexModelScript(): string {
+  return fileURLToPath(new URL("../codex-model.sh", import.meta.url));
 }

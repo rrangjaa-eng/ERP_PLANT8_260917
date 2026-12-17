@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { recordRestoreRehearsal } from "@/domain/ops/restore-rehearsal";
@@ -223,13 +224,12 @@ test.describe.serial("상태 화면 「복원 리허설」 행 (04.4-05, D8-08)"
     test("「실행 기록」 링크가 44×44 이상이고 화면 안이며 가로 넘침이 없다", async ({ page }) => {
       const value = await openStatusAsAdmin(page);
       const link = value.getByRole("link", { name: "실행 기록" });
-      const box = await link.boundingBox();
-      expect(box).not.toBeNull();
-      expect(box!.width).toBeGreaterThanOrEqual(44);
-      expect(box!.height).toBeGreaterThanOrEqual(44);
-      expect(box!.x).toBeGreaterThanOrEqual(0);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(375);
-      const overflow = await page.evaluate(
+      const box = await visibleBox(link);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(375);
+      const overflow = await measurePage(page, 
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
       );
       expect(overflow).toBe(true);
@@ -242,7 +242,7 @@ test.describe.serial("상태 화면 「복원 리허설」 행 (04.4-05, D8-08)"
     const value = await openStatusAsAdmin(page);
     const link = value.getByRole("link", { name: "실행 기록" });
     const measure = () =>
-      value.evaluate((dd) => {
+      measureLocator(value, (dd) => {
         const a = dd.querySelector("a") as HTMLAnchorElement;
         const range = document.createRange();
         // 보이는 글자(첫 글자 노드)만 잰다 — 뒤의 sr-only 「 (새 탭)」은 링크 상자 안쪽에 떠 있어 그 사각형이 섞이면 글자 위치가 아니다.
@@ -269,15 +269,14 @@ test.describe.serial("상태 화면 「복원 리허설」 행 (04.4-05, D8-08)"
       expect.soft(Math.abs(asIs.ddHeight - reference.ddHeight), detail).toBeLessThanOrEqual(1);
       expect.soft(Math.abs(asIs.linkTextBottomInDd - reference.linkTextBottomInDd), detail).toBeLessThanOrEqual(1);
 
-      const box = await link.boundingBox();
-      expect(box).not.toBeNull();
-      expect.soft(box!.width, detail).toBeGreaterThanOrEqual(44);
-      expect.soft(box!.height, detail).toBeGreaterThanOrEqual(44);
-      expect.soft(box!.x, detail).toBeGreaterThanOrEqual(0);
-      expect.soft(box!.x + box!.width, detail).toBeLessThanOrEqual(width);
+      const box = await visibleBox(link);
+      expect.soft(box.width, detail).toBeGreaterThanOrEqual(44);
+      expect.soft(box.height, detail).toBeGreaterThanOrEqual(44);
+      expect.soft(box.x, detail).toBeGreaterThanOrEqual(0);
+      expect.soft(box.x + box.width, detail).toBeLessThanOrEqual(width);
 
       // 04.4 DOM 감사 W-A: 44×44 상자 전체가 실제로 링크로 탭된다(다음 항목 dt/dd가 아래쪽을 가리지 않는다).
-      const misses = await link.evaluate((el) => {
+      const misses = await measureLocator(link, (el) => {
         const rect = el.getBoundingClientRect();
         const missed: string[] = [];
         for (const fx of [0, 0.25, 0.5, 0.75, 1]) {

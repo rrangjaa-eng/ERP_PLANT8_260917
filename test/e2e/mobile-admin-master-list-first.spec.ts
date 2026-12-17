@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createFixtureUser } from "./fixtures";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
+import { measurePage, visibleBox } from "./helpers/measure";
 
 // 2026-09-21 스테이징 QA 회귀 — 폰 375에서도 PC와 같은 메커니즘(검색
 // 파라미터 토글)으로 등록 폼을 연다. §6-1 목록 템플릿은 PC·폰이 같은 화면
@@ -19,11 +20,10 @@ async function loginAs(page: Page): Promise<void> {
 async function expectReachableWithoutScrolling(page: Page, linkName: string): Promise<void> {
   const link = page.getByRole("link", { name: linkName });
   await expect(link).toBeVisible();
-  const box = await link.boundingBox();
+  const box = await visibleBox(link);
   const viewport = page.viewportSize();
-  expect(box).not.toBeNull();
   expect(viewport).not.toBeNull();
-  expect(box!.y).toBeLessThan(viewport!.height);
+  expect(box.y).toBeLessThan(viewport!.height);
   const scrollY = await page.evaluate(() => window.scrollY);
   expect(scrollY).toBe(0);
 }
@@ -50,7 +50,7 @@ for (const { url, formLabel, actionLabel, waveMerge, phoneReadOnly } of screens)
         await expect(page.getByRole("link", { name: actionLabel })).toBeHidden();
         const table = page.locator("table").first();
         await expect(table).toBeVisible();
-        expect((await table.boundingBox())!.y).toBeLessThan(page.viewportSize()!.height);
+        expect((await visibleBox(table)).y).toBeLessThan(page.viewportSize()!.height);
         await page.setViewportSize({ width: 1280, height: 800 });
         await expect(page.getByRole("link", { name: actionLabel })).toBeVisible();
         return;
@@ -62,7 +62,7 @@ for (const { url, formLabel, actionLabel, waveMerge, phoneReadOnly } of screens)
       await expect(page.locator("dialog:modal")).toBeVisible();
       await expect(page.locator("dialog:modal").getByLabel(formLabel)).toBeVisible();
 
-      const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+      const { scrollWidth, clientWidth } = await measurePage(page, () => ({
         scrollWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth,
       }));

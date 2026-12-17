@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 
+import { measurePage } from "./helpers/measure";
 // 04.4-05 Task 2: 사람 목록 배지 · 행 머리글 · 폰 칸 접기 E2E가 함께 쓰는 도우미.
 export async function loginAsAdmin(page: Page): Promise<{ email: string }> {
   const admin = await createFixtureUser({ roleId: SYSADMIN_ROLE_ID });
@@ -62,7 +63,7 @@ export function visibleText(cell: Locator): Promise<string> {
 }
 
 export function noHorizontalOverflow(page: Page): Promise<{ doc: boolean; table: boolean }> {
-  return page.evaluate(() => {
+  return measurePage(page, () => {
     const doc = document.documentElement;
     const table = document.querySelector("table");
     return {

@@ -15,6 +15,7 @@ import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { submitReadyDraft } from "../integration/fixtures/expenses";
 import { loginPage, makePerson, waitForHydration, type Person } from "./leave-org";
 import { archiveTempRoles, insertTempRole, seedLongTeamNames, setupExpenseE2E, type ExpenseE2E, type LineKey } from "./expense-fixture";
+import { measurePage } from "./helpers/measure";
 
 // 06.5-08 Task 2(D-6508 · UI-SPEC V1 · OI-11 · DM-3): 지급 대상 · 지급 완료 보기의 검색 칸 — 필터 줄 맨 앞(검색 → select → 이체 파일), 검색하면 고른 행 · 이체액 편집을 비운다,
 // 0건이면 `필터 지우기`가 q · 팀 · 증빙을 지운다, 지급 완료 보기는 q가 팀 · 월 select를 바꿔도 남는다. 문서는 도메인 함수로 만든다(payment-transfer-file.spec.ts 꼴).
@@ -81,7 +82,7 @@ test.describe("지급 대상 검색 (06.5 D-6508 · OI-11)", () => {
     const original = (await tracerRow.getByTestId("payment-transfer-cell").innerText()).trim();
 
     // 필터 줄 순서 — 검색 → 상태 → 팀 → 증빙 → 이체 파일 받기(SP-65-2).
-    const xs = await page.evaluate(() => {
+    const xs = await measurePage(page, () => {
       const left = (element: Element | null) => element?.getBoundingClientRect().left ?? -1;
       const button = Array.from(document.querySelectorAll("button")).find((node) => node.textContent?.trim() === "이체 파일 받기") ?? null;
       return [
@@ -158,7 +159,7 @@ test.describe("지급 대상 검색 (06.5 D-6508 · OI-11)", () => {
     const tracerRow = rowOf(page, fx.lines.tracer.itemName);
     await waitForHydration(tracerRow.getByRole("checkbox"));
     const oneLine = async () => {
-      const rects = await page.evaluate(() => {
+      const rects = await measurePage(page, () => {
         const rect = (element: Element | null) => {
           const r = element?.getBoundingClientRect();
           return r ? { top: r.top, bottom: r.bottom, height: r.height } : null;

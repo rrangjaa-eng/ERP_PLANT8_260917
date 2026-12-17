@@ -32,6 +32,7 @@ import {
   uploadFixtures,
   waitForServerAction,
 } from "./helpers/evidence";
+import { visibleBox, measureAll, measureLocator, measurePage } from "./helpers/measure";
 
 // 06.1-05 — 증빙 목록(S1 끌어 놓기 + S2 일괄 저장 편집 표). 등록 권한자는 회사 전체 증빙을 보므로 케이스마다 증빙 표를 비우고 시작한다.
 // 판정은 CI=true 프로덕션 빌드에서 한다(CLAUDE.md §5).
@@ -71,10 +72,10 @@ async function uploadThreeLotteLines(page: Page): Promise<void> {
 
 // 폰 필터 줄(PA-PHONE-FILTER · G9a) — 상태 select가 첫 줄에 홀로, 종류 · 기간은 그 아래 줄.
 async function expectStateSelectAlone(page: Page): Promise<void> {
-  const [state, type, period] = await Promise.all([filterSelect(page, "상태").boundingBox(), filterSelect(page, "종류").boundingBox(), filterSelect(page, "기간").boundingBox()]);
-  const stateBottom = (state?.y ?? 0) + (state?.height ?? 0);
-  expect(type?.y ?? 0).toBeGreaterThanOrEqual(stateBottom);
-  expect(period?.y ?? 0).toBeGreaterThanOrEqual(stateBottom);
+  const [state, type, period] = await Promise.all([visibleBox(filterSelect(page, "상태")), visibleBox(filterSelect(page, "종류")), visibleBox(filterSelect(page, "기간"))]);
+  const stateBottom = state.y + state.height;
+  expect(type.y).toBeGreaterThanOrEqual(stateBottom);
+  expect(period.y).toBeGreaterThanOrEqual(stateBottom);
 }
 
 test("롯데 파일 하나 → 결과 행 · 미공개 3줄(서버 제안 dirty) → Ctrl+S 한 번에 공개 범위 저장 → 다시 열면 제안 없음", async ({ page }) => {
@@ -89,8 +90,8 @@ test("롯데 파일 하나 → 결과 행 · 미공개 3줄(서버 제안 dirty)
   // 1차는 필터 줄 오른쪽 끝 하나(DA-15) — 표의 오른쪽 끝과 같은 자리.
   const primary = page.getByRole("button", { name: /^공개 범위 저장 3/ });
   await expect(primary).toBeVisible();
-  const [buttonBox, gridBox] = await Promise.all([primary.boundingBox(), evidenceGrid(page).boundingBox()]);
-  expect(Math.abs((buttonBox?.x ?? 0) + (buttonBox?.width ?? 0) - ((gridBox?.x ?? 0) + (gridBox?.width ?? 0)))).toBeLessThanOrEqual(1);
+  const [buttonBox, gridBox] = await Promise.all([visibleBox(primary), visibleBox(evidenceGrid(page))]);
+  expect(Math.abs(buttonBox.x + buttonBox.width - (gridBox.x + gridBox.width))).toBeLessThanOrEqual(1);
 
   const saved = waitForServerAction(page);
   await focusGridCell(evidenceCell(page, 0, EVIDENCE_COL.date));
@@ -298,7 +299,7 @@ test("320 — 필터 줄 쌓기 · 긴 가맹점 이름이 있어도 가로 넘�
   await page.goto("/expenses/evidence");
   await expect(evidenceRows(page)).toHaveCount(2);
   await expectStateSelectAlone(page);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
@@ -312,10 +313,10 @@ test("(DX-1) 60자 거래처는 한 줄 말줄임 — 행 높이 = 짧은 줄과
   const long = evidenceTable(page).locator(`[title="${LONG_MERCHANT}"]`);
   const short = evidenceTable(page).locator('[title="가맹점가"]');
   await expect(long).toHaveCount(1);
-  expect(await long.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  expect(await measureLocator(long, (element) => element.scrollWidth > element.clientWidth)).toBe(true);
   // 줄 높이는 글자 칸끼리 잰다 — 행 높이는 마지막 행의 아래 선 유무(표 규칙)로 1px 갈린다.
-  const [longBox, shortBox] = await Promise.all([long.boundingBox(), short.boundingBox()]);
-  expect(longBox?.height).toBe(shortBox?.height);
+  const [longBox, shortBox] = await Promise.all([visibleBox(long), visibleBox(short)]);
+  expect(longBox.height).toBe(shortBox.height);
 });
 
 test("(DA-14 · DA-15 · DA-22) 101줄 2쪽 — 필터 → 1차 순서 · 페이지 줄 `이전` · `다음`(‹ › 없음) · 힌트 줄은 페이지 줄 뒤 · 합계 101줄 · 그룹 건수 101", async ({ page }) => {
@@ -688,7 +689,7 @@ for (const width of [768, 375]) {
     await page.getByRole("button", { name: "복원" }).click();
     await expect(page.getByText("저장 안 한 편집 1칸")).toHaveCount(0);
     await expect(primary).toBeVisible();
-    if (width === 375) expect((await primary.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    if (width === 375) expect((await visibleBox(primary)).height).toBeGreaterThanOrEqual(44);
   });
 }
 
@@ -732,7 +733,7 @@ test("(H3) 375 — 합계 행은 한 줄 `합계 612,300`(부제 숨김) · 1280
 
   await page.setViewportSize({ width: 375, height: 800 });
   await expect(footer).toBeVisible();
-  const phone = await footer.evaluate((cell) => {
+  const phone = await measureLocator(footer, (cell) => {
     const range = document.createRange();
     range.selectNodeContents(cell);
     return { text: (cell as HTMLElement).innerText.replace(/\s+/g, " ").trim(), lines: new Set(Array.from(range.getClientRects()).map((rect) => Math.round(rect.top))).size };
@@ -746,7 +747,7 @@ test("일괄 등록 영역 안내 글은 1280 · 1024에서 보이는 꼴 하나
   for (const width of [1280, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/expenses/evidence");
-    const shown = await page.locator('[data-variant="bulk-import"] span[class*="bulkHint"] > span:visible').evaluateAll((els) =>
+    const shown = await measureAll(page.locator('[data-variant="bulk-import"] span[class*="bulkHint"] > span:visible'), (els) =>
       els.map((el) => {
         const range = document.createRange();
         range.selectNodeContents(el);

@@ -5,6 +5,7 @@ import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { createAccount } from "@/domain/auth/accounts";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { insertCodeItem, setCodeItemActive } from "@/repositories/code-tables";
+import { measurePage } from "./helpers/measure";
 
 // 2026-10-01 PR #126 /design-review(DOM 실측)에서 확인된 기존 결함 2건의 회귀.
 // 1) 섹션 위 선 1px(`--border-row`) 아래 --s-3(UI-SPEC 「상세 섹션」 — 옛 SYSTEM.md §3은 2px 강한 선) —
@@ -37,7 +38,7 @@ type SelectRow = {
 // 묶음 찾기: 페이지 폼은 클래스 이름(`selectLabel`), 패널 폼(`byClass: false`)은 클래스가 아니라 보이는
 // `select`와 그 `<label>`(`select.labels`)을 함께 감싸는 가장 가까운 요소다 — 클래스가 없어도 묶음 수 > 0 단언이 의미 있다.
 async function measureSelectRows(page: Page, scope: string, byClass = true): Promise<SelectRow[]> {
-  return page.evaluate(({ scopeSelector, useClass }) => {
+  return measurePage(page, ({ scopeSelector, useClass }) => {
     const rows = useClass
       ? Array.from(document.querySelectorAll<HTMLElement>(`${scopeSelector} [class*="selectLabel"]`))
       : Array.from(document.querySelectorAll<HTMLSelectElement>(`${scopeSelector} select`)).flatMap((select) => {
@@ -92,7 +93,7 @@ type TextFieldRow = { id: string; labelOffset: number; inputLeft: number; hintLe
 // select 묶음 라벨도 같은 높이에 와야 한 폼 안에서 라벨 줄이 맞는다(PC 전용).
 // 행 바로 뒤 형제 힌트(설정 화면)도 잰다 — select 칸 힌트와 같은 x(입력 x)에 와야 한다.
 async function measureTextFieldRows(page: Page, scope: string): Promise<TextFieldRow[]> {
-  return page.evaluate((scopeSelector) => {
+  return measurePage(page, (scopeSelector) => {
     return Array.from(document.querySelectorAll<HTMLLabelElement>(`${scopeSelector} label[for]`))
       .filter((label) => !label.closest('[class*="selectLabel"]') && label.getClientRects().length > 0)
       .flatMap((label) => {
@@ -164,7 +165,7 @@ async function expectPhoneLabelAbove(page: Page, scope: string, byClass = true):
     }
   }
   expectTextFieldHintsUnderInput(page, await measureTextFieldRows(page, scope));
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, `가로 넘침 @${page.viewportSize()?.width}`).toBeLessThanOrEqual(0);
 }
 
@@ -195,7 +196,7 @@ async function expectSectionGapBelowLine(page: Page): Promise<string[]> {
     probe.remove();
     return color;
   });
-  const gaps = await page.evaluate(
+  const gaps = await measurePage(page,
     ({ width, color }) => {
       return Array.from(document.querySelectorAll<HTMLElement>("main section"))
         .filter((section) => {

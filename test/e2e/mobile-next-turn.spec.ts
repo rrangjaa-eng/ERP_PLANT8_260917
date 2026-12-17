@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
+import { measureAll, measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { db } from "@/db/client";
 import { purchaseRequests } from "@/db/schema";
 import { createOrgUnit, createTeam } from "@/domain/org";
@@ -108,11 +109,7 @@ test.describe("폰 375 「내 차례」 두 줄 배치 (§7-4 · 02-VERIFICATION
   test("1행에 태그·대상·행동이 나란히 있고 금액·이유는 그 아래 줄에 있다", async ({ page }) => {
     const row = page.locator(".item").first();
     await expect(row).toBeVisible();
-    const box = async (selector: string) => {
-      const b = await row.locator(selector).first().boundingBox();
-      expect(b, selector).not.toBeNull();
-      return b!;
-    };
+    const box = (selector: string) => visibleBox(row.locator(selector).first());
     const tag = await box(".tagSlot");
     const label = await box(".label");
     const action = await box(".action");
@@ -135,7 +132,7 @@ test.describe("폰 375 「내 차례」 두 줄 배치 (§7-4 · 02-VERIFICATION
   });
 
   test("가로 스크롤이 없고 행동 링크의 누르는 영역이 위아래로 44 이상이다 (§10)", async ({ page }) => {
-    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    const { scrollWidth, clientWidth } = await measurePage(page, () => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     }));
@@ -145,7 +142,7 @@ test.describe("폰 375 「내 차례」 두 줄 배치 (§7-4 · 02-VERIFICATION
     await expect(link).toHaveAttribute("href", "/expenses/1");
     // 링크 상자는 글자 높이만큼이다 — 밑줄(border-bottom)이 글자 바로 아래에 그려지려면 padding이 없어야 한다(#321 재검토: padding 12가 밑줄을 이유 글자 쪽으로 15px 내려 보냈다).
     // 누르는 영역은 ::after가 늘리므로 상자 높이 대신 링크 가운데 세로선에서 elementFromPoint가 링크를 가리키는 구간의 길이로 잰다.
-    const reach = await link.evaluate((el) => {
+    const reach = await measureLocator(link, (el) => {
       const rect = el.getBoundingClientRect();
       const x = rect.left + rect.width / 2;
       let top = Number.POSITIVE_INFINITY;
@@ -186,7 +183,7 @@ test.describe("폰 375 「내 차례」 긴 대상 글자 (06-23 D-1)", () => {
   test("대상은 최대 2줄에서 잘리고 전체 글자를 title로 가진다", async ({ page }) => {
     const label = page.locator(".label").first();
     await expect(label).toHaveAttribute("title", LONG_ITEM.label);
-    const { height, lineHeight, clipped } = await label.evaluate((el) => {
+    const { height, lineHeight, clipped } = await measureLocator(label, (el) => {
       const style = getComputedStyle(el);
       return {
         height: el.getBoundingClientRect().height,
@@ -197,7 +194,7 @@ test.describe("폰 375 「내 차례」 긴 대상 글자 (06-23 D-1)", () => {
     expect(height).toBeLessThanOrEqual(lineHeight * 2 + 1);
     expect(clipped).toBe(true);
 
-    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    const { scrollWidth, clientWidth } = await measurePage(page, () => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     }));
@@ -260,7 +257,7 @@ for (const width of [375, 320]) {
     });
 
     async function probe(page: import("@playwright/test").Page): Promise<LineProbe[]> {
-      return page.locator(".item").evaluateAll((rows) =>
+      return measureAll(page.locator(".item"), (rows) =>
         rows.map((row) => {
           const lines = (el: Element) => new Set(Array.from((() => { const r = document.createRange(); r.selectNodeContents(el); return r.getClientRects(); })()).map((rect) => Math.round(rect.top))).size;
           const label = row.querySelector<HTMLElement>(".label");
@@ -334,7 +331,7 @@ for (const width of [375, 320]) {
     // #321 재검토: 행동 링크의 padding 12가 밑줄(border-bottom)을 글자 아래 15px로 내려, 이유 칸이 4번째 칸까지 넓어진 뒤 밑줄이 이유 글자를 가로지른다(320에서는 취소선처럼 보인다).
     // 밑줄의 y 범위(링크 상자 아래 border 두께)와 이유 글자 상자(칸 안에 보이는 부분)가 겹치지 않아야 한다.
     test("행동 링크 밑줄이 이유 글자를 가로지르지 않는다", async ({ page }) => {
-      const crossings = await page.locator(".item").evaluateAll((rows) =>
+      const crossings = await measureAll(page.locator(".item"), (rows) =>
         rows.flatMap((row) => {
           const link = row.querySelector<HTMLElement>(".action a");
           const why = row.querySelector<HTMLElement>(".why");
@@ -361,7 +358,7 @@ for (const width of [375, 320]) {
       const approval = { ...ITEM, key: "ap1", tag: "결재", label: "지출결의 · 아이오닉9 · 무대설치", reason: "", action: { label: "열기", href: "/approvals" } } as NextTurnItem;
       const slots = { ap1: createElement("button", { type: "button", className: "tertiary phoneTap", "data-home-open": "" }, "열기") };
       await openPhoneDocument(page, [...PHASE6_ITEMS.slice(1, 3), approval, { ...approval, key: "ap2" }], { ...slots, ap2: slots.ap1 });
-      const result = await page.locator(".item").evaluateAll((rows) => {
+      const result = await measureAll(page.locator(".item"), (rows) => {
         const stolen: string[] = [];
         const table: string[] = [];
         rows.forEach((row, index) => {

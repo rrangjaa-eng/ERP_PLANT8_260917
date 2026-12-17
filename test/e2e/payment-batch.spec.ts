@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
 import { test, expect, type Browser, type Page } from "@playwright/test";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { actionLog, expenseEvidenceReviews, expensePayments, expenses, files, projects, quoteLines, settingsHistorized, vendors } from "@/db/schema";
@@ -305,7 +306,7 @@ test.describe("지급 대상 · 일괄 지급 마감 (06-15 Task 3)", () => {
     const thisWeek = table.getByText(new RegExp(`^이번 주 . ${today.slice(5)} · 마감 \\d{2}-\\d{2} \\d{2}:\\d{2}$`));
     const none = table.getByText("그 뒤", { exact: true });
     await expect(overdue).toBeVisible();
-    const ys = await Promise.all([overdue, thisWeek, none].map(async (locator) => (await locator.boundingBox())?.y ?? -1));
+    const ys = await Promise.all([overdue, thisWeek, none].map(async (locator) => (await visibleBox(locator)).y));
     expect(ys[0]).toBeLessThan(ys[1] ?? -1);
     expect(ys[1]).toBeLessThan(ys[2] ?? -1);
     expect(await colorOf(overdue)).toBe(await tokenAsColor(page, "--status-warning"));
@@ -970,7 +971,7 @@ test.describe("제자리 증빙 확인 · 보관 (06-17 Task 4)", () => {
     const dialog = await openEvidence(page, fx.lines.tracer.itemName, doc.number);
     const subtitle = dialog.locator(`p[title^="${doc.number} · "]`);
     await expect(subtitle).toBeVisible();
-    const measured = await subtitle.evaluate((element) => {
+    const measured = await measureLocator(subtitle, (element) => {
       const style = getComputedStyle(element);
       return {
         clamp: style.webkitLineClamp,
@@ -1827,12 +1828,12 @@ async function payNow(payer: Person, items: { expenseId: string; short?: { krw: 
 }
 
 function pageOverflow(page: Page): Promise<number> {
-  return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  return measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 }
 
 // 요소 글자가 몇 줄로 그려졌나(Range 줄 사각형의 서로 다른 윗변 수).
 function textLines(locator: ReturnType<Page["locator"]>, text: string): Promise<number> {
-  return locator.evaluate((element, wanted) => {
+  return measureLocator(locator, (element, wanted) => {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     const tops = new Set<number>();
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -1906,7 +1907,7 @@ test.describe("검토 반영 (06-20 독립 검토 · DOM 감사)", () => {
     for (const width of [375, 320]) {
       await page.setViewportSize({ width, height: 800 });
       await expect.poll(() => textLines(primary, "지급 완료"), { message: `${width}px 1차 글자 줄 수` }).toBe(1);
-      const [primaryBox, backBox, barBox] = await Promise.all([primary.boundingBox(), back.boundingBox(), bar.boundingBox()]);
+      const [primaryBox, backBox, barBox] = await Promise.all([visibleBox(primary), visibleBox(back), visibleBox(bar)]);
       if (!primaryBox || !backBox || !barBox) throw new Error("행동 줄 요소 없음");
       expect(primaryBox.width).toBeGreaterThanOrEqual(barBox.width / 2);
       expect(backBox.height).toBeGreaterThanOrEqual(44);

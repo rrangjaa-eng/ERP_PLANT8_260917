@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 
@@ -27,8 +28,7 @@ export function tokenNumber(page: Page, name: string): Promise<number> {
 export async function adjacentActionGaps(actions: Locator[]): Promise<ActionGap[]> {
   const boxes: { x: number; y: number; width: number; height: number }[] = [];
   for (const action of actions) {
-    const box = await action.boundingBox();
-    if (!box) throw new Error("행 동작 상자를 잴 수 없다");
+    const box = await visibleBox(action);
     boxes.push(box);
   }
   return boxes.slice(1).map((next, index) => {
@@ -42,7 +42,7 @@ export async function adjacentActionGaps(actions: Locator[]): Promise<ActionGap[
 
 // 글자가 몇 줄로 그려지나(Range 줄 상자의 서로 다른 top 수).
 export function textLineCount(locator: Locator): Promise<number> {
-  return locator.evaluate((element) => {
+  return measureLocator(locator, (element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
     return new Set(Array.from(range.getClientRects()).map((rect) => Math.round(rect.top))).size;
@@ -51,11 +51,11 @@ export function textLineCount(locator: Locator): Promise<number> {
 
 // 문서 가로 넘침(px)과, 조상이 넘침을 가려도 잡히게 표 오른쪽 끝이 부모 안쪽 끝을 넘은 양(px).
 export async function horizontalOverflow(page: Page, row: Locator): Promise<{ doc: number; table: number }> {
-  const doc = await page.evaluate(() => {
+  const doc = await measurePage(page, () => {
     const scroller = document.scrollingElement ?? document.documentElement;
     return scroller.scrollWidth - scroller.clientWidth;
   });
-  const table = await row.evaluate((element) => {
+  const table = await measureLocator(row, (element) => {
     const tableElement = element.closest("table");
     const parent = tableElement?.parentElement;
     if (!tableElement || !parent) return Number.POSITIVE_INFINITY;

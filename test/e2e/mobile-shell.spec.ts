@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { measurePage, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { roleMenu } from "@/ui/shell/role-menu";
 import { randomUUID } from "node:crypto";
@@ -48,7 +49,7 @@ test.describe("폰 375 공통 셸 (성공 기준 3 · §6-0 폰 전략 · §10 �
     await loginAsEmployee(page);
     await page.goto("/");
 
-    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    const { scrollWidth, clientWidth } = await measurePage(page, () => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     }));
@@ -92,9 +93,8 @@ test.describe("폰 375 공통 셸 (성공 기준 3 · §6-0 폰 전략 · §10 �
     const count = await items.count();
     expect(count).toBe(4);
     for (let i = 0; i < count; i += 1) {
-      const box = await items.nth(i).boundingBox();
-      expect(box).not.toBeNull();
-      expect(box!.height).toBeGreaterThanOrEqual(44);
+      const box = await visibleBox(items.nth(i));
+      expect(box.height).toBeGreaterThanOrEqual(44);
     }
   });
 
@@ -133,9 +133,8 @@ test.describe("폰 375 공통 셸 (성공 기준 3 · §6-0 폰 전략 · §10 �
     const count = await rows.count();
     expect(count).toBeGreaterThan(0);
     for (let i = 0; i < count; i += 1) {
-      const box = await rows.nth(i).boundingBox();
-      expect(box).not.toBeNull();
-      expect(box!.height).toBeGreaterThanOrEqual(44);
+      const box = await visibleBox(rows.nth(i));
+      expect(box.height).toBeGreaterThanOrEqual(44);
     }
   });
 
@@ -178,10 +177,9 @@ test.describe("폰 375 공통 셸 (성공 기준 3 · §6-0 폰 전략 · §10 �
     const sheet = page.getByRole("dialog", { name: "더보기" });
     await expect(sheet).toBeVisible();
 
-    const box = await sheet.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.y).toBeGreaterThan(0);
-    expect(Math.abs(box!.y + box!.height - 800)).toBeLessThanOrEqual(1);
+    const box = await visibleBox(sheet);
+    expect(box.y).toBeGreaterThan(0);
+    expect(Math.abs(box.y + box.height - 800)).toBeLessThanOrEqual(1);
   });
 
   // F-05 부분(260922-o2b) — SYSTEM.md §3·§10 폰 44×44 터치 목표.
@@ -190,14 +188,12 @@ test.describe("폰 375 공통 셸 (성공 기준 3 · §6-0 폰 전략 · §10 �
     await page.goto("/");
 
     const trigger = page.locator('header button[aria-haspopup="menu"]');
-    const triggerBox = await trigger.boundingBox();
-    expect(triggerBox).not.toBeNull();
-    expect(triggerBox!.width).toBeGreaterThanOrEqual(44);
-    expect(triggerBox!.height).toBeGreaterThanOrEqual(44);
+    const triggerBox = await visibleBox(trigger);
+    expect(triggerBox.width).toBeGreaterThanOrEqual(44);
+    expect(triggerBox.height).toBeGreaterThanOrEqual(44);
 
-    const headerBox = await page.locator("header").boundingBox();
-    expect(headerBox).not.toBeNull();
-    expect(triggerBox!.y + triggerBox!.height).toBeLessThanOrEqual(headerBox!.y + headerBox!.height);
+    const headerBox = await visibleBox(page.locator("header"));
+    expect(triggerBox.y + triggerBox.height).toBeLessThanOrEqual(headerBox.y + headerBox.height);
   });
 
   // /design-review 발견 1 — 폰 사용자 메뉴(TopBar 트리거가 여는 메뉴, F-05 트리거
@@ -220,9 +216,8 @@ test.describe("폰 375 공통 셸 (성공 기준 3 · §6-0 폰 전략 · §10 �
 
     for (let i = 0; i < count; i += 1) {
       const item = items.nth(i);
-      const box = await item.boundingBox();
-      expect(box).not.toBeNull();
-      expect(box!.height).toBeGreaterThanOrEqual(44);
+      const box = await visibleBox(item);
+      expect(box.height).toBeGreaterThanOrEqual(44);
       const fontSize = await item.evaluate((el) => getComputedStyle(el).fontSize);
       expect(fontSize).toBe(expectedFontSize);
     }
@@ -280,13 +275,11 @@ test.describe("폰 375 공통 셸 (성공 기준 3 · §6-0 폰 전략 · §10 �
 
     const form = page.locator("form");
     const button = page.getByRole("button", { name: "로그인" });
-    const formBox = await form.boundingBox();
-    const buttonBox = await button.boundingBox();
-    expect(formBox).not.toBeNull();
-    expect(buttonBox).not.toBeNull();
+    const formBox = await visibleBox(form);
+    const buttonBox = await visibleBox(button);
 
-    const formCenterX = formBox!.x + formBox!.width / 2;
-    const buttonCenterX = buttonBox!.x + buttonBox!.width / 2;
+    const formCenterX = formBox.x + formBox.width / 2;
+    const buttonCenterX = buttonBox.x + buttonBox.width / 2;
     expect(Math.abs(formCenterX - buttonCenterX)).toBeLessThanOrEqual(1);
   });
 });

@@ -8,6 +8,7 @@ import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { insertVendor } from "@/repositories/vendors";
 import { loginPage, waitForHydration } from "./leave-org";
 import { setupExpenseE2E } from "./expense-fixture";
+import { measureLocator, measurePage } from "./helpers/measure";
 
 // 07.1-02 PX2(C-75 · W14 · U-5): 폰(699.98 이하) 고르기 대화상자 시트 높이는 내용 따라 — 3줄이면 88dvh(--sheet-max-h)보다 작고 50줄이면 88dvh.
 // 잴 대화상자는 지출결의 지급처 고르기(VendorPickDialog)이고, 후보는 이 스펙이 고유 접미사로 넣은 협력사 거래처 3 · 50건이다
@@ -44,7 +45,7 @@ async function openPayeePicker(page: Page, query: string): Promise<Locator> {
 }
 
 function dialogHeight(picker: Locator): Promise<{ height: number; innerHeight: number }> {
-  return picker.evaluate((node) => ({ height: node.getBoundingClientRect().height, innerHeight: window.innerHeight }));
+  return measureLocator(picker, (node) => ({ height: node.getBoundingClientRect().height, innerHeight: window.innerHeight }));
 }
 
 test.describe("폰 고르기 시트 높이 (07.1-02 PX2 · U-5)", () => {
@@ -71,7 +72,7 @@ test.describe("폰 고르기 시트 높이 (07.1-02 PX2 · U-5)", () => {
       const many = await dialogHeight(picker);
       expect(Math.abs(many.height - 0.88 * many.innerHeight), `${width}: 50줄 시트 높이 ${many.height} vs 88dvh`).toBeLessThanOrEqual(1);
 
-      const overflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
+      const overflow = await measurePage(page, () => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }));
       expect(overflow.scrollWidth, `${width}: 가로 스크롤`).toBeLessThanOrEqual(overflow.innerWidth);
       await page.context().close();
     }

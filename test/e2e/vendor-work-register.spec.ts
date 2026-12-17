@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
 import { test, expect, type Page } from "@playwright/test";
+import { measureLocator, visibleBox } from "./helpers/measure";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
 import { approvalRoutes, approvalSteps, expenses, permissionMatrix, projects, users, vendors, visibilityMatrix } from "@/db/schema";
@@ -84,8 +85,8 @@ test.describe("일하는 자리 거래처 바로 등록 (07-23 SC-18)", () => {
     const tail = picker.getByRole("button", { name: `새 거래처 · "${query}"` });
     await expect(tail).toBeVisible();
     // 맨 끝 — 목록(listbox) 뒤에 선다.
-    const listBottom = await picker.getByRole("listbox").evaluate((list) => list.getBoundingClientRect().bottom);
-    expect((await tail.boundingBox())?.y ?? 0).toBeGreaterThanOrEqual(listBottom - 1);
+    const listBottom = await measureLocator(picker.getByRole("listbox"), (list) => list.getBoundingClientRect().bottom);
+    expect((await visibleBox(tail)).y).toBeGreaterThanOrEqual(listBottom - 1);
     await picker.getByRole("textbox", { name: "지급처 이름 검색" }).fill("");
     await expect(picker.getByRole("button", { name: /^새 거래처 · / })).toHaveCount(0);
     await page.context().close();

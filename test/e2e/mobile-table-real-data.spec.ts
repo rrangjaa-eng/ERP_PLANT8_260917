@@ -13,11 +13,12 @@ import { completePurchase, makeCardHolder, makePrepaidOverdue, makePurchaser, ma
 import { loginPage } from "./leave-org";
 import { setupExpenseE2E } from "./expense-fixture";
 
+import { measureLocator, measurePage } from "./helpers/measure";
 // 07.1-18 게이트 반영(#326 review P1) — 실제 길이 데이터(7자리 금액 · 긴 이름 · 긴 상태 글자)로 공용 폰 표를 잰다.
 // 판정은 DOM 실측이다(스크린샷 육안 금지). 공용 규칙이 칸 폭을 깎아 main보다 나빠지는지(P1-1) · 320에서 표가 담는 상자를 넘는지(P1-2) · 접힌 줄이 두 줄 이상인지(P1-3)를 폭마다 본다.
 
 async function expectTableFits(page: Page, label: string): Promise<void> {
-  const fit = await page.evaluate(() => {
+  const fit = await measurePage(page, () => {
     const table = document.querySelector("main table");
     const holder = table?.parentElement;
     return {
@@ -107,7 +108,7 @@ for (const width of [375, 320] as const) {
       // 증빙 경과 메모는 주 행에서 빠져 접힌 줄 글자로 간다(사라지지 않는다).
       expect(shape.foldedTexts.some((text) => text.includes("증빙 2일 경과")), `접힌 줄 글자 ${JSON.stringify(shape.foldedTexts)}`).toBe(true);
       // 상태 칸은 잘리지 않는다 — `지급 완료 MM-DD` 전체가 보이고, 칸 폭이 글자 폭 밑으로 깎이지 않는다.
-      const status = await table.evaluate((node) => {
+      const status = await measureLocator(table, (node) => {
         const index = Array.from(node.querySelectorAll("thead th")).findIndex((th) => (th.textContent ?? "").trim() === "상태");
         return Array.from(node.querySelectorAll("tbody > tr")).flatMap((tr) => {
           const cell = tr.children[index] as HTMLElement | undefined;
@@ -117,8 +118,8 @@ for (const width of [375, 320] as const) {
           return [{ text, width: Math.round(cell.getBoundingClientRect().width), clipped: box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1 }];
         });
       });
-      const cols = await table.evaluate((node) => Array.from(node.querySelectorAll("thead th")).filter((th) => (th as HTMLElement).offsetParent !== null).map((th) => `${(th.textContent ?? "").trim()}:${Math.round(th.getBoundingClientRect().width)}`));
-      console.log(`COLS expenses@${width} ${cols.join(" ")} table=${await table.evaluate((n) => Math.round(n.getBoundingClientRect().width))}`);
+      const cols = await measureLocator(table, (node) => Array.from(node.querySelectorAll("thead th")).filter((th) => (th as HTMLElement).offsetParent !== null).map((th) => `${(th.textContent ?? "").trim()}:${Math.round(th.getBoundingClientRect().width)}`));
+      console.log(`COLS expenses@${width} ${cols.join(" ")} table=${await measureLocator(table, (n) => Math.round(n.getBoundingClientRect().width))}`);
       console.log(`MEASURE expenses@${width} ${JSON.stringify({ status, shape: { ...shape, foldedTexts: undefined, worstCell: undefined } })}`);
       expect(status.length).toBeGreaterThanOrEqual(3);
       expect(status.filter((cell) => cell.clipped), "잘린 상태 칸").toEqual([]);

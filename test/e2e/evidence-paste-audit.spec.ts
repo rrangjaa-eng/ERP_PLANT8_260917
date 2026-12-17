@@ -31,6 +31,7 @@ import {
   teamIdByName,
 } from "./helpers/evidence";
 import { waitForHydration } from "./leave-org";
+import { measureLocator, measurePage } from "./helpers/measure";
 
 // 06.1-13 Task 4 ② 독립 DOM 감사(실행자가 아닌 별도 에이전트). 판정은 CI=true 프로덕션 빌드의 DOM 실측값으로만 한다(스크린샷 육안 금지).
 // 자격(관리자 아님): intake 계급(공개 칸을 편집하는 자격 — 플랜이 정한 자격) · 경영관리(intake + cards.proxy + expenses.payments) ·
@@ -125,7 +126,7 @@ const primary = (page: Page) => page.locator('main [data-ui="primary-button"]');
 const exportButton = (page: Page) => page.getByRole("button", { name: "파일 받기", exact: true });
 
 async function docOverflow(page: Page): Promise<[number, number]> {
-  return page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth] as [number, number]);
+  return measurePage(page, () => [document.documentElement.scrollWidth, document.documentElement.clientWidth] as [number, number]);
 }
 
 async function nativeDisabled(scope: Locator): Promise<string[]> {
@@ -171,7 +172,7 @@ async function settle(page: Page, width: number): Promise<void> {
 }
 
 async function phoneRowFacts(row: Locator): Promise<unknown> {
-  return row.evaluate((tr) => {
+  return measureLocator(row, (tr) => {
     const visible = (el: Element) => {
       const r = el.getBoundingClientRect();
       const st = getComputedStyle(el);
@@ -322,7 +323,7 @@ test("P 붙여넣기 — dirty = 1차 N · 오류 이유 · 다른 팀 값 · �
     record("P 네이티브 disabled 0(main)", width, role, url, disabled, [], disabled.length === 0);
     const [sw, cw] = await docOverflow(page);
     record("P 문서 가로 넘침 없음", width, role, url, [sw, cw], "scrollWidth ≤ clientWidth", sw <= cw);
-    const tableBox = await evidenceTable(page).evaluate((t) => {
+    const tableBox = await measureLocator(evidenceTable(page), (t) => {
       const scroller = t.parentElement;
       return scroller ? [scroller.scrollWidth, scroller.clientWidth] : null;
     });
@@ -352,7 +353,7 @@ test("E 필터 줄 — 순서 · 2차 꼴 · 1024 미만 0 · 거르개 select �
     const [sw, cw] = await docOverflow(page);
     record("E 문서 가로 넘침 없음", width, role, url, [sw, cw], "scrollWidth ≤ clientWidth", sw <= cw);
     const row = page.locator("[class*='filterRow']").first();
-    const rowScroll = await row.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+    const rowScroll = await measureLocator(row, (el) => [el.scrollWidth, el.clientWidth]);
     record("E 필터 줄 가로 넘침 없음", width, role, url, rowScroll, "scrollWidth ≤ clientWidth", (rowScroll[0] ?? 0) <= (rowScroll[1] ?? 0));
     if (!EDITABLE(width)) {
       record("E 1024 미만 `파일 받기` 버튼 0(G9b)", width, role, url, buttons, 0, buttons === 0);
@@ -376,7 +377,7 @@ test("E 필터 줄 — 순서 · 2차 꼴 · 1024 미만 0 · 거르개 select �
       batchBeforePrimary: (await batchText.count()) === 1 ? await precedes(batchText, primary(page)) : null,
     };
     record("E 필터 줄 순서 선택 칸 → `파일 받기` → 결과 글자 → 1차", width, role, url, order, { selectsBeforeExport: true, exportBeforeBatch: true, batchBeforePrimary: true }, order.selectsBeforeExport && order.exportBeforeBatch === true && order.batchBeforePrimary === true);
-    const geometry = await page.evaluate(() => {
+    const geometry = await measurePage(page, () => {
       const button = [...document.querySelectorAll("button")].find((b) => (b.textContent ?? "").trim() === "파일 받기");
       const prim = document.querySelector('main [data-ui="primary-button"]');
       const filterRow = document.querySelector("[class*='filterRow']");
@@ -389,7 +390,7 @@ test("E 필터 줄 — 순서 · 2차 꼴 · 1024 미만 0 · 거르개 select �
     });
     const rightEnd = geometry.primary && geometry.row ? Math.abs(geometry.primary.right - geometry.row.right) <= 1 : false;
     record("E 1차 = 필터 줄 오른쪽 끝", width, role, url, geometry, "|primary.right - row.right| ≤ 1", rightEnd);
-    const look = await exportButton(page).evaluate((el) => ({ className: el.getAttribute("class") ?? "", dataUi: el.getAttribute("data-ui"), height: Math.round(el.getBoundingClientRect().height) }));
+    const look = await measureLocator(exportButton(page), (el) => ({ className: el.getAttribute("class") ?? "", dataUi: el.getAttribute("data-ui"), height: Math.round(el.getBoundingClientRect().height) }));
     record("E `파일 받기` = 2차 꼴(class secondary · primary 표식 없음)", width, role, url, look, "className ⊃ secondary · data-ui ≠ primary-button", /secondary/.test(look.className) && look.dataUi !== "primary-button");
     const secondaryRef = await page.evaluate(() => {
       const button = [...document.querySelectorAll("button")].find((b) => (b.textContent ?? "").trim() === "파일 받기");
@@ -536,7 +537,7 @@ test("쇼케이스 select 붙여넣기 표본 — 오류 셀 · 이유 · 요약
     record("S dirty 칸 1", width, "role-pm", url, dirty, 1, dirty === 1);
     const disabled = await nativeDisabled(sample);
     record("S 네이티브 disabled 0(표본)", width, "role-pm", url, disabled, [], disabled.length === 0);
-    const sampleScroll = await sample.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+    const sampleScroll = await measureLocator(sample, (el) => [el.scrollWidth, el.clientWidth]);
     record("S 표본 가로 넘침 없음", width, "role-pm", url, sampleScroll, "scrollWidth ≤ clientWidth", (sampleScroll[0] ?? 0) <= (sampleScroll[1] ?? 0));
     const [sw, cw] = await docOverflow(page);
     record("S 문서 가로 넘침 없음", width, "role-pm", url, [sw, cw], "scrollWidth ≤ clientWidth", sw <= cw);

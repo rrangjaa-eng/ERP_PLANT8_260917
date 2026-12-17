@@ -30,8 +30,7 @@ test.describe.serial("설정 지급 요일 → 지급 대상 머리글 (07-16 Ta
     const { approvedAt } = await approvedDoc(fx, "retry", payer, { issuedOn });
     const schedule = resolvePaySchedule({ baseDate: issuedOn, termDays: cal.cfg.termDays, manualDate: null, approvedAt, now: new Date(), lookup: cal.lookup, cfg: cal.cfg });
     const label = payWeekGroupLabel(schedule, cal.today).label;
-    test.skip(schedule.pushReason === "no-slot", "기한 안 목요일 없음(공휴일) — 마지막 영업일 갈래");
-    expect(label).toMatch(/^(이번|다음) 주 목 /);
+    // 머리글 요일이 `목`인지(목요일이 공휴일이면 앞 영업일)는 날짜마다 달라 통합 시험(pay-week-clock.test.ts 「지급 요일 목」)이 고정 날짜로 검사한다 — 여기는 화면이 그 라벨을 그대로 그리는지만.
 
     const page = await loginPage(browser, baseURL, payer, { width: 1280, height: 900 });
     await page.goto(payTargetsUrl(fx.teamId));

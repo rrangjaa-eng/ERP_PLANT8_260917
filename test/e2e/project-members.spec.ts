@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page, type Route } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { projects } from "@/db/schema";
@@ -71,12 +72,12 @@ test.describe("참여자 섹션(S2)", () => {
     await expect(status).toContainText(`${fx.z.name} 뗌`);
     const undo = status.getByRole("button", { name: "되돌리기" });
     await expect(undo).toBeFocused();
-    const heading = await section.getByRole("heading", { name: "참여자", exact: true }).boundingBox();
-    const line = await status.boundingBox();
-    const table = await section.getByRole("table", { name: "참여자" }).boundingBox();
+    const heading = await visibleBox(section.getByRole("heading", { name: "참여자", exact: true }));
+    const line = await visibleBox(status);
+    const table = await visibleBox(section.getByRole("table", { name: "참여자" }));
     expect(heading && line && table).toBeTruthy();
-    expect(heading!.y).toBeLessThan(line!.y);
-    expect(line!.y).toBeLessThan(table!.y);
+    expect(heading.y).toBeLessThan(line.y);
+    expect(line.y).toBeLessThan(table.y);
     await page.reload();
     await waitForCardUsageSection(page);
     await expect(memberRow(page, fx.z)).toHaveCount(0);

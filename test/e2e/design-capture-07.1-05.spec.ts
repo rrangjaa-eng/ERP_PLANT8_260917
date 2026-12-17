@@ -10,6 +10,7 @@ import { seoulToday } from "@/lib/dates";
 import { countLines, VIEWPORTS } from "../../scripts/codex-design-review/lib";
 import { loginIntake } from "./helpers/evidence";
 import { loginAsSysadmin } from "./row-actions-helpers";
+import { visibleBox, measureLocator, measurePage } from "./helpers/measure";
 
 // 07.1-05 디자인 검토 증거(Codex final F-2): Codex 경로 캡처는 globalSetup이 erp_test를 비운 뒤 경로를 열자마자 찍어 5,001건 비활성 · 이유 줄에 닿지 못한다.
 // 이 스펙이 고유 묶음 증빙 5,001건 · 정리된 행동 로그 5,001행을 넣고 그 화면을 연 뒤 폭마다(375 · 320 · 768 · 1280) 전체 화면 PNG `state-<이름>-<폭>.png`와
@@ -49,15 +50,15 @@ async function insertLimitBatch(viewer: Viewer, count: number): Promise<string> 
 
 type Box = { x: number; y: number; width: number; height: number };
 async function measureState(page: Page, width: number, button: Locator, reason: Locator) {
-  const doc = await page.evaluate(() => ({ innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth }));
+  const doc = await measurePage(page, () => ({ innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth }));
   const visible = (await button.count()) > 0 && (await button.first().isVisible());
-  const buttonBox: Box | null = visible ? await button.first().boundingBox() : null;
+  const buttonBox: Box | null = visible ? await visibleBox(button.first()) : null;
   const disabled = visible ? await button.first().getAttribute("aria-disabled") : null;
   const reasonVisible = (await reason.count()) > 0 && (await reason.first().isVisible());
-  const reasonBox: Box | null = reasonVisible ? await reason.first().boundingBox() : null;
+  const reasonBox: Box | null = reasonVisible ? await visibleBox(reason.first()) : null;
   const reasonLines = reasonVisible
     ? countLines(
-        await reason.first().evaluate((node) => {
+        await measureLocator(reason.first(), (node) => {
           const range = document.createRange();
           range.selectNodeContents(node);
           return [...range.getClientRects()].filter((rect) => rect.width > 0).map((rect): [number, number] => [rect.top, rect.bottom]);

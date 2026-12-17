@@ -17,6 +17,7 @@ import { insertVendor } from "@/repositories/vendors";
 import { kstToday } from "@/lib/kst-date";
 import { createFixtureUser } from "./fixtures";
 
+import { measureLocator, measurePage } from "./helpers/measure";
 // 07.2-10 Task 3 (PU4 · DC-6 · S9) — 설정 「회사 정보」 `로고` 한 칸(올리기 · 바꾸기 · 삭제 · 되돌리기)과 고객 견적서 머리 로고.
 // 공용 설정 행(회사명)과 로고 파일 행을 바꾸므로 desktop-settings 한 워커에서만 돈다(playwright.config.ts DESKTOP_SETTINGS_SPECS) — 끝나면 원래대로 되돌린다.
 // 순서: 로고 없는 상태(워드마크) → 올리기 → 로고 있는 종이 → 삭제 · 되돌리기 → 크기 초과 → 깨진 로고.
@@ -211,7 +212,7 @@ test("로고가 있으면 머리 그림은 1개, 50mm · 14mm 안, 필터 없음
     const image = header.locator("img");
     await expect(image).toHaveCount(1);
     await expect.poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-    const box = await image.evaluate((el) => {
+    const box = await measureLocator(image, (el) => {
       const rect = el.getBoundingClientRect();
       return { width: rect.width, height: rect.height, filter: getComputedStyle(el).filter };
     });
@@ -288,7 +289,7 @@ test("폰 320에서 로고 칸이 가로로 넘치지 않는다", async ({ brows
   const page = await openSettings(browser, baseURL, { width: 320, height: 700 });
   try {
     await expect(logoGroup(page)).toHaveCount(1);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   } finally {
     await page.context().close();

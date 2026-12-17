@@ -5,6 +5,7 @@ import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { insertVendor } from "@/repositories/vendors";
 
+import { measureAll, measureLocator } from "./helpers/measure";
 // 04.6 웨이브 1~4 디자인 검토 결함(04.6-W1-4-design-review.md) 고침의 DOM 실측 — 폰 375 · 320.
 // 판정은 계산값(Range 줄 수 · 보이는 열 수 · 입력 자기 넘침)으로만 한다. 스크린샷 육안 판정 없음.
 
@@ -19,7 +20,7 @@ async function loginAsAdmin(page: Page): Promise<void> {
 
 // 낱말(공백으로 가른 글자 덩어리)이 두 줄 이상 걸쳐 그려진 것 — keep-all 아래에서 쪼개짐의 판정.
 async function brokenWords(locator: Locator): Promise<string[]> {
-  return locator.evaluateAll((elements) => {
+  return measureAll(locator, (elements) => {
     const broken: string[] = [];
     for (const element of elements) {
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -39,7 +40,7 @@ async function brokenWords(locator: Locator): Promise<string[]> {
 }
 
 async function lineCount(locator: Locator): Promise<number> {
-  return locator.evaluate((element) => {
+  return measureLocator(locator, (element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
     return new Set(Array.from(range.getClientRects()).map((rect) => Math.round(rect.top))).size;
@@ -53,7 +54,7 @@ async function visibleHeaderCount(page: Page): Promise<number> {
 // 입력이 자기 상자 안에 값을 다 보이는가(scrollWidth ≤ clientWidth).
 async function selfOverflow(page: Page): Promise<string[]> {
   // 시드 계급 이름 입력만 잰다 — 다른 스펙이 남긴 긴 이름은 입력 안에서 넘쳐도 되는 경우다.
-  return page.locator("table tbody input:visible").evaluateAll((elements) =>
+  return measureAll(page.locator("table tbody input:visible"), (elements) =>
     elements.flatMap((element) =>
       element instanceof HTMLInputElement && ["대표", "본부 책임자", "팀장", "사원", "시스템 관리자"].includes(element.value) && element.scrollWidth > element.clientWidth
         ? [`${element.value} ${element.clientWidth}/${element.scrollWidth}`]
@@ -85,7 +86,7 @@ for (const width of [375, 320]) {
       await page.goto("/admin/people?q=E2E%20Admin");
       const names = page.locator("table tbody th[scope=row]").filter({ hasText: /^E2E Admin$/ });
       expect(await names.count()).toBeGreaterThan(0);
-      const slack = await names.first().evaluate((th) => {
+      const slack = await measureLocator(names.first(), (th) => {
         const style = getComputedStyle(th);
         const inner = parseFloat(style.minWidth) - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
         const probe = document.createElement("span");
@@ -168,7 +169,7 @@ for (const width of [375, 320]) {
     test(`/admin/field-definitions?new=1 ${width} 패널 안 형제 블록 사이 세로 간격이 척도(≤48) 안이다 (R4)`, async ({ page }) => {
       await loginAsAdmin(page);
       await page.goto("/admin/field-definitions?new=1");
-      const gaps = await page.locator('dialog[data-ui="side-panel"]').evaluate((dialog) => {
+      const gaps = await measureLocator(page.locator('dialog[data-ui="side-panel"]'), (dialog) => {
         const out: string[] = [];
         for (const parent of Array.from(dialog.querySelectorAll("*"))) {
           const kids = Array.from(parent.children).filter((child) => {

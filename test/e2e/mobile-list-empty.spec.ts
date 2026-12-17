@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { textLineCount } from "./row-actions-helpers";
@@ -38,10 +39,9 @@ test.describe("폰 375 빈 목록의 다음 한 수 (§3, design-review H-1)", (
       // 숨은 스트리밍 조각(<div hidden id="S:0">) 안에 있을 수 있다 — boundingBox()는
       // 기다리지 않고 null을 돌려주므로 드러날 때까지 먼저 기다린다.
       await expect(link).toBeVisible();
-      const box = await link.boundingBox();
-      expect(box, `${path}: 링크 상자를 잴 수 없다`).not.toBeNull();
-      expect(box!.height, `${path}: 세로 터치 목표`).toBeGreaterThanOrEqual(44);
-      expect(box!.width, `${path}: 가로 터치 목표`).toBeGreaterThanOrEqual(44);
+      const box = await visibleBox(link);
+      expect(box.height, `${path}: 세로 터치 목표`).toBeGreaterThanOrEqual(44);
+      expect(box.width, `${path}: 가로 터치 목표`).toBeGreaterThanOrEqual(44);
 
       // 한 줄 글 + 행동 하나 — 글은 한 줄이고 행동은 버튼 모양(테두리 있는 2차)이다.
       await expect(emptyRow.locator("a, button"), `${path}: 첫 행동 하나`).toHaveCount(1);

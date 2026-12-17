@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { runSeed, type SeedResult } from "../../scripts/codex-design-review/seeds";
+import { measurePage } from "./helpers/measure";
 
 // 07.5-05 디자인 검토 증거(S1 · S7 · design B4): Codex 경로 캡처가 놓치는 상태 넷 — (a) 대상 「프로젝트」 목록 (b) 대상 링크로 「견적 줄」 고름
 // (c) 수정 패널 제목 (d) 정보 노출표(커스텀 칸 60행 + 기존 항목) · 폰 「계급 고르기 → 항목 목록」, 1280 · 768 · 375 · 320마다.
@@ -43,7 +44,7 @@ async function login(browser: Browser, baseURL: string | undefined, account: { e
 
 // 화면 항목 관리: 대상 링크 줄 상자 · 링크마다 글자 굵기 · aria-current · 표 행 수 · 이름 칸 줄 수 · 패널 제목.
 async function measureFieldDefinitions(page: Page, width: number) {
-  return page.evaluate(
+  return measurePage(page, 
     ({ w, caption }) => {
       const r1 = (n: number) => Math.round(n * 10) / 10;
       const box = (el: Element | null) => {
@@ -87,7 +88,7 @@ async function measureFieldDefinitions(page: Page, width: number) {
 // 정보 노출표: 격자(데스크톱) — 스크롤 상자 · 항목 열 폭 · 커스텀 칸 행 수 · 행 이름 줄 수 · 세로 스크롤 뒤 sticky 머리글 위치.
 // 폰 — 계급 select 상자 · KvList 항목 수 · 라벨 줄 수 · 체크박스 상자.
 async function measureVisibility(page: Page, width: number) {
-  return page.evaluate(
+  return measurePage(page, 
     ({ w, caption }) => {
       const r1 = (n: number) => Math.round(n * 10) / 10;
       const box = (el: Element | null) => {

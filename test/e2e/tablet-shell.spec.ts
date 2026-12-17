@@ -4,6 +4,7 @@ import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { login } from "./project-pnl-helpers";
 import { makeEvidenceViewer } from "./pnl-evidence-helpers";
 
+import { measurePage } from "./helpers/measure";
 // 02-VERIFICATION 사람 판정 2 해소: SYSTEM.md §6-0의 폰 경계(<700px)는 미디어 쿼리
 // 존재만 확인됐고 700–1023 뷰포트를 실제로 렌더한 테스트가 없었다. Playwright
 // 프로젝트가 desktop·mobile-375 둘뿐이라 여기서는 뷰포트를 테스트 안에서 바꾼다
@@ -35,7 +36,7 @@ test.describe("태블릿 700–1279 뷰포트는 48px 바 + 가림 레일 셸이
       await expect(mainMenu).toBeVisible();
       await expect(mainMenu.locator("a")).toHaveCount(4);
 
-      const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+      const { scrollWidth, clientWidth } = await measurePage(page, () => ({
         scrollWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth,
       }));

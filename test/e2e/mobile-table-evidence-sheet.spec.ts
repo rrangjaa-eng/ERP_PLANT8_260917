@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { runSeed } from "../../scripts/codex-design-review/seeds";
 import { expectPhoneRows } from "./helpers/phone-rows";
 
@@ -35,8 +36,7 @@ for (const width of [375, 320] as const) {
     });
     const before = await tap.evaluate((node) => getComputedStyle(node).backgroundColor);
     expect(before, "눌리기 전 면").not.toBe(muted);
-    const box = await tap.boundingBox();
-    if (!box) throw new Error("접힌 줄 탭 칸 상자 없음");
+    const box = await visibleBox(tap);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     await expect.poll(() => tap.evaluate((node) => getComputedStyle(node).backgroundColor), { message: "눌린 면" }).toBe(muted);

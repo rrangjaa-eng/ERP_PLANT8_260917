@@ -12,6 +12,7 @@ import { makePerson, teamIdByName } from "@/test/integration/approvals-fixtures"
 import { testVendorAccount } from "@/test/integration/fixtures/expenses";
 import { PNL_SEED_PERIOD, login, pnlProject, tapReach } from "./project-pnl-helpers";
 import { makeEvidenceViewer } from "./pnl-evidence-helpers";
+import { measureLocator, measurePage } from "./helpers/measure";
 
 // 13-08(UI-SPEC S2 폭별 375 · 320) — 폰 `/pnl`: 프로젝트명(5em 이상) · 수익금 · 굳기 3열 + 접힌 줄(`{계산 불가 N건} · 담당 PM · 수익률 · 상태` — 열 순서),
 // 합계 줄은 수익금 · 수익률만, 행 두 줄 이하 · 행 탭 44 이상(투명 히트 영역 — 보이는 크기 불변), 가로 넘침 0, 13자리 금액이 꺾이지 않는다.
@@ -37,7 +38,7 @@ async function bigProject(tag: string): Promise<string> {
 }
 
 async function lineCount(node: Locator): Promise<number> {
-  return node.evaluate((el) => Math.round(el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight)));
+  return measureLocator(node, (el) => Math.round(el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight)));
 }
 
 for (const width of [375, 320]) {
@@ -67,14 +68,14 @@ for (const width of [375, 320]) {
 
       // 프로젝트명 칸 너비 ≥ 5em(계산된 글자 크기 × 5).
       const nameCell = rowGroup(page, bigName).locator("tr").first().locator("td").first();
-      const { width: nameWidth, fontSize } = await nameCell.evaluate((el) => ({ width: el.getBoundingClientRect().width, fontSize: Number.parseFloat(getComputedStyle(el).fontSize) }));
+      const { width: nameWidth, fontSize } = await measureLocator(nameCell, (el) => ({ width: el.getBoundingClientRect().width, fontSize: Number.parseFloat(getComputedStyle(el).fontSize) }));
       expect(nameWidth).toBeGreaterThanOrEqual(fontSize * 5 - 0.5);
 
       // 13자리 금액 — 칸 안에서 꺾이지 않고 넘치지 않는다.
       const big = rowGroup(page, bigName);
       const profitCell = big.locator("tr").first().locator("td").nth(4);
       await expect(profitCell).toHaveText("1,234,567,890");
-      const fit = await profitCell.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth, rects: (el.querySelector("span") ?? el).getClientRects().length }));
+      const fit = await measureLocator(profitCell, (el) => ({ scroll: el.scrollWidth, client: el.clientWidth, rects: (el.querySelector("span") ?? el).getClientRects().length }));
       expect(fit.scroll).toBeLessThanOrEqual(fit.client);
       expect(fit.rects).toBe(1);
 
@@ -90,7 +91,7 @@ for (const width of [375, 320]) {
       const link = big.locator("a[data-row-link]");
       const reach = await tapReach(link);
       expect(reach.height).toBeGreaterThanOrEqual(44);
-      expect(await link.evaluate((el) => el.getClientRects()[0]?.height ?? 0)).toBeLessThan(44);
+      expect(await measureLocator(link, (el) => el.getClientRects()[0]?.height ?? 0)).toBeLessThan(44);
 
       // 합계 줄은 수익금 · 수익률 두 값만 보인다.
       const shownTotals = await page.locator('main section[aria-label="합계"] dl > div').evaluateAll((nodes) =>
@@ -99,7 +100,7 @@ for (const width of [375, 320]) {
       expect(shownTotals).toEqual(["수익금", "수익률"]);
 
       // 가로 넘침 0.
-      const overflow = await page.evaluate(() => {
+      const overflow = await measurePage(page, () => {
         const root = document.scrollingElement ?? document.documentElement;
         return root.scrollWidth - root.clientWidth;
       });
@@ -128,7 +129,7 @@ for (const width of [375, 320]) {
       expect(((await uncomputable.innerText()).match(/계산 불가/g) ?? []).length).toBe(1);
 
       const computable = page.locator("main table tbody", { hasNotText: "계산 불가" });
-      const mainRowHeight = (group: Locator) => group.locator("tr").first().evaluate((el) => el.getBoundingClientRect().height);
+      const mainRowHeight = (group: Locator) => measureLocator(group.locator("tr").first(), (el) => el.getBoundingClientRect().height);
       expect(await mainRowHeight(uncomputable)).toBeCloseTo(await mainRowHeight(computable), 0);
     });
   });

@@ -13,6 +13,7 @@ import { insertTempRole } from "./temp-roles";
 import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { loginPage, makePerson, waitForHydration, type Person } from "./leave-org";
 import { setupExpenseE2E, submitLineExpense, type ExpenseE2E, type LineKey } from "./expense-fixture";
+import { measureLocator, measurePage } from "./helpers/measure";
 
 // 06-28(UI-SPEC S23 · Copywriting 「Destructive — 지출결의 종결」): 반려 · 회수 지출결의를 기안자 · 지급 권한자가 사유와 함께 끝낸다.
 // 2차 `종결` → 05 ConfirmDialog(부제 · 결과 줄은 서버) → 같은 화면이 제자리에서 다시 선다(상태 `종결` · 메타 · 행동 없음 · 포커스 제목).
@@ -88,7 +89,7 @@ function isServerAction(method: string, headers: Record<string, string>): boolea
 }
 
 async function expectNoOverflow(page: Page, label: string): Promise<void> {
-  const measured = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
+  const measured = await measurePage(page, () => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
   expect(measured.scrollWidth, `${label} 가로 넘침`).toBeLessThanOrEqual(measured.clientWidth);
 }
 
@@ -330,7 +331,7 @@ test.describe("반려 · 회수 지출결의 종결 (S23)", () => {
       const expenseId = await rejectedExpense(browser, baseURL, fx, "phone");
       const page = await loginPage(browser, baseURL, fx.pm, { width, height: 740 });
       const dialog = await openCloseDialog(page, expenseId);
-      const rect = await dialog.evaluate((el) => {
+      const rect = await measureLocator(dialog, (el) => {
         const box = el.getBoundingClientRect();
         return { left: box.left, right: box.right, bottom: box.bottom, vw: innerWidth, vh: innerHeight };
       });
@@ -339,7 +340,7 @@ test.describe("반려 · 회수 지출결의 종결 (S23)", () => {
       expect(Math.abs(rect.bottom - rect.vh)).toBeLessThanOrEqual(1);
       const primary = dialog.getByRole("button", { name: /^종결/ });
       await expect(primary).toBeInViewport();
-      const height = await primary.evaluate((el) => el.getBoundingClientRect().height);
+      const height = await measureLocator(primary, (el) => el.getBoundingClientRect().height);
       expect(height).toBeGreaterThanOrEqual(44);
       await expectNoOverflow(page, `종결 시트 ${width}`);
       await page.context().close();

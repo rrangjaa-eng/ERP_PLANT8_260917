@@ -19,6 +19,7 @@ import { loginAsSysadmin } from "./row-actions-helpers";
 import { createProject } from "@/domain/projects";
 import { saveRevenue } from "@/domain/revenue";
 import { kstToday, addDays } from "@/lib/kst-date";
+import { measureLocator } from "./helpers/measure";
 
 // ADMN-12: 삭제 → 보관함 → 복원 end-to-end와 권한 없는 계급의 404.
 test.describe("보관함 화면 (ADMN-12)", () => {
@@ -77,7 +78,7 @@ test.describe("보관함 화면 (ADMN-12)", () => {
     const archivedMs = Date.parse(`${archivedText.replace(" ", "T")}:00+09:00`);
     expect(Math.abs(Date.now() - archivedMs)).toBeLessThanOrEqual(2 * 60_000);
     const timeCell = archiveRow.locator("td", { hasText: archivedText }).first();
-    const lineTops = await timeCell.evaluate((element) => {
+    const lineTops = await measureLocator(timeCell, (element) => {
       const range = document.createRange();
       range.selectNodeContents(element);
       return new Set(Array.from(range.getClientRects()).map((rect) => Math.round(rect.top))).size;

@@ -10,6 +10,7 @@ import { insertVendor } from "@/repositories/vendors";
 import { VIEWPORTS } from "../../scripts/codex-design-review/lib";
 import { archiveE2EFieldDefinitions, createE2EFieldDefinition, createE2EProjectEditor } from "./fixtures";
 import { expandProjectInfo, projectInfo } from "./project-info-helpers";
+import { measurePage } from "./helpers/measure";
 
 // 07.5-02 디자인 검토 증거: Codex 경로 캡처가 놓치는 상태 넷 —
 // (a) 등록 패널 추가 칸 N개 (b) 필수 칸 등록 오류 (c) 정보 면 「기본」 구획 끝 추가 칸 읽기 (d) 「고치기」 열림 + 고친(dirty) 추가 칸.
@@ -41,7 +42,7 @@ async function shot(page: Page, name: string, suffix: string | number): Promise<
 
 // 등록 패널 — 구분선 묶음 상자 · 계산 여백, 칸 순서, 라벨 줄 수, 기본 칸 사이 · 추가 칸 사이 · 경계 간격(design F14).
 async function measureForm(page: Page, width: number) {
-  return page.evaluate((w) => {
+  return measurePage(page, (w) => {
     const rect = (el: Element | null) => {
       if (!el) return null;
       const r = el.getBoundingClientRect();
@@ -97,7 +98,7 @@ async function measureForm(page: Page, width: number) {
 
 // 정보 면 — 구획 수 · 열 수(구획 x 좌표 종류) · 「기본」 구획 칸 줄 순서 · 항목 겹침 · 고친 칸 box-shadow(형제 칸과 비교).
 async function measureInfo(page: Page, width: number) {
-  return page.evaluate((w) => {
+  return measurePage(page, (w) => {
     const rect = (el: Element) => {
       const r = el.getBoundingClientRect();
       return { x: Math.round(r.x * 10) / 10, y: Math.round(r.y * 10) / 10, width: Math.round(r.width * 10) / 10, height: Math.round(r.height * 10) / 10 };

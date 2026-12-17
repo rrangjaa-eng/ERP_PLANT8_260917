@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { projects } from "@/db/schema";
 import { loginPage } from "./leave-org";
 import { setupExpenseE2E, submitLineExpense } from "./expense-fixture";
+import { measureLocator, measurePage } from "./helpers/measure";
 
 // 06.2 PR-6 /design-review DOM 감사: 지출결의 문서의 프로젝트 칸 링크(3차 버튼 · nowrap)가 실제 길이 행사 이름에서
 // 값 칸을 넘어 문서가 가로로 넘쳤다(320 = +101px · 375 = +46px, SYSTEM §6-0 「320에서 문서 넘침 0」 위반).
@@ -22,14 +23,14 @@ for (const width of [375, 320]) {
     const link = field.getByRole("link", { name: new RegExp(LONG_NAME) });
     await expect(link).toHaveAttribute("href", `/projects/${fx.projectId}`);
 
-    const box = await link.evaluate((el) => {
+    const box = await measureLocator(link, (el) => {
       const r = el.getBoundingClientRect();
       const dd = el.closest("dd")!.getBoundingClientRect();
       return { right: r.right, ddRight: dd.right, height: r.height };
     });
     expect(box.right).toBeLessThanOrEqual(box.ddRight + 0.5);
     expect(box.height).toBeGreaterThanOrEqual(44);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     await page.context().close();
   });
 }

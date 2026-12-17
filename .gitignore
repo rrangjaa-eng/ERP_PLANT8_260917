@@ -45,3 +45,8 @@ deploy.log
 # (.claude/gsd-core/bin/lib/milestone-lock.cjs, #3311). Machine- and
 # session-specific runtime state, not source — same class as the entries above.
 .planning/milestone.lock
+
+# 측정 산출물은 커밋하지 않는다(사용자 승인 2026-12-17 R3): Codex 측정 JSON과 화면 캡처 PNG는
+# 프로젝트 파일 폴더나 CI 산출물로 남긴다. 이미 추적 중인 파일은 정리 단계(E-01·E-02)에서 옮기거나 지운다.
+.planning/**/codex/**/*.json
+.planning/**/*.png

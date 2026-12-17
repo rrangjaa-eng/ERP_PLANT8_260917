@@ -16,6 +16,7 @@ import { insertTempRole } from "./temp-roles";
 import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { findSimpleValue, upsertSimpleValue } from "@/repositories/settings";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
+import { measureAll, measurePage } from "./helpers/measure";
 
 // 07-24(SC-21 폰 375): P1 세 열(프로젝트 · 남은 예산 · 상태) · 행 탭 → 예산 이력 시트(`예산 바꾸기` 포함) · 가로 넘침 없음.
 // 원가율은 전역 설정이라 끝에 원래 값으로 되돌린다(mobile-375는 워커 1 — 그동안 다른 스펙이 원가율을 바꾸지 않는다).
@@ -66,16 +67,16 @@ test("폰 375 — P1 세 열 · 행 탭 → 이력 시트(예산 바꾸기) · �
   const table = page.locator("table", { has: page.locator("caption", { hasText: /^예산 현황$/ }) });
   // 07.3-01: 회사 전체 범위(D-7314)라 공용 CI DB에서 표가 loading.tsx 뒤에 늦게 온다 — evaluateAll은 기다리지 않으므로 표를 먼저 기다린다.
   await expect(table).toBeVisible();
-  const visibleHeaders = await table.locator("thead th").evaluateAll((cells) =>
+  const visibleHeaders = await measureAll(table.locator("thead th"), (cells) =>
     cells.filter((cell) => cell.getClientRects().length > 0 && getComputedStyle(cell).display !== "none").map((cell) => cell.textContent?.trim() ?? ""),
   );
   expect(visibleHeaders).toEqual(["프로젝트", "남은 예산", "상태"]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
   await table.getByRole("button", { name: new RegExp(`· ${name} 상세 보기$`) }).click();
   const sheet = page.getByRole("dialog", { name: "예산 이력" });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("button", { name: "예산 바꾸기" })).toBeVisible();
   await expect(sheet).toContainText("7,000,000");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  expect(await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });

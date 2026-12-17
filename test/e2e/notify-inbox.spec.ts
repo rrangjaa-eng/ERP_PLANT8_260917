@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { test, expect, type Page } from "@playwright/test";
+import { measureAll, visibleBox } from "./helpers/measure";
 import { db } from "@/db/client";
 import { notificationLog } from "@/db/schema";
 import { createAccount } from "@/domain/auth/accounts";
@@ -312,18 +313,16 @@ test.describe("배지 상태 전부와 이동 갱신 (Task 3 · D-4219 개정 ·
       await expect(page).toHaveURL(/\/account$/);
 
       const trigger = page.locator('header button[aria-haspopup="menu"]');
-      const triggerBox = await trigger.boundingBox();
-      expect(triggerBox).not.toBeNull();
-      expect(triggerBox!.width).toBeGreaterThanOrEqual(44);
-      expect(triggerBox!.height).toBeGreaterThanOrEqual(44);
+      const triggerBox = await visibleBox(trigger);
+      expect(triggerBox.width).toBeGreaterThanOrEqual(44);
+      expect(triggerBox.height).toBeGreaterThanOrEqual(44);
 
       const badge = trigger.locator('[aria-hidden="true"]');
       await expect(badge).toBeVisible();
-      const badgeBox = await badge.boundingBox();
-      expect(badgeBox).not.toBeNull();
+      const badgeBox = await visibleBox(badge);
 
       // 배지 오른쪽 끝이 트리거 경계 안(±1px 오차 허용)이다.
-      expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(triggerBox!.x + triggerBox!.width + 1);
+      expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(triggerBox.x + triggerBox.width + 1);
 
       // 배지 글자가 줄바꿈 없이 한 줄이다.
       const whiteSpace = await badge.evaluate((el) => getComputedStyle(el).whiteSpace);
@@ -497,7 +496,7 @@ test.describe("알림함 목록 완성 (Task 3 · S1-c · S1-d)", () => {
       await page.evaluate(() => (window as unknown as { next: { router: { push(url: string): void } } }).next.router.push("/notifications"));
 
       const headerWidths = (scope: string) =>
-        page.locator(`${scope} thead th`).evaluateAll((cells) => cells.filter((cell) => cell.getBoundingClientRect().width > 0).map((cell) => cell.getBoundingClientRect().width));
+        measureAll(page.locator(`${scope} thead th`), (cells) => cells.filter((cell) => cell.getBoundingClientRect().width > 0).map((cell) => cell.getBoundingClientRect().width));
 
       const skeleton = page.locator('[data-ui="table-skeleton"]');
       await expect

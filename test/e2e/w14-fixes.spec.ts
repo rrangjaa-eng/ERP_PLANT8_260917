@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
+import { visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
@@ -27,18 +28,18 @@ for (const width of [1280, 768]) {
       await page.goto("/admin/people/org");
 
       const list = page.locator("main ul").first();
-      const listBox = await list.boundingBox();
-      expect(listBox!.width, "목록 폭").toBeLessThanOrEqual(721);
+      const listBox = await visibleBox(list);
+      expect(listBox.width, "목록 폭").toBeLessThanOrEqual(721);
       const inputs = page.locator("main ul input");
       expect(await inputs.count()).toBeGreaterThan(0);
       for (let i = 0; i < (await inputs.count()); i += 1) {
-        const box = await inputs.nth(i).boundingBox();
-        expect(box!.x + box!.width - listBox!.x, `입력 ${i} 오른쪽 끝(기둥 기준)`).toBeLessThanOrEqual(721);
+        const box = await visibleBox(inputs.nth(i));
+        expect(box.x + box.width - listBox.x, `입력 ${i} 오른쪽 끝(기둥 기준)`).toBeLessThanOrEqual(721);
       }
 
       const bar = page.locator('[data-ui="primary-button"]').locator("xpath=..");
-      const barBox = await bar.boundingBox();
-      expect(Math.round(listBox!.y - (barBox!.y + barBox!.height)), "행동 줄 → 목록 간격").toBe(12);
+      const barBox = await visibleBox(bar);
+      expect(Math.round(listBox.y - (barBox.y + barBox.height)), "행동 줄 → 목록 간격").toBe(12);
     });
   });
 }

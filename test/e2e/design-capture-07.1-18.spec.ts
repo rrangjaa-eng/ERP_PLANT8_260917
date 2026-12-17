@@ -5,6 +5,7 @@ import { VIEWPORTS } from "../../scripts/codex-design-review/lib";
 import { runSeed } from "../../scripts/codex-design-review/seeds";
 import { measurePhoneRows } from "./helpers/phone-rows";
 import { loginAsAdmin } from "./people-list-helpers";
+import { measureLocator, measurePage } from "./helpers/measure";
 
 // 07.1-18 디자인 검토 증거 — 폰 표 행 두 줄(증빙 목록) · 사람 목록 320 표 폭(C-93)을 폭마다(375 · 320 · 768 · 1280) 전체 화면 PNG `state-<이름>-<폭>.png`와
 // DOM 실측 `measurements-state-<이름>.json`으로 DESIGN_CAPTURE_DIR에 남긴다. 판정은 E2E와 독립 DOM 감사 몫 — 여기 단언은 상태에 닿았는지 보는 expect뿐이다.
@@ -45,8 +46,8 @@ test.describe("07.1-18 디자인 검토 증거 캡처", () => {
       rows.push({
         width: viewport.width,
         rowShape: phone ? await measurePhoneRows(page.locator("table[data-row-sheet]")) : null,
-        headerHeight: await table.locator("thead tr").first().evaluate((tr) => tr.getBoundingClientRect().height),
-        overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        headerHeight: await measureLocator(table.locator("thead tr").first(), (tr) => tr.getBoundingClientRect().height),
+        overflow: await measurePage(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth),
       });
     }
     save("evidence-list", rows);
@@ -63,7 +64,7 @@ test.describe("07.1-18 디자인 검토 증거 캡처", () => {
       await expect(table).toBeVisible();
       await shoot(page, "people-list", viewport.width);
       rows.push(
-        await page.evaluate(() => {
+        await measurePage(page, () => {
           const table = document.querySelector("table")!;
           const search = document.querySelector<HTMLElement>("input[type=search], input[name=q]");
           return {

@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
+import { visibleBox } from "./helpers/measure";
 
 // SYSTEM.md §11 브리프 2("마우스를 한 번도 잡지 않고 끝낼 수 있는가?") + ROADMAP.md
 // Phase 2 성공 기준 3("키보드만으로 로그인·내비게이션·비밀번호 변경이 된다") + §10
@@ -113,15 +114,13 @@ test.describe("키보드 전용 동선 (성공 기준 3)", () => {
     const skipLink = page.getByRole("link", { name: "본문으로 건너뛰기" });
     // position:absolute + top:-80px(화면 밖) — display:none이 아니라 isVisible()로는
     // 구분되지 않는다. 실제 렌더 위치(y)로 화면 밖/안을 판정한다.
-    const before = await skipLink.boundingBox();
-    expect(before).not.toBeNull();
-    expect(before!.y).toBeLessThan(0);
+    const before = await visibleBox(skipLink);
+    expect(before.y).toBeLessThan(0);
 
     await page.keyboard.press("Tab");
     await expect(skipLink).toBeFocused();
-    const after = await skipLink.boundingBox();
-    expect(after).not.toBeNull();
-    expect(after!.y).toBeGreaterThanOrEqual(0);
+    const after = await visibleBox(skipLink);
+    expect(after.y).toBeGreaterThanOrEqual(0);
   });
 
   test("Enter로 스킵 링크를 쓰면 포커스가 본문으로 간다", async ({ page }) => {

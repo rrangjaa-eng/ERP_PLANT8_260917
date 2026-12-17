@@ -78,3 +78,18 @@ test("measureAttached는 크기 0인 빈 요소도 스트림이 끝난 뒤 붙�
   const parentWidth = await measureAttached(page.locator("#live"), (el) => el.parentElement?.getBoundingClientRect().width ?? -1);
   expect(parentWidth).toBe(200);
 });
+
+test("waitForStreamSettled는 B: 자리표시 template이 남아 있으면 기다린다", async ({ page }) => {
+  await page.setContent(`
+    <main><template id="B:0"></template><div id="fallback">로딩</div></main>
+    <script>
+      setTimeout(() => {
+        document.getElementById("B:0").remove();
+        document.getElementById("fallback").textContent = "완료";
+      }, ${REVEAL_AFTER_MS});
+    </script>
+  `);
+  expect(await page.locator("#fallback").textContent()).toBe("로딩");
+  await waitForStreamSettled(page);
+  expect(await page.locator("#fallback").textContent()).toBe("완료");
+});

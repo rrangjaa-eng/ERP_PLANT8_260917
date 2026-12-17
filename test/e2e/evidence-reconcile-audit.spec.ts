@@ -39,9 +39,9 @@ function record(item: string, width: number | string, role: string, url: string,
   if (pass !== null) expect.soft(pass, `${item} @${width} ${role} ${url}: measured ${line.measured} / expected ${line.expected}`).toBe(true);
 }
 
-async function box(locator: Locator): Promise<{ w: number; h: number }> {
-  const b = await visibleBox(locator);
-  return { w: Math.round(b.width), h: Math.round(b.height) };
+async function box(locator: Locator): Promise<{ w: number; h: number } | null> {
+  const b = await visibleBox(locator).catch(() => null);
+  return b ? { w: Math.round(b.width), h: Math.round(b.height) } : null;
 }
 const big = (b: { w: number; h: number } | null) => !!b && b.w >= 44 && b.h >= 44;
 

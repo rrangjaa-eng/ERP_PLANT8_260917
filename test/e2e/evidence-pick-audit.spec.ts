@@ -109,9 +109,9 @@ async function axe(page: Page, include?: string): Promise<string[]> {
   });
 }
 
-async function box(locator: Locator): Promise<{ x: number; y: number; w: number; h: number }> {
-  const b = await visibleBox(locator);
-  return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) };
+async function box(locator: Locator): Promise<{ x: number; y: number; w: number; h: number } | null> {
+  const b = await visibleBox(locator).catch(() => null);
+  return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) } : null;
 }
 const big = (b: { w: number; h: number } | null) => !!b && b.w >= 44 && b.h >= 44;
 

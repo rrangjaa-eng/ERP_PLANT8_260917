@@ -1105,6 +1105,42 @@ stage_file "$projDG2" "domain/x.ts" "export {}"
 hook plant8-skill-gate.sh bash "$(payload_bash "$SDG2" 'git commit -m "feat: x"' "$projDG2")" "$projDG2"
 expect_rc "DG8 commit(화면 아님): 점검표 필요 없음 -> exit 0" 0 "$HOOK_RC"
 
+# DG19~22: 재발 방지 R3(사용자 채팅 승인 2026-12-17) — 화면 코드 커밋은 점검표 대신
+# 같은 브랜치의 E2E 스펙(test/e2e/*.spec.ts) 추가·수정(DOM 실측 기록)으로도 통과한다.
+projE="$(new_project)"
+SE="sid-e2e-$$"
+record_skill "$projE" "$SE" test-driven-development
+record_skill "$projE" "$SE" verification-before-completion
+git -C "$projE" update-ref refs/remotes/origin/main "$(git -C "$projE" rev-parse HEAD)"
+stage_file "$projE" "app/page.tsx" "export default function P(){return null}"
+stage_file "$projE" "test/e2e/page-layout.spec.ts" "test('x', async () => {})"
+hook plant8-skill-gate.sh bash "$(payload_bash "$SE" 'git commit -m "feat: e"' "$projE")" "$projE"
+expect_rc "DG19 commit: 화면 코드 + E2E 스펙(점검표 없음) -> exit 0" 0 "$HOOK_RC"
+git -C "$projE" commit -q -m "feat: 화면 + E2E"
+stage_file "$projE" "app/page.tsx" "export default function P(){return 1}"
+hook plant8-skill-gate.sh bash "$(payload_bash "$SE" 'git commit -m "feat: e2"' "$projE")" "$projE"
+expect_rc "DG20 commit: 브랜치에 이미 커밋한 E2E 스펙 -> exit 0" 0 "$HOOK_RC"
+projE2="$(new_project)"
+SE2="sid-e2e2-$$"
+record_skill "$projE2" "$SE2" test-driven-development
+record_skill "$projE2" "$SE2" verification-before-completion
+git -C "$projE2" update-ref refs/remotes/origin/main "$(git -C "$projE2" rev-parse HEAD)"
+stage_file "$projE2" "ui/a.css" ".a{}"
+stage_file "$projE2" "test/unit/a.test.ts" "test('x', () => {})"
+hook plant8-skill-gate.sh bash "$(payload_bash "$SE2" 'git commit -m "feat: u"' "$projE2")" "$projE2"
+expect_rc "DG21 commit: 화면 코드 + 단위 시험만 -> exit 2" 2 "$HOOK_RC"
+expect_contains "DG21 안내에 E2E 대안" "$HOOK_STDERR" "test/e2e/"
+projE3="$(new_project)"
+SE3="sid-e2e3-$$"
+record_skill "$projE3" "$SE3" test-driven-development
+record_skill "$projE3" "$SE3" verification-before-completion
+stage_file "$projE3" "test/e2e/old.spec.ts" "test('old', async () => {})"
+git -C "$projE3" commit -q -m "test: 옛 스펙"
+git -C "$projE3" update-ref refs/remotes/origin/main "$(git -C "$projE3" rev-parse HEAD)"
+stage_file "$projE3" "app/page.tsx" "export default function P(){return null}"
+hook plant8-skill-gate.sh bash "$(payload_bash "$SE3" 'git commit -m "feat: o"' "$projE3")" "$projE3"
+expect_rc "DG22 commit: main에 있던 옛 E2E 스펙만 -> exit 2" 2 "$HOOK_RC"
+
 # ---------------------------------------------------------------------------
 # Isolation: real gate logs unchanged
 REAL_GATES_AFTER="$(gates_checksum)"

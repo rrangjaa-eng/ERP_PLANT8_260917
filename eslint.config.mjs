@@ -6,13 +6,6 @@ import boundaries from "eslint-plugin-boundaries";
 import plant8 from "./eslint/index.mjs";
 import restrictions from "./eslint/restrictions.mjs";
 
-// 시험 데이터 이름은 무작위 접미어로 가른다. 같은 DB에 여러 스펙이 사람 · 라벨을 쌓아 5자 이하(16^4 = 65,536가지)는 우연히 겹친다.
-const shortRandomSuffix = {
-  selector:
-    "CallExpression[callee.property.name='slice'][arguments.0.value=0][arguments.1.value<6]:matches([callee.object.callee.name='randomUUID'], [callee.object.callee.property.name='randomUUID'], [callee.object.name='suffix'])",
-  message: "무작위 접미어를 6자보다 짧게 자르지 않는다 — 같은 DB에 쌓인 시험 데이터 이름이 우연히 겹친다. slice(0, 8)을 쓴다",
-};
-
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -107,18 +100,16 @@ const eslintConfig = defineConfig([
   // 04.6: app/**의 <table>·<dialog> 직접 그리기 금지(이관 전 파일은 첫 줄 표시로 뺀다)
   ...restrictions,
   {
-    files: ["test/**/*.{ts,tsx}"],
-    rules: { "no-restricted-syntax": ["error", shortRandomSuffix] },
+    files: ["test/**/*.{ts,tsx}", "scripts/codex-design-review/**/*.ts"],
+    rules: { "plant8/min-random-suffix": "error" },
   },
   // E2E: boundingBox() 직접 호출 금지 — 스트리밍 숨은 사본이면 null. 공용 도우미 visibleBox()를 쓴다.
-  // no-restricted-syntax는 겹치면 뒤가 앞을 교체한다 — 바로 위 test/** 규칙을 여기에도 함께 적는다.
   {
     files: ["test/e2e/**/*.ts"],
     ignores: ["test/e2e/helpers/measure.ts", "test/e2e/measure-helpers.spec.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",
-        shortRandomSuffix,
         {
           selector: "CallExpression[callee.property.name='boundingBox']",
           message: "boundingBox() 직접 호출 금지 — test/e2e/helpers/measure.ts visibleBox()를 쓴다(스트리밍 숨은 사본 null 방지)",

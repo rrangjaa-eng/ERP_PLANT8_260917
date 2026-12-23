@@ -1300,7 +1300,7 @@ async function seedVendorAccount(fx: ExpenseE2E): Promise<{ bank: string; last4:
   const suffix = randomUUID().slice(0, 6);
   // 9로 시작 — 연도(2026) · 쉼표 금액과 겹치지 않는 뒤 4자리.
   const last4 = String(9000 + Math.floor(Math.random() * 1000));
-  const account = { bank: "신한", last4, holder: `E2E예금주-${suffix}`, plain: `110-${suffix.replace(/\D/g, "7").slice(0, 3)}-29${last4}` };
+  const account = { bank: "신한", last4, holder: `E2E예금주-${suffix}`, plain: `110-${suffix.replace(/\D/g, "7")}-29${last4}` };
   await db
     .update(vendors)
     .set({ accountBank: account.bank, accountHolder: account.holder, accountNumberLast4: last4, accountNumberEncrypted: encrypt(account.plain) })

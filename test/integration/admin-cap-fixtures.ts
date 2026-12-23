@@ -147,5 +147,5 @@ export async function countLogs(actionType: string, entity: string, entityId?: s
 }
 
 export function uniqueName(prefix: string): string {
-  return `${prefix}-${randomUUID().slice(0, 4)}`;
+  return `${prefix}-${randomUUID().slice(0, 8)}`;
 }

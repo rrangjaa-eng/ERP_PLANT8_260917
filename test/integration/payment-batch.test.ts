@@ -157,7 +157,7 @@ async function caught(promise: Promise<unknown>): Promise<unknown> {
 
 // 「무대 제작」과 같은 거래처(세금계산서)로 줄 n개를 2차에 더해 결재 통과 · 증빙 0(P4) 문서 n건을 만든다.
 async function extraLines(fx: ExpenseFixture, count: number, vendorId: string = fx.stageOneId): Promise<string[]> {
-  const names = Array.from({ length: count }, (_, index) => `추가 줄 ${index + 1}-${randomUUID().slice(0, 4)}`);
+  const names = Array.from({ length: count }, (_, index) => `추가 줄 ${index + 1}-${randomUUID().slice(0, 8)}`);
   const { lineIds } = await addApprovedRevision(
     fx,
     names.map((itemName, index) => ({ itemName, vendorId, execution: { currency: "KRW" as const, amount: 1_000_000 + index * 10_000, fxRate: 1 } })),
@@ -903,7 +903,7 @@ describe("지급 완료 보기 (06-20 Task 1)", () => {
 const REVEAL_ITEM = "vendor.account_number_unmasked";
 
 async function giveAccount(vendorId: string, last4: string): Promise<{ bank: string; holder: string }> {
-  const account = { bank: "신한", holder: `예금주-${randomUUID().slice(0, 4)}` };
+  const account = { bank: "신한", holder: `예금주-${randomUUID().slice(0, 8)}` };
   await db.update(vendors).set({ accountBank: account.bank, accountHolder: account.holder, accountNumberLast4: last4 }).where(eq(vendors.id, vendorId));
   return account;
 }

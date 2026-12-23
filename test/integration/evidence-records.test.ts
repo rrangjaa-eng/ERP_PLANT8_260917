@@ -251,7 +251,7 @@ describe("domain/evidence-records — 트레이서: 등록 → 제안 → 공개
     const [first, second] = list.proposals;
     if (!first || !second) throw new Error("제안 둘 없음");
     await publishEvidenceRecords(intake, { groups: [{ visibility: "division", items: [[first.id, first.version]] }] });
-    const other = await insertOrgUnit(SYSTEM_VIEWER, { name: `새 본부 ${randomUUID().slice(0, 4)}` });
+    const other = await insertOrgUnit(SYSTEM_VIEWER, { name: `새 본부 ${randomUUID().slice(0, 8)}` });
     await setSettingValue(SYSTEM_VIEWER, EVIDENCE_VISIBILITY_DIVISION_ORG_UNIT, other.id);
 
     const after = await listEvidenceRecords(intake);
@@ -591,7 +591,7 @@ describe("domain/evidence-records — 서버가 거부하는 편집 · 보관 / 
     const [good, missing, archived, noTeam] = (await listEvidenceRecords(intake)).proposals;
     if (!good || !missing || !archived || !noTeam) throw new Error("제안 넷 없음");
     const division = await orgUnitIdByName("기획본부");
-    const closed = await insertTeam(SYSTEM_VIEWER, { orgUnitId: division, name: `닫은 팀 ${randomUUID().slice(0, 4)}` });
+    const closed = await insertTeam(SYSTEM_VIEWER, { orgUnitId: division, name: `닫은 팀 ${randomUUID().slice(0, 8)}` });
     await setTeamArchived(SYSTEM_VIEWER, closed.id, true);
 
     const error = await rejection(

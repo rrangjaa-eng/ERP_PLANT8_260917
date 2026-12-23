@@ -233,7 +233,7 @@ test.beforeEach(async ({ browser }, testInfo) => {
   const inReviewId = await submitLineExpense(browser, baseURL, fx, "hold");
   const approvedId = await submitLineExpense(browser, baseURL, fx, "retry");
   await approveAll(fx, approvedId);
-  const s = randomUUID().slice(0, 4);
+  const s = randomUUID().slice(0, 8);
   const names = { open: `감사붙일곳${s}`, open2: `감사붙일둘${s}`, check: `감사확인필요${s}`, card: `감사카드${s}`, linked: `감사붙음${s}`, draft: `감사작성중${s}` };
   await insertRecordFixture(m, { nameOnDocument: names.open, issuedOn: "2026-09-25" });
   await insertRecordFixture(m, { nameOnDocument: names.open2, issuedOn: "2026-09-24" });

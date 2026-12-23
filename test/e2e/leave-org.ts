@@ -13,7 +13,7 @@ import { visibleBox } from "./helpers/measure";
 export type Person = { name: string; email: string; password: string; viewer: Viewer };
 
 export async function makePerson(prefix: string, roleId: string, teamId: string, effectiveFrom: string): Promise<Person> {
-  const name = `${prefix}${randomUUID().slice(0, 4)}`;
+  const name = `${prefix}${randomUUID().slice(0, 8)}`;
   const email = `e2e-leave-${randomUUID()}@example.test`;
   const { userId, tempPassword } = await createAccount(SYSTEM_VIEWER, { email, name, roleId });
   await assignTeam(SYSTEM_VIEWER, { userId, teamId, effectiveFrom });
@@ -26,7 +26,7 @@ export async function makePerson(prefix: string, roleId: string, teamId: string,
 export async function makeMgmtHead(prefix: string): Promise<Person> {
   const mgmtTeam = (await listTeams(SYSTEM_VIEWER)).find((candidate) => candidate.name === "경영관리팀");
   if (!mgmtTeam) throw new Error("시드된 경영관리팀 없음");
-  const name = `${prefix}${randomUUID().slice(0, 4)}`;
+  const name = `${prefix}${randomUUID().slice(0, 8)}`;
   const email = `e2e-leave-${randomUUID()}@example.test`;
   const roleId = "role-division-head";
   const { userId, tempPassword } = await createAccount(SYSTEM_VIEWER, { email, name, roleId });

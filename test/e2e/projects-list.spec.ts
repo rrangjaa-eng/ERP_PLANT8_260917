@@ -438,7 +438,7 @@ test.describe("프로젝트 목록 — 열 · 폭별 접기 · 종료일 지남 
     const marker = `E2E긴거래처-${randomUUID().slice(0, 8)}`;
     const pm = await setupPm();
     const longClient = await insertVendor(SYSTEM_VIEWER, {
-      name: `가나다라마바사아자차카타파하거너더러머버-${randomUUID().slice(0, 4)}`,
+      name: `가나다라마바사아자차카타파하거너더러머버-${randomUUID().slice(0, 8)}`,
       normalizedName: `e2e긴거래처-${randomUUID()}`,
     });
     await createProject(SYSTEM_VIEWER, { clientId: longClient.id, teamId: pm.teamId, pmUserId: pm.pmUserId, name: `${marker}-행` });
@@ -1002,7 +1002,7 @@ test.describe("프로젝트 목록 — 필터 줄 검토·감사 반영 (04-48)"
       // 웨이브 6 DOM 감사 D1 — 표가 있는 상태를 잰다. 04.6-26 N-1(보이는 첫 칸 · 끝 칸 16)이 칸 +16을 더해 8자리 금액부터 320을 넘겼다.
       // 견적은 8 · 9 · 10자리, 이름은 한국어 긴 이름과 끊기지 않는 영문 토큰, 거래처 이름은 긴 한국어다.
       const longClient = await insertVendor(SYSTEM_VIEWER, {
-        name: `감사클라이언트가나다라마바사-${randomUUID().slice(0, 4)}`,
+        name: `감사클라이언트가나다라마바사-${randomUUID().slice(0, 8)}`,
         normalizedName: `e2e폰넘침거래처-${randomUUID()}`,
       });
       const amounts = [12_000_000, 123_456_789, 1_234_567_890];

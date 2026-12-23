@@ -227,7 +227,7 @@ test.beforeAll(async ({ browser }, testInfo) => {
   const [draft] = await db.select({ number: expenses.number }).from(expenses).where(eq(expenses.id, draftId));
   if (draft?.number) throw new Error("작성 중 문서에 번호가 있다");
 
-  const s = randomUUID().slice(0, 4);
+  const s = randomUUID().slice(0, 8);
   const names = {
     s1: `감사안붙음${s}`,
     s2: `감사확인필요${s}`,

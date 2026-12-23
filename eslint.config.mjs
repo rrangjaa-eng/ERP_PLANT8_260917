@@ -99,8 +99,11 @@ const eslintConfig = defineConfig([
   },
   // 04.6: app/**의 <table>·<dialog> 직접 그리기 금지(이관 전 파일은 첫 줄 표시로 뺀다)
   ...restrictions,
+  {
+    files: ["test/**/*.{ts,tsx}", "scripts/codex-design-review/**/*.ts"],
+    rules: { "plant8/min-random-suffix": "error" },
+  },
   // E2E: boundingBox() 직접 호출 금지 — 스트리밍 숨은 사본이면 null. 공용 도우미 visibleBox()를 쓴다.
-  // no-restricted-syntax는 위 restrictions(app/**)와 파일이 겹치지 않아 합치지 않아도 된다(겹치면 뒤가 앞을 교체).
   {
     files: ["test/e2e/**/*.ts"],
     ignores: ["test/e2e/helpers/measure.ts", "test/e2e/measure-helpers.spec.ts"],

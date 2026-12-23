@@ -354,7 +354,7 @@ async function makeVendorHiddenPerson(): Promise<Person> {
   for (const infoItem of ["project.value", "quote.amount", "vendor.value", "team.value", "person.value"]) {
     await upsertVisibility(SYSTEM_VIEWER, { roleId: role.id, infoItem, visible: infoItem !== "vendor.value" });
   }
-  const name = `가림${randomUUID().slice(0, 4)}`;
+  const name = `가림${randomUUID().slice(0, 8)}`;
   const email = `e2e-hidden-${randomUUID()}@example.test`;
   const { userId, tempPassword } = await createAccount(SYSTEM_VIEWER, { email, name, roleId: role.id });
   await assignTeam(SYSTEM_VIEWER, { userId, teamId: team.id, effectiveFrom: `${seoulToday().slice(0, 4)}-01-01` });

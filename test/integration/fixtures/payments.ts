@@ -51,7 +51,7 @@ export async function approveMgmtStepIfHeld(fx: ExpenseFixture, expenseId: strin
   if (ceoView?.actions.includes("approve")) return version;
   const mgmtTeam = (await listTeams(SYSTEM_VIEWER)).find((candidate) => candidate.name === "경영관리팀");
   if (!mgmtTeam) throw new Error("시드된 경영관리팀 없음");
-  const { userId } = await createAccount(SYSTEM_VIEWER, { email: `fx-mgmt-head-${randomUUID()}@example.test`, name: `경영${randomUUID().slice(0, 4)}`, roleId: "role-division-head" });
+  const { userId } = await createAccount(SYSTEM_VIEWER, { email: `fx-mgmt-head-${randomUUID()}@example.test`, name: `경영${randomUUID().slice(0, 8)}`, roleId: "role-division-head" });
   await setPersonDivision(SYSTEM_VIEWER, userId, mgmtTeam.orgUnitId);
   const step = await approveDocument({ id: userId, roleId: "role-division-head" }, { instanceId, expectedVersion: version });
   return step.version;

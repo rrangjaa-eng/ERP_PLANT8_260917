@@ -132,7 +132,7 @@ const DIRTY = /linear-gradient/;
 
 test.describe("견적 줄 추가 칸 열 (S4)", () => {
   test("텍스트 칸 하나: 중분류 뒤 · 행동 앞 머리글 → 셀 입력 · dirty · 일괄 저장 1 → 새로 고침 뒤 그대로 · 칸 안 보이는 계급 머리글 DOM 0 · 완료면 aria-readonly", async ({ page }) => {
-    const label = `${LABEL_PREFIX}규격${randomUUID().slice(0, 4)}`;
+    const label = `${LABEL_PREFIX}규격${randomUUID().slice(0, 8)}`;
     const fx = await setup([{ label, type: "text", sortOrder: 1 }], [{ itemName: "무대 줄" }, { itemName: "조명 줄" }]);
 
     await login(page, fx.editor);
@@ -174,7 +174,7 @@ test.describe("견적 줄 추가 칸 열 (S4)", () => {
 
   test("칸 넷(텍스트 · 선택 · 날짜 · 넷째 숫자 필수): 머리글 앞 셋 · Ctrl+Enter 새 줄 저장 · 날짜 · 선택 붙여넣기 오류 셀(서버 호출 없음) · TSV 복사 · Ctrl+D 복제", async ({ page }) => {
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-    const tag = randomUUID().slice(0, 4);
+    const tag = randomUUID().slice(0, 8);
     const spec = `${LABEL_PREFIX}규격${tag}`;
     const kind = `${LABEL_PREFIX}구분${tag}`;
     const day = `${LABEL_PREFIX}반입일${tag}`;
@@ -255,7 +255,7 @@ test.describe("견적 줄 추가 칸 열 (S4)", () => {
   });
 
   test("숫자 칸만 보이는 계급(첫 열 · 필수): 우측 · 쉼표 · Ctrl+D 복제 저장 뒤 같은 글자 · 새 줄 빈 필수 칸 오류 셀", async ({ page }) => {
-    const label = `${LABEL_PREFIX}수치${randomUUID().slice(0, 4)}`;
+    const label = `${LABEL_PREFIX}수치${randomUUID().slice(0, 8)}`;
     const fx = await setup([{ label, type: "number", required: true, sortOrder: 1 }], [{ itemName: "숫자 줄", values: { [label]: 1234.5 } }]);
 
     await login(page, fx.editor);
@@ -288,7 +288,7 @@ test.describe("견적 줄 추가 칸 열 (S4)", () => {
   });
 
   test("추가 칸만 고친 뒤 새로 고침 → 복원하면 그 셀이 dirty · 저장 요청 중 형제 셀과 같이 편집이 열리지 않는다 · 폰 375 머리글 0 · 행 시트 값", async ({ page }) => {
-    const label = `${LABEL_PREFIX}메모${randomUUID().slice(0, 4)}`;
+    const label = `${LABEL_PREFIX}메모${randomUUID().slice(0, 8)}`;
     const fx = await setup([{ label, type: "text", sortOrder: 1 }], [{ itemName: "복원 줄", values: { [label]: "처음 값" } }]);
 
     await login(page, fx.editor);

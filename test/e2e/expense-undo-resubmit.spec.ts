@@ -250,7 +250,7 @@ test.describe("제출 뒤 증빙", () => {
     await expect(name).toHaveCSS("text-decoration-line", "line-through");
     const describedBy = (await name.getAttribute("aria-describedby")) ?? "";
     await expect(page.locator(`[id="${describedBy}"]`)).toHaveText(/^무효 · 경영지원.{4} · \d{2}-\d{2} \d{2}:\d{2} · 다른 건 영수증$/);
-    expect(await tag.evaluate((el, other) => (el.compareDocumentPosition(other as Node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0, await name.elementHandle())).toBe(true);
+    expect(await tag.evaluate((el, other) => (el.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0, await name.elementHandle())).toBe(true);
     expect(await row.evaluate((el) => el.closest('[aria-live="polite"]') !== null)).toBe(true);
     await expect(row.getByRole("button", { name: "무효 처리" })).toHaveCount(0);
     await expect(page.getByRole("status").filter({ hasText: /무효/ })).toHaveCount(0);

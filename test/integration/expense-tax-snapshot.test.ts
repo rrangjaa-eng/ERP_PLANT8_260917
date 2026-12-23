@@ -18,6 +18,7 @@ import { confirmEvidence } from "@/domain/evidence-reviews";
 import { upsertVisibility } from "@/repositories/permissions";
 import { detachOwnEvidence } from "@/domain/evidence-records/attach";
 import { waitForLockWaiter } from "./lock-race";
+import { NOW_2026 } from "./approvals-fixtures";
 
 // 05-06 Task 1(기준 7 · Eng OV-5 · B1 Round 2) — 제출 때 세율 스냅숏(세율 · 이력 행 id · 그 행의 적용일 — 값 복사, 외래 키 없음)을
 // 저장하고, 문서는 저장값 한 줄을 보이며, 지금 기준 재계산이 다르면 `세율 바뀜` 한 줄이 선다. 판정은 스냅숏 값 대 재계산 값 —
@@ -232,7 +233,7 @@ describe("07.1-16 — 승인 스냅숏 불변", () => {
       expect(doc?.taxLine?.text).toContain("지급 총액 14,508,000");
       expect(doc?.taxDrift?.text).toContain("17% →");
     } finally {
-      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, "2027-10-10");
+      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, "2027-10-10", { now: NOW_2026 });
     }
   }, 60_000);
 });
@@ -277,7 +278,7 @@ describe("07.1-16 — 제출 중 가장 이른 증빙 떼기", () => {
       expect(await expenseRow(expenseId)).toMatchObject({ taxBasisDate: "2027-10-15", taxRate: "0.170000" });
     } finally {
       holder.release();
-      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, "2027-10-10");
+      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, "2027-10-10", { now: NOW_2026 });
     }
   }, 60_000);
 });

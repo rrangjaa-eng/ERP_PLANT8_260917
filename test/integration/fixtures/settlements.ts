@@ -13,7 +13,7 @@ import { createCardUsage, precheckCardUsage, type CardUsageInput } from "@/domai
 import { saveRevenue } from "@/domain/revenue";
 import { seoulToday } from "@/lib/dates";
 import { firstSelectableSubcategory } from "@/test/support/quote-subcategory";
-import { makePerson, teamIdByName } from "../approvals-fixtures";
+import { FIXTURE_CLOCK, makePerson, teamIdByName } from "../approvals-fixtures";
 
 // 05-11 정산 결재 통합 픽스처 — 사람 · 프로젝트 · 견적 줄 · 상태는 도메인 함수로만 만든다(SQL 직접 삽입 없음).
 // 기획1팀: 담당 PM 박서연 · 팀장 김도윤, 대표 최대표(팀 없음). 프로젝트는 종료일이 지난 진행이라 자동 정산(applyAutoSettlement)으로 정산이 된다.
@@ -52,7 +52,7 @@ export async function setupSettlementProject(people?: SettlementPeople, name = "
     name,
     startDate: PERIOD.startDate,
     endDate: PERIOD.endDate,
-  });
+  }, FIXTURE_CLOCK);
   const revision = await getCurrentQuoteRevision(SYSTEM_VIEWER, project.id);
   if (!revision || !project.id || !project.number) throw new Error("프로젝트 · 1차 차수가 없습니다");
 

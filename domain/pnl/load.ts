@@ -266,6 +266,8 @@ export type PnlListDeps = {
   settle: (viewer: Viewer) => Promise<void>;
   /** 합계 나눠 읽기 크기 — 시험만 바꾼다(기본 PNL_READ_CHUNK, 결정 P11). */
   chunkSize: number;
+  /** 기본 연도(올해 KST)를 정하는 시계 — /projects 목록(loadProjectList deps.now)과 같은 입구. */
+  now: () => Date;
 };
 
 // /projects 목록 기본 정렬과 같다(정렬 파라미터는 받지 않는다 — 결정 Q6).
@@ -286,7 +288,7 @@ export async function loadPnlList(viewer: Viewer, rawParams: PnlListParams, deps
   // cso F-1 — project.value를 못 보는 계급(G · G+C)은 이름 · 상태 · 팀 거르개로 익명 행을 특정할 수 있다 — 그 셋을 버린다(기간 · 쪽은 그대로).
   const projectFilters = await visible(viewer, "project.value");
   const usableParams: PnlListParams = projectFilters ? rawParams : { year: rawParams.year, from: rawParams.from, to: rawParams.to, page: rawParams.page };
-  const thisYear = kstYear(new Date());
+  const thisYear = kstYear((deps?.now ?? (() => new Date()))());
   const teamIds = isTeamIdShape(firstListParam(usableParams.teamId))
     ? (await listTeams(viewer, { scope: { rows: "all", includeArchived: false } })).map((team) => team.id)
     : [];

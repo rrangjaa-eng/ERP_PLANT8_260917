@@ -10,7 +10,7 @@ import { createPurchaseRequest, precheckPurchaseRequest, type PurchaseRequestInp
 import { insertVendor } from "@/repositories/vendors";
 import { testVendorAccount } from "./expenses";
 import { firstSelectableSubcategory } from "@/test/support/quote-subcategory";
-import { makePerson } from "../approvals-fixtures";
+import { FIXTURE_CLOCK, makePerson } from "../approvals-fixtures";
 
 // 06-08 구매 요청 통합 픽스처 — 온라인구매 협력사 줄 · 다른 거래처 줄이 있는 프로젝트(통합 · 누수 스캔이 함께 쓴다).
 
@@ -58,7 +58,7 @@ export async function purchaseProject(onlineEvidence = "tax_invoice"): Promise<P
     name: `구매요청-${randomUUID().slice(0, 8)}`,
     startDate: "2026-09-01",
     endDate: "2026-12-31",
-  });
+  }, FIXTURE_CLOCK);
   const revision = await getCurrentQuoteRevision(SYSTEM_VIEWER, project.id);
   if (!revision || !project.number) throw new Error("프로젝트 · 1차 차수가 없습니다");
   const subcategory = (await firstSelectableSubcategory()).value;

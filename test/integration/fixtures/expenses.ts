@@ -16,7 +16,7 @@ import { changeProjectStatus } from "@/domain/projects/status";
 import { saveExpenseDraft, submitExpense } from "@/domain/expenses";
 import { completeEvidenceUpload, requestEvidenceUpload } from "@/domain/evidence";
 import { firstSelectableSubcategory } from "@/test/support/quote-subcategory";
-import { makePerson, teamIdByName } from "../approvals-fixtures";
+import { FIXTURE_CLOCK, makePerson, teamIdByName } from "../approvals-fixtures";
 import { createMemoryStorage, type MemoryStorage } from "../fakes/memory-storage";
 import { kstToday } from "@/lib/kst-date";
 
@@ -73,7 +73,7 @@ export async function setupExpenseProject(): Promise<ExpenseFixture> {
     pmUserId: pm.id,
     name: "가을 팝업",
     ...FIXTURE_PROJECT_PERIOD,
-  });
+  }, FIXTURE_CLOCK);
   const revision = await getCurrentQuoteRevision(SYSTEM_VIEWER, project.id);
   if (!revision || !project.id || !project.number) throw new Error("프로젝트 · 1차 차수가 없습니다");
 
@@ -116,7 +116,7 @@ export async function setupExpenseProject(): Promise<ExpenseFixture> {
 // 06.2-08 — 지출결의를 결재 통과까지 낼 수 있는 프로젝트(진행 · 1차 고객 승인 · 거래처 있는 줄 하나) — 시스템 주체가 만들고(다른 팀 PM 지정) 고객 승인은 담당 PM이 한다.
 export async function setupApprovedProject(name: string, teamId: string, pm: Viewer, vendorId: string): Promise<{ id: string; lineId: string }> {
   const client = await insertVendor(SYSTEM_VIEWER, { name: `클라이언트-${randomUUID()}`, normalizedName: `클라이언트-${randomUUID()}`, ...testVendorAccount() });
-  const project = await createProject(SYSTEM_VIEWER, { clientId: client.id, teamId, pmUserId: pm.id, name, ...FIXTURE_PROJECT_PERIOD });
+  const project = await createProject(SYSTEM_VIEWER, { clientId: client.id, teamId, pmUserId: pm.id, name, ...FIXTURE_PROJECT_PERIOD }, FIXTURE_CLOCK);
   const revision = await getCurrentQuoteRevision(SYSTEM_VIEWER, project.id);
   if (!revision) throw new Error(`1차 차수 없음: ${name}`);
   const subcategory = (await firstSelectableSubcategory()).value;

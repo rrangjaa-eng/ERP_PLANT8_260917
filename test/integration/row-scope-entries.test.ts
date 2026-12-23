@@ -67,7 +67,7 @@ import { setTeamArchived } from "@/repositories/teams";
 import { UserFacingError } from "@/lib/actions/user-facing-error";
 import { kstToday } from "@/lib/kst-date";
 import { completeViaApproval } from "@/test/support/settlement-authority";
-import { makePerson, orgUnitIdByName } from "./approvals-fixtures";
+import { FIXTURE_CLOCK, makePerson, orgUnitIdByName } from "./approvals-fixtures";
 import { resetDatabase, skipDbReset } from "./setup";
 import {
   buildViewScopeWorld,
@@ -188,18 +188,18 @@ function idsOf(world: ViewScopeWorld, keys: readonly ViewScopeProject[]): string
 const ENTRIES: Entry[] = [
   {
     name: "프로젝트 목록",
-    probe: async (viewer) => (await loadProjectList(viewer, {})).rows.map((row) => row.id).sort(),
+    probe: async (viewer) => (await loadProjectList(viewer, {}, FIXTURE_CLOCK)).rows.map((row) => row.id).sort(),
     expected: (visible, world) => idsOf(world, visible),
   },
   {
     name: "프로젝트 검색(q = P3 이름)",
-    probe: async (viewer, world) => (await loadProjectList(viewer, { search: world.projects.P3.name })).rows.map((row) => row.id).sort(),
+    probe: async (viewer, world) => (await loadProjectList(viewer, { search: world.projects.P3.name }, FIXTURE_CLOCK)).rows.map((row) => row.id).sort(),
     expected: (visible, world) => idsOf(world, visible.filter((key) => key === "P3")),
   },
   {
     name: "프로젝트 합계(건수 = 목록 건수)",
     probe: async (viewer) => {
-      const list = await loadProjectList(viewer, {});
+      const list = await loadProjectList(viewer, {}, FIXTURE_CLOCK);
       return { total: list.total, count: list.totals.count, rows: list.rows.length };
     },
     expected: (visible) => ({ total: visible.length, count: visible.length, rows: visible.length }),
@@ -721,14 +721,14 @@ describe("자동 정산 순서 · 본인 범위 · 팀 이동 · 보관 팀 (검
   it("본인 범위는 PM · 살아 있는 참여 프로젝트만 본다 — 같은 팀 다른 프로젝트는 없음(eng I9)", async () => {
     await insertLiveMember(w.projects.P3.id, w.people.본인범위.id, w.people.대표.id);
     const p5 = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId: w.teams.plan2, pmUserId: w.people.본인범위.id, name: `본인 P5 ${randomUUID()}`, startDate: "2026-11-01", endDate: "2026-12-31" });
-    const ids = (await loadProjectList(w.people.본인범위, {})).rows.map((row) => row.id).sort();
+    const ids = (await loadProjectList(w.people.본인범위, {}, FIXTURE_CLOCK)).rows.map((row) => row.id).sort();
     expect(ids).toEqual([w.projects.P3.id, p5.id].sort());
     expect(await findProject(w.people.본인범위, w.projects.P1.id)).toBeNull();
   });
 
   it("오늘 팀이 없는 사람(무소속)은 팀 조각 없이 PM 프로젝트를 본다(D-6207 · CSO-4)", async () => {
     const p6 = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId: w.teams.plan2, pmUserId: w.people.무소속.id, name: `무소속 P6 ${randomUUID()}`, startDate: "2026-11-01", endDate: "2026-12-31" });
-    const ids = (await loadProjectList(w.people.무소속, {})).rows.map((row) => row.id);
+    const ids = (await loadProjectList(w.people.무소속, {}, FIXTURE_CLOCK)).rows.map((row) => row.id);
     expect(ids).toEqual([p6.id]);
   });
 
@@ -737,17 +737,17 @@ describe("자동 정산 순서 · 본인 범위 · 팀 이동 · 보관 팀 (검
     const member = await makePerson("보관팀원", DEFAULT_ROLE_ID, null);
     await assignTeam(SYSTEM_VIEWER, { userId: member.id, teamId: archivedTeam, effectiveFrom: "2026-01-01" });
     const p7 = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId: archivedTeam, pmUserId: w.people.X.id, name: `보관 팀 P7 ${randomUUID()}`, startDate: "2026-11-01", endDate: "2026-12-31" });
-    expect((await loadProjectList(member, {})).rows.map((row) => row.id)).toEqual([p7.id]);
+    expect((await loadProjectList(member, {}, FIXTURE_CLOCK)).rows.map((row) => row.id)).toEqual([p7.id]);
 
     await setTeamArchived(SYSTEM_VIEWER, archivedTeam, true);
-    expect((await loadProjectList(member, {})).rows.map((row) => row.id)).toEqual([]);
+    expect((await loadProjectList(member, {}, FIXTURE_CLOCK)).rows.map((row) => row.id)).toEqual([]);
     expect(await findProject(member, p7.id)).toBeNull();
     expect(await canOpenProject(member, p7.id)).toBe(false);
   });
 
   it("팀을 옮기면(오늘 발령) 옛 팀 프로젝트가 사라지고 새 팀 프로젝트가 보인다(eng I9)", async () => {
     await assignTeam(SYSTEM_VIEWER, { userId: w.people.팀PM.id, teamId: w.teams.mgmt, effectiveFrom: kstToday(new Date()) });
-    const ids = (await loadProjectList(w.people.팀PM, {})).rows.map((row) => row.id);
+    const ids = (await loadProjectList(w.people.팀PM, {}, FIXTURE_CLOCK)).rows.map((row) => row.id);
     expect(ids).not.toContain(w.projects.P1.id);
     expect(ids).toContain(w.projects.P3.id);
     expect(await findProject(w.people.팀PM, w.projects.P1.id)).toBeNull();
@@ -803,7 +803,7 @@ describe("발령 없는 본부 책임자 · org_unit id null (06.2-03 M-3)", () 
   it("본부 조각 없이 PM 프로젝트만 보이고 같은 팀 프로젝트도 없음", async () => {
     const head = await makePerson("발령없는본부장", DIVISION_HEAD_ROLE_ID, null);
     const own = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId: w.teams.plan1, pmUserId: head.id, name: `발령 없음 PM ${randomUUID()}`, startDate: "2026-11-01", endDate: "2026-12-31" });
-    expect((await loadProjectList(head, {})).rows.map((row) => row.id)).toEqual([own.id]);
+    expect((await loadProjectList(head, {}, FIXTURE_CLOCK)).rows.map((row) => row.id)).toEqual([own.id]);
     expect((await findProject(head, own.id))?.id).toBe(own.id);
     expect(await findProject(head, w.projects.P1.id)).toBeNull();
     expect(await canOpenProject(head, w.projects.P1.id)).toBe(false);

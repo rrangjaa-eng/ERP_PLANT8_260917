@@ -21,7 +21,7 @@ import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { insertRole } from "@/repositories/roles";
 import { insertVendor } from "@/repositories/vendors";
 import { firstSelectableSubcategory } from "@/test/support/quote-subcategory";
-import { makePerson, teamIdByName } from "./approvals-fixtures";
+import { NOW_2026, makePerson, teamIdByName } from "./approvals-fixtures";
 import { setupExpenseProject, submitReadyDraft, testVendorAccount } from "./fixtures/expenses";
 import { insertLinkFixture, insertRecordFixture } from "./fixtures/evidence";
 import { placeInFundDivision } from "./fixtures/fund-scope";
@@ -252,7 +252,7 @@ describe("/pnl 목록 로더(13-01 Task 3)", () => {
 
   describe("빈 화면", () => {
     it("볼 프로젝트가 하나도 없으면 none", async () => {
-      const view = await mustList(SYSTEM_VIEWER, {}, { settle: settleNoop });
+      const view = await mustList(SYSTEM_VIEWER, {}, { settle: settleNoop, now: () => NOW_2026 });
       expect(view.rows).toEqual([]);
       expect(view.emptyKind).toBe("none");
       expect(view.hasFilter).toBe(false);
@@ -261,7 +261,7 @@ describe("/pnl 목록 로더(13-01 Task 3)", () => {
     it("필터 결과가 0이면 filtered(hasFilter)", async () => {
       const world = await quickWorld();
       await quickProject(world, { name: "있는 프로젝트", lines: 1 });
-      const view = await mustList(SYSTEM_VIEWER, { q: "없는-이름-검색" }, { settle: settleNoop });
+      const view = await mustList(SYSTEM_VIEWER, { q: "없는-이름-검색" }, { settle: settleNoop, now: () => NOW_2026 });
       expect(view.emptyKind).toBe("filtered");
       expect(view.hasFilter).toBe(true);
     });
@@ -269,7 +269,7 @@ describe("/pnl 목록 로더(13-01 Task 3)", () => {
     it("기본 보기(올해) 0인데 다른 해에 있으면 default-view, 행이 있으면 null", async () => {
       const world = await quickWorld();
       await quickProject(world, { name: "옛 프로젝트", lines: 1, startDate: "2001-01-05", endDate: "2001-03-31" });
-      const view = await mustList(SYSTEM_VIEWER, {}, { settle: settleNoop });
+      const view = await mustList(SYSTEM_VIEWER, {}, { settle: settleNoop, now: () => NOW_2026 });
       expect(view.emptyKind).toBe("default-view");
       expect(view.hasFilter).toBe(false);
       expect((await mustList(SYSTEM_VIEWER, ALL_YEARS, { settle: settleNoop })).emptyKind).toBeNull();
@@ -278,7 +278,7 @@ describe("/pnl 목록 로더(13-01 Task 3)", () => {
     it("잘못된 기간(from)은 periodErrors에 담기고 연도 범위로 읽는다", async () => {
       const world = await quickWorld();
       await quickProject(world, { name: "올해 프로젝트", lines: 1 });
-      const view = await mustList(SYSTEM_VIEWER, { from: "2026-13-99" }, { settle: settleNoop });
+      const view = await mustList(SYSTEM_VIEWER, { from: "2026-13-99" }, { settle: settleNoop, now: () => NOW_2026 });
       expect(view.periodErrors.from).toBeTruthy();
       expect(view.rows).toHaveLength(1);
     });

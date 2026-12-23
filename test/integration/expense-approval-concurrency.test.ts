@@ -22,7 +22,7 @@ import { upsertPermission } from "@/repositories/permissions";
 import { updateUserRole } from "@/repositories/users";
 import { makePerson } from "./approvals-fixtures";
 import { createMemoryStorage } from "./fakes/memory-storage";
-import { attachEvidence, makeEvidenceManager, setupExpenseProject, submitReadyDraft, type ExpenseFixture } from "./fixtures/expenses";
+import { attachEvidence, FIXTURE_PERIOD_START_AT, FIXTURE_PROJECT_PERIOD, makeEvidenceManager, setupExpenseProject, submitReadyDraft, type ExpenseFixture } from "./fixtures/expenses";
 
 // 05-09 Task 3 — 결재 중 증빙 규칙(사용자 결정 2026-10-04 — 260907 :79 복귀): 결재 중에는 아무도 증빙을 떼지 못하고, 붙이는 것은
 // `expenses.evidence_attach` 쓰기 권한자(경영관리)만 한다. 기안자는 승인 뒤에 붙인다(삭제는 무효 처리로). 붙이면 같은 tx에서
@@ -157,7 +157,7 @@ describe("승인 뒤 — 기안자는 더하기만", () => {
 
   it("(05-08 검토 #6) 승인 뒤 증빙을 더해도 목록의 승인 날짜는 최종 승인 시각 그대로다", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-09-18T03:00:00Z"));
+    vi.setSystemTime(FIXTURE_PERIOD_START_AT);
     const fx = await setupExpenseProject();
     const doc = await submittedDoc(fx);
     const first = await approveDocument(fx.lead, { instanceId: doc.instanceId, expectedVersion: 1 });
@@ -166,10 +166,10 @@ describe("승인 뒤 — 기안자는 더하기만", () => {
 
     const dateOf = async () =>
       (await listExpenses(fx.pm, { status: "all" })).groups.flatMap((group) => group.rows).find((row) => row.id === doc.expenseId)?.statusDate;
-    expect(await dateOf()).toBe("09-18");
+    expect(await dateOf()).toBe(FIXTURE_PROJECT_PERIOD.startDate.slice(5));
     await attachEvidence(fx.pm, doc.expenseId);
     expect((await instanceRow(doc.instanceId)).versionReason).toBe("evidence");
-    expect(await dateOf()).toBe("09-18");
+    expect(await dateOf()).toBe(FIXTURE_PROJECT_PERIOD.startDate.slice(5));
   });
 });
 

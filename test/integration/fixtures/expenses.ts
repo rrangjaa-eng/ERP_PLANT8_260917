@@ -32,6 +32,9 @@ const FIXTURE_YEAR = Number(kstToday(new Date()).slice(0, 4));
 export const FIXTURE_PROJECT_PERIOD = { startDate: `${FIXTURE_YEAR}-01-01`, endDate: `${FIXTURE_YEAR + 1}-12-31` } as const;
 /** 픽스처 종료일 다음 날(KST 정오) — 자동 정산 사례의 시계. 전에는 종료일 2026-12-31에 맞춘 고정 `2027-01-02T03:00:00Z`였다. */
 export const FIXTURE_AFTER_END = new Date(`${FIXTURE_YEAR + 2}-01-02T03:00:00Z`);
+/** 픽스처 기간 첫날 KST 0시 — 시계를 멈추는 사례의 시계. 고객 승인일(기간 첫날)보다 앞서지 않고 실제 시각보다 늦지 않다
+ *  (기간이 실제 연도를 따르므로 고정 연도 시각을 쓰면 해가 바뀌는 날 승인일이 「오늘보다 늦음」이 된다). */
+export const FIXTURE_PERIOD_START_AT = new Date(`${FIXTURE_YEAR}-01-01T00:00:00+09:00`);
 
 export function testVendorAccount(): Pick<VendorInsertInput, "accountBank" | "accountHolder" | "accountNumberEncrypted" | "accountNumberLast4"> {
   const plan = planAccountNumberUpdate("110-123-456789");

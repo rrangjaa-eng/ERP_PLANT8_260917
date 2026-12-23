@@ -162,7 +162,7 @@ test.describe("폰 폼 — 고정 제출 줄 · 사진 축소", () => {
     // 보이는 순서: 2차 왼쪽 · 1차 오른쪽. 수화 뒤 DOM · Tab 순서도 같다.
     const [saveBox, submitBox] = [await visibleBox(save), await visibleBox(submit)];
     expect(saveBox.x, "2차가 1차 왼쪽").toBeLessThan(submitBox.x);
-    const saveFirst = await save.evaluate((node, target) => Boolean(node.compareDocumentPosition(target as Node) & Node.DOCUMENT_POSITION_FOLLOWING), await submit.elementHandle());
+    const saveFirst = await save.evaluate((node, target) => Boolean(node.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING), await submit.elementHandle());
     expect(saveFirst, "DOM에서 `임시 저장`이 1차보다 앞").toBe(true);
     await save.focus();
     await page.keyboard.press("Tab");
@@ -214,7 +214,7 @@ test.describe("폰 폼 — 고정 제출 줄 · 사진 축소", () => {
     const page = await openDraft(browser, baseURL, fx, "hold", DESKTOP);
     const save = page.getByRole("button", { name: /^임시 저장/ });
     const submit = page.getByRole("button", { name: /^지출결의 제출/ });
-    const submitFirst = await submit.evaluate((node, target) => Boolean(node.compareDocumentPosition(target as Node) & Node.DOCUMENT_POSITION_FOLLOWING), await save.elementHandle());
+    const submitFirst = await submit.evaluate((node, target) => Boolean(node.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING), await save.elementHandle());
     expect(submitFirst, "DOM에서 1차가 `임시 저장`보다 앞").toBe(true);
     await expect(page.getByTestId("expense-form-actions")).not.toHaveCSS("position", "fixed");
   });

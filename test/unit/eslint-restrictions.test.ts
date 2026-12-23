@@ -117,3 +117,36 @@ describe("eslint: TSX 이관 전 표시 래칫(공통 §3)", () => {
     }
   });
 });
+
+// 실제 eslint.config.mjs가 그 경로에 주는 규칙을 본다(뒤 블록이 앞을 교체하는 것까지 잡는다). 접미어 규칙의 판정 자체는 eslint-rules/min-random-suffix.test.ts.
+describe("eslint: eslint.config.mjs의 test/** 적용", () => {
+  const real = new ESLint({ cwd: ROOT });
+
+  async function rulesFor(filePath: string) {
+    const config = (await real.calculateConfigForFile(resolve(ROOT, filePath))) as { rules: Record<string, unknown> };
+    return config.rules;
+  }
+
+  it.each([
+    "test/e2e/x.spec.ts",
+    "test/e2e/helpers/measure.ts",
+    "test/integration/x.test.ts",
+    "test/unit/x.test.tsx",
+    "scripts/codex-design-review/seeds.ts",
+  ])("%s: 무작위 접미어 하한 규칙이 켜져 있다", async (file) => {
+    expect((await rulesFor(file))["plant8/min-random-suffix"]).toEqual([2]);
+  }, 30_000);
+
+  it("test/e2e의 boundingBox() 금지는 그대로 남는다", async () => {
+    const only = new ESLint({
+      cwd: ROOT,
+      overrideConfigFile: true,
+      overrideConfig: [
+        { files: ["**/*.ts"], languageOptions: { parser: tseslint.parser } },
+        { files: ["**/*.ts"], rules: { "no-restricted-syntax": (await rulesFor("test/e2e/x.spec.ts"))["no-restricted-syntax"] as "off" } },
+      ],
+    });
+    const [result] = await only.lintText("await locator.boundingBox();", { filePath: resolve(ROOT, "test/e2e/x.spec.ts") });
+    expect((result?.messages ?? []).filter((m) => m.ruleId === "no-restricted-syntax")).toHaveLength(1);
+  }, 30_000);
+});

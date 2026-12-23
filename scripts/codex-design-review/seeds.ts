@@ -66,7 +66,7 @@ const PRIVATE_EVIDENCE_TYPE = "personal_card_receipt";
 
 async function makePerson(prefix: string, roleId: string, teamId: string, effectiveFrom: string): Promise<Person> {
   const email = `capture-${randomUUID()}@example.test`;
-  const { userId, tempPassword } = await createAccount(SYSTEM_VIEWER, { email, name: `${prefix}${randomUUID().slice(0, 4)}`, roleId });
+  const { userId, tempPassword } = await createAccount(SYSTEM_VIEWER, { email, name: `${prefix}${randomUUID().slice(0, 8)}`, roleId });
   await assignTeam(SYSTEM_VIEWER, { userId, teamId, effectiveFrom });
   return { email, password: tempPassword, viewer: { id: userId, roleId } };
 }

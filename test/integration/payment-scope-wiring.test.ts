@@ -206,7 +206,7 @@ async function rejectedDoc(drafter: Viewer, lead: Viewer, lineId: string): Promi
 // 같은 프로젝트(기획1팀)에 미결(반려) 지출결의 3건 — 좁은 기안자 A 1건 · 같은 팀 직원 2건.
 async function preSettleWorld() {
   const fx = await setupExpenseProject();
-  const names = ["점검 줄 1", "점검 줄 2", "점검 줄 3"].map((name) => `${name}-${randomUUID().slice(0, 4)}`);
+  const names = ["점검 줄 1", "점검 줄 2", "점검 줄 3"].map((name) => `${name}-${randomUUID().slice(0, 8)}`);
   const { lineIds } = await addApprovedRevision(
     fx,
     names.map((itemName) => ({ itemName, vendorId: fx.stageOneId, execution: { currency: "KRW" as const, amount: 1_000_000, fxRate: 1 } })),

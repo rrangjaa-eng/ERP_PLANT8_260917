@@ -178,7 +178,7 @@ describe("신한 이체 파일(06.5 D-6504)", () => {
 
 // 고객 승인 차수는 한 번에 하나만 더할 수 있다 — 한 테스트의 줄은 한 차수에 모아 만든다(payment-batch.test.ts extraLines 꼴).
 async function linesFor(fx: ExpenseFixture, count: number): Promise<string[]> {
-  const names = Array.from({ length: count }, (_, index) => `이체 줄 ${index + 1}-${randomUUID().slice(0, 4)}`);
+  const names = Array.from({ length: count }, (_, index) => `이체 줄 ${index + 1}-${randomUUID().slice(0, 8)}`);
   const { lineIds } = await addApprovedRevision(
     fx,
     names.map((itemName, index) => ({ itemName, vendorId: fx.stageOneId, execution: { currency: "KRW" as const, amount: 1_000_000 + index * 10_000, fxRate: 1 } })),

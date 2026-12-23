@@ -39,7 +39,7 @@ async function setupWorld(drafterDivision: "same" | "other" = "same"): Promise<W
   const fx = await setupExpenseE2E();
   const today = seoulToday();
   const year = today.slice(0, 4);
-  const suffix = randomUUID().slice(0, 4);
+  const suffix = randomUUID().slice(0, 8);
   const fxProject = await findProjectById(SYSTEM_VIEWER, fx.projectId);
   if (!fxProject) throw new Error("setupExpenseE2E 프로젝트 없음");
   const team = (await listTeams(SYSTEM_VIEWER)).find((candidate) => candidate.id === fxProject.teamId);

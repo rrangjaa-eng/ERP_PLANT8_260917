@@ -43,7 +43,7 @@ async function registerVendor(page: Page, name: string, values: Record<string, s
 test.describe("거래처 목록 추가 칸 열 (07.5-01)", () => {
   test("보이는 텍스트 칸이 「계좌」와 「상태」 사이 열로 서고 폭 상한을 넘지 않으며, 안 보이는 계정에는 없다", async ({ page, browser }) => {
     const editor = await createE2EVendorEditor();
-    const columnLabel = `${PREFIX}비고${randomUUID().slice(0, 4)}`;
+    const columnLabel = `${PREFIX}비고${randomUUID().slice(0, 8)}`;
     const field = await createE2EFieldDefinition({ label: columnLabel, type: "text", required: false, onlyRoleId: editor.roleId });
     await login(page, editor);
     const withValue = vendorName();
@@ -97,11 +97,11 @@ test.describe("거래처 목록 추가 칸 열 (07.5-01)", () => {
 
   test("700~1023에서는 추가 칸 열이 접힌 줄로 접히고 1280에서는 열로 남는다 (DOM 감사 F1)", async ({ page }) => {
     const editor = await createE2EVendorEditor();
-    const columnLabel = `${PREFIX}접기${randomUUID().slice(0, 4)}`;
+    const columnLabel = `${PREFIX}접기${randomUUID().slice(0, 8)}`;
     const field = await createE2EFieldDefinition({ label: columnLabel, type: "text", required: false, onlyRoleId: editor.roleId });
     await login(page, editor);
     const name = vendorName();
-    const value = `접힘값${randomUUID().slice(0, 4)}`;
+    const value = `접힘값${randomUUID().slice(0, 8)}`;
     await registerVendor(page, name, { [field.key]: value });
 
     // 768 — 추가 칸 머리글 · 칸이 표시되지 않고(display none) 값은 접힌 줄에 있으며 가로 넘침 0
@@ -137,8 +137,8 @@ test.describe("거래처 목록 추가 칸 열 (07.5-01)", () => {
 
   test("검색은 칸 값도 찾고, 선택 칸 거르개는 즉시 이동하며 검색 · 갈래 · 수정 → 닫기 · 숨김 토글에서도 유지되고 「필터 지우기」만 푼다", async ({ page, browser }) => {
     const editor = await createE2EVendorEditor();
-    const textLabel = `${PREFIX}검색${randomUUID().slice(0, 4)}`;
-    const selectLabel = `${PREFIX}지역${randomUUID().slice(0, 4)}`;
+    const textLabel = `${PREFIX}검색${randomUUID().slice(0, 8)}`;
+    const selectLabel = `${PREFIX}지역${randomUUID().slice(0, 8)}`;
     const text = await createE2EFieldDefinition({ label: textLabel, type: "text", required: false, onlyRoleId: editor.roleId, sortOrder: 1 });
     const pick = await createE2EFieldDefinition({ label: selectLabel, type: "select", required: false, options: ["서울", "부산"], onlyRoleId: editor.roleId, sortOrder: 2 });
     await login(page, editor);

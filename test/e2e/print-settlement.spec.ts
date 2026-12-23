@@ -53,7 +53,7 @@ async function tempViewer(prefix: string, menus: readonly { menu: string; action
   const role = await insertTempRole(SYSTEM_VIEWER, { id: `role-${randomUUID()}`, name: `E2E정산서${prefix}-${randomUUID().slice(0, 8)}`, workScope: "company", viewScope: "company" });
   for (const { menu, action } of menus) await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu, action, allowed: true });
   for (const item of INFO_ITEMS) await upsertVisibility(SYSTEM_VIEWER, { roleId: role.id, infoItem: item.key, visible: !hidden.includes(item.key) });
-  const name = `${prefix}${randomUUID().slice(0, 4)}`;
+  const name = `${prefix}${randomUUID().slice(0, 8)}`;
   const email = `e2e-print-settlement-${randomUUID()}@example.test`;
   const { userId, tempPassword } = await createAccount(SYSTEM_VIEWER, { email, name, roleId: role.id });
   return { name, email, password: tempPassword, viewer: { id: userId, roleId: role.id } };

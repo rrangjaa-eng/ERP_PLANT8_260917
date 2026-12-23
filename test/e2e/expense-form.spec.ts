@@ -487,7 +487,7 @@ test.describe("쓰기 권한이 빠진 기안자의 작성 중 문서 (05 /revie
       await upsertVisibility(SYSTEM_VIEWER, { roleId: role.id, infoItem, visible: true });
     }
     const email = `e2e-nowrite-${randomUUID()}@example.test`;
-    const name = `회수${suffix.slice(0, 4)}`;
+    const name = `회수${suffix.slice(0, 8)}`;
     const { userId, tempPassword } = await createAccount(SYSTEM_VIEWER, { email, name, roleId: role.id });
     const today = seoulToday();
     await assignTeam(SYSTEM_VIEWER, { userId, teamId: team.id, effectiveFrom: `${today.slice(0, 4)}-01-01` });

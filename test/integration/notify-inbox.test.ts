@@ -34,6 +34,10 @@ async function seedNotifications(
   await db.insert(notificationLog).values(rows);
 }
 
+// 행 시각을 고정값('2026-09-24 …')으로 넣는 시험의 기준 시각. 보관 창(90일)은 now에서 거꾸로 재므로
+// 실제 현재 시각을 쓰면 날이 지나며 행이 창 밖으로 빠진다 — 행 시각 하루 뒤로 고정한다.
+const FIXED_ROW_NOW = { now: () => new Date("2026-09-25T00:00:00Z") };
+
 describe("알림함 트레이서 (D-4218)", () => {
   it("A에게 알림 3건 → 세어 보고, 열어서 전부 읽음 처리하고, B의 행·목록은 바뀌지 않는다", async () => {
     const userA = await createUser("inbox-a");
@@ -160,7 +164,7 @@ describe("알림함 경계 (D-4218)", () => {
       },
     ]);
 
-    const list = await listMyNotifications({ id: user, roleId: null }, { limit: 50 });
+    const list = await listMyNotifications({ id: user, roleId: null }, { limit: 50 }, FIXED_ROW_NOW);
     expect(list.rows).toHaveLength(2);
     expect(list.rows[0]!.createdAt).toBe(list.rows[1]!.createdAt);
     expect(Number(list.rows[0]!.id)).toBeGreaterThan(Number(list.rows[1]!.id));
@@ -185,7 +189,7 @@ describe("알림함 경계 (D-4218)", () => {
     );
     expect(stored.rows[0]?.created_at.endsWith(".123")).toBe(true);
 
-    const page1 = await listMyNotifications({ id: user, roleId: null }, { limit: 50 });
+    const page1 = await listMyNotifications({ id: user, roleId: null }, { limit: 50 }, FIXED_ROW_NOW);
     expect(page1.rows).toHaveLength(50);
     expect(page1.hasMore).toBe(true);
 
@@ -202,6 +206,7 @@ describe("알림함 경계 (D-4218)", () => {
     const page2 = await listMyNotifications(
       { id: user, roleId: null },
       { limit: 50, cursor: parsedInput.data.cursor },
+      FIXED_ROW_NOW,
     );
     expect(page2.rows).toHaveLength(5);
     expect(page2.hasMore).toBe(false);

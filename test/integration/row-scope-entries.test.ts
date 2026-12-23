@@ -367,7 +367,7 @@ describe("쓰기 입구 · 가시성 도우미 (06.2-03 Task 2)", () => {
   });
 
   it("정산 결재 경로(trigger approval + 결속 권한)는 범위와 무관하게 정산 → 완료", async () => {
-    const created = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId: w.teams.mgmt, pmUserId: w.people.X.id, name: `정산 경로 ${randomUUID()}`, startDate: "2026-09-01", endDate: "2026-09-30" });
+    const created = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId: w.teams.mgmt, pmUserId: w.people.X.id, name: `정산 경로 ${randomUUID()}`, startDate: "2026-09-01", endDate: "2026-09-30" }, FIXTURE_CLOCK);
     await db.update(projects).set({ status: "settling" }).where(eq(projects.id, created.id));
     expect(await canOpenProject(w.people.팀PM, created.id)).toBe(false);
     await completeViaApproval(w.people.팀PM, created.id);
@@ -387,7 +387,7 @@ describe("쓰기 입구 · 가시성 도우미 (06.2-03 Task 2)", () => {
 // 참여자의 정산 문서 보임은 canSeeSettlement의 work_scope 갈래(eng N2 — 06-19 이월)라 여기서 바꾸지 않는다.
 describe("정산 머리 · 제출 · 범위 밖 결재자 (06.2-04 Task 1)", () => {
   async function settlingProject(teamId: string, pm: Viewer, label: string): Promise<string> {
-    const created = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId, pmUserId: pm.id, name: `정산 머리 ${label} ${randomUUID()}`, startDate: "2026-09-01", endDate: "2026-09-30" });
+    const created = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId, pmUserId: pm.id, name: `정산 머리 ${label} ${randomUUID()}`, startDate: "2026-09-01", endDate: "2026-09-30" }, FIXTURE_CLOCK);
     await db.update(projects).set({ status: "settling" }).where(eq(projects.id, created.id));
     return created.id;
   }
@@ -653,7 +653,7 @@ describe("보관함 견적 줄(I-2 · M-2 — listProjectIdsInScope 첫 호출�
   const lines: Record<"inScope" | "outOfScope", string> = { inScope: "", outOfScope: "" };
 
   async function archivedLine(teamId: string, label: string): Promise<string> {
-    const created = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId, pmUserId: w.people.X.id, name: `보관 줄 ${label} ${randomUUID()}`, startDate: "2026-11-01", endDate: "2026-12-31" });
+    const created = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId, pmUserId: w.people.X.id, name: `보관 줄 ${label} ${randomUUID()}`, startDate: "2026-11-01", endDate: "2026-12-31" }, FIXTURE_CLOCK);
     const revision = await getCurrentQuoteRevision(SYSTEM_VIEWER, created.id);
     if (!revision) throw new Error("1차 차수 없음");
     const saved = await saveQuoteLines(SYSTEM_VIEWER, revision.id, {
@@ -709,7 +709,7 @@ describe("상태 전환 사실의 범위 날짜 — 주입한 시계(M-6)", () =
 
 describe("자동 정산 순서 · 본인 범위 · 팀 이동 · 보관 팀 (검토 반영 R1 · 지시 3)", () => {
   it("범위 밖 findProject는 자동 정산 쓰기를 일으키지 않는다 — 범위 안 사람이 열면 정산 중(eng N7)", async () => {
-    const created = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId: w.teams.mgmt, pmUserId: w.people.X.id, name: `자동 정산 P4 ${randomUUID()}`, startDate: "2026-09-01", endDate: "2026-09-30" });
+    const created = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId: w.teams.mgmt, pmUserId: w.people.X.id, name: `자동 정산 P4 ${randomUUID()}`, startDate: "2026-09-01", endDate: "2026-09-30" }, FIXTURE_CLOCK);
     await db.update(projects).set({ status: "in_progress" }).where(eq(projects.id, created.id));
     expect(await findProject(w.people.팀PM, created.id)).toBeNull();
     const [untouched] = await db.select({ status: projects.status }).from(projects).where(eq(projects.id, created.id));
@@ -720,14 +720,14 @@ describe("자동 정산 순서 · 본인 범위 · 팀 이동 · 보관 팀 (검
 
   it("본인 범위는 PM · 살아 있는 참여 프로젝트만 본다 — 같은 팀 다른 프로젝트는 없음(eng I9)", async () => {
     await insertLiveMember(w.projects.P3.id, w.people.본인범위.id, w.people.대표.id);
-    const p5 = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId: w.teams.plan2, pmUserId: w.people.본인범위.id, name: `본인 P5 ${randomUUID()}`, startDate: "2026-11-01", endDate: "2026-12-31" });
+    const p5 = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId: w.teams.plan2, pmUserId: w.people.본인범위.id, name: `본인 P5 ${randomUUID()}`, startDate: "2026-11-01", endDate: "2026-12-31" }, FIXTURE_CLOCK);
     const ids = (await loadProjectList(w.people.본인범위, {}, FIXTURE_CLOCK)).rows.map((row) => row.id).sort();
     expect(ids).toEqual([w.projects.P3.id, p5.id].sort());
     expect(await findProject(w.people.본인범위, w.projects.P1.id)).toBeNull();
   });
 
   it("오늘 팀이 없는 사람(무소속)은 팀 조각 없이 PM 프로젝트를 본다(D-6207 · CSO-4)", async () => {
-    const p6 = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId: w.teams.plan2, pmUserId: w.people.무소속.id, name: `무소속 P6 ${randomUUID()}`, startDate: "2026-11-01", endDate: "2026-12-31" });
+    const p6 = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId: w.teams.plan2, pmUserId: w.people.무소속.id, name: `무소속 P6 ${randomUUID()}`, startDate: "2026-11-01", endDate: "2026-12-31" }, FIXTURE_CLOCK);
     const ids = (await loadProjectList(w.people.무소속, {}, FIXTURE_CLOCK)).rows.map((row) => row.id);
     expect(ids).toEqual([p6.id]);
   });
@@ -736,7 +736,7 @@ describe("자동 정산 순서 · 본인 범위 · 팀 이동 · 보관 팀 (검
     const archivedTeam = (await createTeam(SYSTEM_VIEWER, { orgUnitId: await orgUnitIdByName("운영본부"), name: "보관될팀" })).id;
     const member = await makePerson("보관팀원", DEFAULT_ROLE_ID, null);
     await assignTeam(SYSTEM_VIEWER, { userId: member.id, teamId: archivedTeam, effectiveFrom: "2026-01-01" });
-    const p7 = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId: archivedTeam, pmUserId: w.people.X.id, name: `보관 팀 P7 ${randomUUID()}`, startDate: "2026-11-01", endDate: "2026-12-31" });
+    const p7 = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId: archivedTeam, pmUserId: w.people.X.id, name: `보관 팀 P7 ${randomUUID()}`, startDate: "2026-11-01", endDate: "2026-12-31" }, FIXTURE_CLOCK);
     expect((await loadProjectList(member, {}, FIXTURE_CLOCK)).rows.map((row) => row.id)).toEqual([p7.id]);
 
     await setTeamArchived(SYSTEM_VIEWER, archivedTeam, true);
@@ -768,7 +768,7 @@ describe("보관 프로젝트 · includeArchived (06.2-03 M-3)", () => {
   };
 
   async function archivedProject(teamId: string, label: string) {
-    const created = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId, pmUserId: w.people.X.id, name: `보관 프로젝트 ${label} ${randomUUID()}`, startDate: "2026-11-01", endDate: "2026-12-31" });
+    const created = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId, pmUserId: w.people.X.id, name: `보관 프로젝트 ${label} ${randomUUID()}`, startDate: "2026-11-01", endDate: "2026-12-31" }, FIXTURE_CLOCK);
     const revision = await getCurrentQuoteRevision(SYSTEM_VIEWER, created.id);
     if (!revision) throw new Error("1차 차수 없음");
     await db.update(projects).set({ archivedAt: new Date() }).where(eq(projects.id, created.id));
@@ -802,7 +802,7 @@ describe("보관 프로젝트 · includeArchived (06.2-03 M-3)", () => {
 describe("발령 없는 본부 책임자 · org_unit id null (06.2-03 M-3)", () => {
   it("본부 조각 없이 PM 프로젝트만 보이고 같은 팀 프로젝트도 없음", async () => {
     const head = await makePerson("발령없는본부장", DIVISION_HEAD_ROLE_ID, null);
-    const own = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId: w.teams.plan1, pmUserId: head.id, name: `발령 없음 PM ${randomUUID()}`, startDate: "2026-11-01", endDate: "2026-12-31" });
+    const own = await createProject(SYSTEM_VIEWER, { clientId: w.clientId, teamId: w.teams.plan1, pmUserId: head.id, name: `발령 없음 PM ${randomUUID()}`, startDate: "2026-11-01", endDate: "2026-12-31" }, FIXTURE_CLOCK);
     expect((await loadProjectList(head, {}, FIXTURE_CLOCK)).rows.map((row) => row.id)).toEqual([own.id]);
     expect((await findProject(head, own.id))?.id).toBe(own.id);
     expect(await findProject(head, w.projects.P1.id)).toBeNull();

@@ -21,7 +21,7 @@ import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { insertRole } from "@/repositories/roles";
 import { insertVendor } from "@/repositories/vendors";
 import { firstSelectableSubcategory } from "@/test/support/quote-subcategory";
-import { NOW_2026, makePerson, teamIdByName } from "./approvals-fixtures";
+import { FIXTURE_CLOCK, NOW_2026, makePerson, teamIdByName } from "./approvals-fixtures";
 import { setupExpenseProject, submitReadyDraft, testVendorAccount } from "./fixtures/expenses";
 import { insertLinkFixture, insertRecordFixture } from "./fixtures/evidence";
 import { placeInFundDivision } from "./fixtures/fund-scope";
@@ -78,7 +78,7 @@ async function quickProject(world: QuickWorld, opts: { name: string; lines: numb
     name: opts.name,
     startDate: opts.startDate ?? "2026-09-01",
     endDate: opts.endDate ?? "2026-12-31",
-  });
+  }, FIXTURE_CLOCK);
   if (opts.lines === 0) return project.id;
   const revision = await getCurrentQuoteRevision(SYSTEM_VIEWER, project.id);
   if (!revision) throw new Error(`1차 차수 없음: ${opts.name}`);
@@ -273,6 +273,14 @@ describe("/pnl 목록 로더(13-01 Task 3)", () => {
       expect(view.emptyKind).toBe("default-view");
       expect(view.hasFilter).toBe(false);
       expect((await mustList(SYSTEM_VIEWER, ALL_YEARS, { settle: settleNoop })).emptyKind).toBeNull();
+    });
+
+    it("기본 연도는 deps.now(KST)를 따른다 — 2001년 시계면 2001년 프로젝트가 보인다", async () => {
+      const world = await quickWorld();
+      await quickProject(world, { name: "2001 프로젝트", lines: 1, startDate: "2001-01-05", endDate: "2001-03-31" });
+      const view = await mustList(SYSTEM_VIEWER, {}, { settle: settleNoop, now: () => new Date("2001-06-01T03:00:00Z") });
+      expect(view.rows).toHaveLength(1);
+      expect(view.emptyKind).toBeNull();
     });
 
     it("잘못된 기간(from)은 periodErrors에 담기고 연도 범위로 읽는다", async () => {

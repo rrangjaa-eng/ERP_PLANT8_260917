@@ -223,7 +223,7 @@ describe("기안자 증빙 금액 칸 없음(06.5 D-6520)", () => {
     expect((await expenseRow(expenseId)).supplyAmountKrw).toBe(10_000_000);
     const before = await expenseRow(expenseId);
     const legacy: Record<string, unknown> = { evidenceAmountKrw: 11_000_000 };
-    const failure = await save(fx, expenseId, legacy as Parameters<typeof saveExpenseDraft>[1]["fields"]).catch((error: unknown) => error);
+    const failure = await save(fx, expenseId, legacy).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(ZodError);
     expect(await expenseRow(expenseId)).toEqual(before);
   });

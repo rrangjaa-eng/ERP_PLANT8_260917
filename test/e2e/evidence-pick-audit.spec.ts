@@ -377,7 +377,7 @@ test("P1 작성자 1팀 PM — 임시 문서 「증빙」 섹션 · S5 (4폭) ·
   const role = "1팀PM(작성자)";
   const fx = await setupExpenseE2E();
   const manager = await createIntakeManager("감사8경영");
-  const s = randomUUID().slice(0, 4);
+  const s = randomUUID().slice(0, 8);
   const names = { top: fx.vendorName, second: `감사8둘째${s}`, blocked: `감사8카드${s}`, foreign: `감사8남팀${s}`, hidden: `감사8비공개${s}` };
   await teamPublic(manager, fx.teamId, { nameOnDocument: names.top, issuedOn: seoulToday() });
   await teamPublic(manager, fx.teamId, { nameOnDocument: names.second, supplyKrw: 1_000_000, issuedOn: "2026-09-10" });
@@ -584,8 +584,8 @@ test("P3 결재 중 문서 × 다섯 자격 — 1팀 PM · 1팀 팀장 · 2팀 P
   await insertLinkFixture({ recordId: await insertRecordFixture(keyed, { nameOnDocument: "감사8이미붙음", supplyKrw: 777_000 }), ownerId: expenseId, attachMode: "author", attachedBy: fx.pm.viewer.id });
   await teamPublic(keyed, fx.teamId, { nameOnDocument: fx.vendorName });
   const url = `/expenses/${expenseId}`;
-  const otherUnit = await createOrgUnit(SYSTEM_VIEWER, { name: `감사8P3본부-${randomUUID().slice(0, 4)}` });
-  const otherTeam = await createTeam(SYSTEM_VIEWER, { orgUnitId: otherUnit.id, name: `감사8P3팀-${randomUUID().slice(0, 4)}` });
+  const otherUnit = await createOrgUnit(SYSTEM_VIEWER, { name: `감사8P3본부-${randomUUID().slice(0, 8)}` });
+  const otherTeam = await createTeam(SYSTEM_VIEWER, { orgUnitId: otherUnit.id, name: `감사8P3팀-${randomUUID().slice(0, 8)}` });
   const pm2 = await makePerson("감사8둘째PM", "role-pm", otherTeam.id, `${seoulToday().slice(0, 4)}-01-01`);
 
   for (const [role, person] of [
@@ -967,7 +967,7 @@ test.describe("P7 같은 종류만 추천 (07.1-09 C-92)", () => {
     test.setTimeout(240_000);
     const fx = await setupExpenseE2E();
     const manager = await createIntakeManager("P7경영");
-    const s = randomUUID().slice(0, 4);
+    const s = randomUUID().slice(0, 8);
     await teamPublic(manager, fx.teamId, { nameOnDocument: `P7세금A${s}`, evidenceType: "tax_invoice" });
     await teamPublic(manager, fx.teamId, { nameOnDocument: `P7세금B${s}`, evidenceType: "tax_invoice" });
     for (const letter of ["A", "B", "C"]) await teamPublic(manager, fx.teamId, { nameOnDocument: `P7카드${letter}${s}`, evidenceType: "card_receipt" });
@@ -1001,7 +1001,7 @@ test.describe("P7 같은 종류만 추천 (07.1-09 C-92)", () => {
     test.setTimeout(240_000);
     const fx = await setupExpenseE2E();
     const manager = await createIntakeManager("P7경영0");
-    const s = randomUUID().slice(0, 4);
+    const s = randomUUID().slice(0, 8);
     for (const letter of ["A", "B", "C"]) await teamPublic(manager, fx.teamId, { nameOnDocument: `P7만카드${letter}${s}`, evidenceType: "card_receipt" });
     const expenseId = await draftDocument(fx);
     await setDocType(expenseId, "tax_invoice");
@@ -1030,7 +1030,7 @@ test.describe("P7 같은 종류만 추천 (07.1-09 C-92)", () => {
     test.setTimeout(240_000);
     const fx = await setupExpenseE2E();
     const manager = await createIntakeManager("P7경영N");
-    const s = randomUUID().slice(0, 4);
+    const s = randomUUID().slice(0, 8);
     await teamPublic(manager, fx.teamId, { nameOnDocument: `P7빈세금${s}`, evidenceType: "tax_invoice" });
     await teamPublic(manager, fx.teamId, { nameOnDocument: `P7빈카드${s}`, evidenceType: "card_receipt" });
     const expenseId = await draftDocument(fx);

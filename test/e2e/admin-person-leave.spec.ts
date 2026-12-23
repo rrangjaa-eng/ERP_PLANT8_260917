@@ -47,7 +47,7 @@ async function adminPage(browser: Browser, baseURL: string | undefined): Promise
 
 // 전용 사람 — 입사일 · 퇴직일 · 조정 없음(다른 사례와 섞이지 않게).
 async function makeTarget(prefix: string): Promise<{ id: string; name: string; email: string }> {
-  const name = `${prefix}${randomUUID().slice(0, 5)}`;
+  const name = `${prefix}${randomUUID().slice(0, 8)}`;
   const email = `e2e-person-leave-${randomUUID()}@example.test`;
   const { userId } = await registerPerson(SYSTEM_VIEWER, { name, email, roleId: DEFAULT_ROLE_ID });
   return { id: userId, name, email };
@@ -351,8 +351,8 @@ test.describe("관리자 사람 상세 연차 섹션 (04.1-06 Task 3 · S9)", ()
   test("보관된 계급의 퇴직자 퇴직일 지우기 → 칸 오류 `보관된 계급 · 먼저 바꾸기` · 퇴직일 그대로", async ({ browser, baseURL }) => {
     await onStableSeoulDay(async (today) => {
       const resignationDate = `${yearOf(today) - 1}-12-31`;
-      const roleId = (await createRole(SYSTEM_VIEWER, { name: `보관계급${randomUUID().slice(0, 5)}` })).id;
-      const name = `보관계급퇴직${randomUUID().slice(0, 5)}`;
+      const roleId = (await createRole(SYSTEM_VIEWER, { name: `보관계급${randomUUID().slice(0, 8)}` })).id;
+      const name = `보관계급퇴직${randomUUID().slice(0, 8)}`;
       const { userId } = await registerPerson(SYSTEM_VIEWER, { name, email: `e2e-person-leave-${randomUUID()}@example.test`, roleId });
       await setResignationDate(SYSTEM_VIEWER, userId, resignationDate);
       await setRoleArchived(SYSTEM_VIEWER, roleId, true);
@@ -482,7 +482,7 @@ test.describe("관리자 사람 상세 연차 섹션 (04.1-06 Task 3 · S9)", ()
       const email = `e2e-hire-${randomUUID()}@example.test`;
       await page.goto("/admin/people");
       await page.getByRole("link", { name: "사람 등록" }).click();
-      await page.getByLabel("이름").fill(`입사필수${randomUUID().slice(0, 5)}`);
+      await page.getByLabel("이름").fill(`입사필수${randomUUID().slice(0, 8)}`);
       await page.getByLabel("이메일").fill(email);
       await page.getByLabel("계급").selectOption(DEFAULT_ROLE_ID);
       expect(await page.getByLabel("입사일").getAttribute("required")).toBeNull();

@@ -117,3 +117,44 @@ describe("eslint: TSX 이관 전 표시 래칫(공통 §3)", () => {
     }
   });
 });
+
+// 시험 데이터 이름 접미어 하한 — 실제 eslint.config.mjs가 그 경로에 주는 규칙으로 검증한다(뒤 블록이 앞을 교체하는 것까지 잡는다).
+describe("eslint: test/**의 짧은 무작위 접미어 금지", () => {
+  const real = new ESLint({ cwd: ROOT });
+
+  async function found(code: string, filePath: string) {
+    const config = (await real.calculateConfigForFile(resolve(ROOT, filePath))) as { rules: Record<string, unknown> };
+    const only = new ESLint({
+      cwd: ROOT,
+      overrideConfigFile: true,
+      overrideConfig: [
+        { files: ["**/*.ts"], languageOptions: { parser: tseslint.parser } },
+        { files: ["**/*.ts"], rules: { "no-restricted-syntax": (config.rules["no-restricted-syntax"] ?? "off") as "off" } },
+      ],
+    });
+    const [result] = await only.lintText(code, { filePath: resolve(ROOT, filePath) });
+    return (result?.messages ?? []).filter((m) => m.ruleId === "no-restricted-syntax");
+  }
+
+  const FILES = ["test/e2e/x.spec.ts", "test/e2e/helpers/measure.ts", "test/integration/x.test.ts", "test/unit/x.test.ts"];
+
+  it.each(FILES)("%s: 6자보다 짧게 자르면 오류다", async (file) => {
+    for (const code of [
+      "const a = randomUUID().slice(0, 3);",
+      "const a = `기안${randomUUID().slice(0, 4)}`;",
+      "const a = crypto.randomUUID().slice(0, 5);",
+      "const a = `회수${suffix.slice(0, 4)}`;",
+    ]) {
+      expect(await found(code, file), code).toHaveLength(1);
+    }
+  }, 30_000);
+
+  it.each(FILES)("%s: 6자 이상과 날짜 자르기는 통과한다", async (file) => {
+    const code = "const a = randomUUID().slice(0, 6) + randomUUID().slice(0, 8) + suffix.slice(0, 6) + today.slice(0, 4);";
+    expect(await found(code, file)).toHaveLength(0);
+  }, 30_000);
+
+  it("test/e2e의 boundingBox() 금지는 그대로 남는다", async () => {
+    expect(await found("await locator.boundingBox();", "test/e2e/x.spec.ts")).toHaveLength(1);
+  }, 30_000);
+});

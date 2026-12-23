@@ -468,7 +468,7 @@ async function seedLinkedRow(clientId: string): Promise<{ projectName: string; e
   const { userId } = await createAccount(SYSTEM_VIEWER, { email: `rsv-pm-${randomUUID()}@example.test`, name: "리저브 PM", roleId: DEFAULT_ROLE_ID });
   const projectName = `E2E리저브프로젝트-${randomUUID().slice(0, 6)}`;
   const project = await createProject(SYSTEM_VIEWER, { clientId, teamId: team.id, pmUserId: userId, name: projectName });
-  const evidenceLabel = `옛 증빙 ${randomUUID().slice(0, 4)}`;
+  const evidenceLabel = `옛 증빙 ${randomUUID().slice(0, 8)}`;
   const [code] = await db
     .insert(codeItems)
     .values({ tableKey: "evidence_type", value: `old-${randomUUID().slice(0, 8)}`, label: evidenceLabel, active: false })

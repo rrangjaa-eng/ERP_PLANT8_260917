@@ -31,7 +31,7 @@ async function targetWithFutureAssignment(): Promise<{ userId: string; effective
   const orgUnit = await createOrgUnit(SYSTEM_VIEWER, { name: `E2E이력본부-${suffix}` });
   const team = await createTeam(SYSTEM_VIEWER, { orgUnitId: orgUnit.id, name: `E2E이력팀-${suffix}` });
   const { userId } = await registerPerson(SYSTEM_VIEWER, {
-    name: `이력대상${suffix.slice(0, 5)}`,
+    name: `이력대상${suffix.slice(0, 6)}`,
     email: `e2e-history-lock-${randomUUID()}@example.test`,
     roleId: DEFAULT_ROLE_ID,
   });

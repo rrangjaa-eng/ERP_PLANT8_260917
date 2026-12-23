@@ -26,7 +26,7 @@ async function login(page: Page, creds: { email: string; password: string }): Pr
 
 async function makeTarget(): Promise<string> {
   const { userId } = await registerPerson(SYSTEM_VIEWER, {
-    name: `계좌대상${randomUUID().slice(0, 5)}`,
+    name: `계좌대상${randomUUID().slice(0, 8)}`,
     email: `e2e-payout-${randomUUID()}@example.test`,
     roleId: DEFAULT_ROLE_ID,
   });
@@ -139,7 +139,7 @@ test.describe("사람 상세 지급 계좌(06.5 D-6505)", () => {
 
     const account = { accountBank: "신한", accountHolder: "김직원", accountNumber: "110-123-456789" };
     const { userId: adminId } = await createAccount(SYSTEM_VIEWER, {
-      name: `상한밖${randomUUID().slice(0, 5)}`,
+      name: `상한밖${randomUUID().slice(0, 8)}`,
       email: `e2e-payout-admin-${randomUUID()}@example.test`,
       roleId: SYSADMIN_ROLE_ID,
     });
@@ -152,7 +152,7 @@ test.describe("사람 상세 지급 계좌(06.5 D-6505)", () => {
     await expect(panel(page)).toHaveCount(0);
 
     const { userId: peerId } = await registerPerson(SYSTEM_VIEWER, {
-      name: `상한안${randomUUID().slice(0, 5)}`,
+      name: `상한안${randomUUID().slice(0, 8)}`,
       email: `e2e-payout-peer-${randomUUID()}@example.test`,
       roleId,
     });

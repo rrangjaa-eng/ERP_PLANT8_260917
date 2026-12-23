@@ -926,7 +926,7 @@ test.describe("설정 화면 연차 결재선 (ADMN-04)", () => {
     const originalRole = await getSettingValue(APPROVAL_ROUTE_LEAVE_STEP2_ROLE_ID);
     const originalScope = await getSettingValue(APPROVAL_ROUTE_LEAVE_STEP2_SCOPE);
     try {
-      const roleName = `부팀장${randomUUID().slice(0, 4)}`;
+      const roleName = `부팀장${randomUUID().slice(0, 8)}`;
       const role = await createRole(SYSTEM_VIEWER, { name: roleName });
       await setSettingValue(SYSTEM_VIEWER, APPROVAL_ROUTE_LEAVE_STEP2_ROLE_ID, role.id);
       await setSettingValue(SYSTEM_VIEWER, APPROVAL_ROUTE_LEAVE_STEP2_SCOPE, "company");

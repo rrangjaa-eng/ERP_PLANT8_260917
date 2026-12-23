@@ -47,7 +47,7 @@ for (const width of [375, 320]) {
 
     test(`${width} — 3열(프로젝트명 · 수익금 · 굳기) + 접힌 줄 순서, 합계 줄 두 값, 가로 넘침 0, 13자리 금액 한 줄, 행 두 줄 이하 · 탭 44 이상`, async ({ page }) => {
       const tag = `PM${randomUUID().slice(0, 8)}`;
-      const pmName = `폰PM${randomUUID().slice(0, 4)}`;
+      const pmName = `폰PM${randomUUID().slice(0, 8)}`;
       const freshName = await freshProject(tag, pmName);
       const bigName = await bigProject(tag);
       await login(page, await B());
@@ -111,7 +111,7 @@ for (const width of [375, 320]) {
     // 프로젝트명 칸 아래 줄로 주 행이 부풀지 않는다(전에는 두 번 · 주 행 70px).
     test(`${width} — G(손익 근거 · 프로젝트 정보 숨김) 계산 불가 행: 「계산 불가」 한 번, 주 행 높이 = 다른 행`, async ({ page }) => {
       const tag = `PG${randomUUID().slice(0, 8)}`;
-      await freshProject(tag, `폰PM${randomUUID().slice(0, 4)}`);
+      await freshProject(tag, `폰PM${randomUUID().slice(0, 8)}`);
       const { fx } = await pnlProject([{ itemName: "계산 줄", unitPrice: 1_000_000, execution: 400_000 }]);
       await db.update(projects).set({ name: `${tag} 계산되는 프로젝트` }).where(eq(projects.id, fx.projectId));
       // cso F-1 — G는 검색 거르개를 못 쓴다(서버가 q를 버린다). 두 행은 새 팀 하나에 가둔 범위로 특정한다.

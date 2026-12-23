@@ -91,10 +91,10 @@ async function measure(page: Page, width: number, headerLabels: string[]) {
 test("거래처 목록 추가 칸 상태 · 접힌 줄 · 검색 결과 · 거르개 고른 목록 (4폭)", async ({ browser, baseURL }) => {
   test.setTimeout(240_000);
   const editor = await createE2EVendorEditor();
-  const textLabel = `${PREFIX}연락 경로 메모 칸${randomUUID().slice(0, 4)}`;
-  const dateLabel = `${PREFIX}계약 만료일${randomUUID().slice(0, 4)}`;
-  const scoreLabel = `${PREFIX}누적 거래 점수 합계${randomUUID().slice(0, 3)}`;
-  const regionLabel = `${PREFIX}지역${randomUUID().slice(0, 4)}`;
+  const textLabel = `${PREFIX}연락 경로 메모${randomUUID().slice(0, 6)}`;
+  const dateLabel = `${PREFIX}계약 만료일${randomUUID().slice(0, 8)}`;
+  const scoreLabel = `${PREFIX}누적 거래 점수${randomUUID().slice(0, 6)}`;
+  const regionLabel = `${PREFIX}지역${randomUUID().slice(0, 8)}`;
   const text = await createE2EFieldDefinition({ label: textLabel, type: "text", required: false, onlyRoleId: editor.roleId, sortOrder: 1 });
   const date = await createE2EFieldDefinition({ label: dateLabel, type: "date", required: false, onlyRoleId: editor.roleId, sortOrder: 2 });
   const score = await createE2EFieldDefinition({ label: scoreLabel, type: "number", required: false, onlyRoleId: editor.roleId, sortOrder: 3 });

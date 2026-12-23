@@ -84,7 +84,7 @@ async function searcher(info: { value: boolean; amount: boolean; person: boolean
   await upsertVisibility(SYSTEM_VIEWER, { roleId: role.id, infoItem: "expense.value", visible: info.value });
   await upsertVisibility(SYSTEM_VIEWER, { roleId: role.id, infoItem: "expense.amount", visible: info.amount });
   await upsertVisibility(SYSTEM_VIEWER, { roleId: role.id, infoItem: "person.value", visible: info.person });
-  return makePerson(`검색자-${randomUUID().slice(0, 4)}`, role.id, null);
+  return makePerson(`검색자-${randomUUID().slice(0, 8)}`, role.id, null);
 }
 
 async function search(viewer: Viewer, q: string | null) {
@@ -243,7 +243,7 @@ async function approvedLineDoc(fx: ExpenseFixture, lineId: string, payeeUserId?:
 }
 
 async function payer(info: { value: boolean; amount: boolean; person: boolean }, team: string | null = null): Promise<Viewer> {
-  const base = await makePaymentManager(`지급자-${randomUUID().slice(0, 4)}`);
+  const base = await makePaymentManager(`지급자-${randomUUID().slice(0, 8)}`);
   if (!base.roleId) throw new Error("계급 없음");
   await upsertVisibility(SYSTEM_VIEWER, { roleId: base.roleId, infoItem: "expense.value", visible: info.value });
   await upsertVisibility(SYSTEM_VIEWER, { roleId: base.roleId, infoItem: "expense.amount", visible: info.amount });
@@ -254,7 +254,7 @@ async function payer(info: { value: boolean; amount: boolean; person: boolean },
   await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu: "expenses", action: "view", allowed: true });
   await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu: "expenses.payments", action: "write", allowed: true });
   for (const infoItem of ["expense.value", "expense.amount", "person.value"]) await upsertVisibility(SYSTEM_VIEWER, { roleId: role.id, infoItem, visible: true });
-  return makePerson(`팀지급-${randomUUID().slice(0, 4)}`, role.id, team);
+  return makePerson(`팀지급-${randomUUID().slice(0, 8)}`, role.id, team);
 }
 
 function targetIds(list: Awaited<ReturnType<typeof listPaymentTargets>>): string[] {
@@ -413,7 +413,7 @@ describe("지출결의 목록 거르개 — 팀 · 월 · 내 것만 (07.1-09)",
 
   it("보는 범위 밖 팀 id · 모르는 팀 · uuid 모양이 아닌 팀은 0건(오류 아님), 형식이 틀린 월은 거름 무시", async () => {
     const { w } = await filterWorld();
-    const lead = await makePerson(`팀장-${randomUUID().slice(0, 4)}`, TEAM_LEAD_ROLE_ID, "기획1팀");
+    const lead = await makePerson(`팀장-${randomUUID().slice(0, 8)}`, TEAM_LEAD_ROLE_ID, "기획1팀");
     const outside = await teamIdByName("경영관리팀");
     expect(ids(await listExpenses(lead, { status: "all", team: outside }, { today: seoulToday() }))).toEqual([]);
     expect(ids(await listExpenses(lead, { status: "all", team: randomUUID() }, { today: seoulToday() }))).toEqual([]);
@@ -430,11 +430,11 @@ describe("지출결의 목록 거르개 — 팀 · 월 · 내 것만 (07.1-09)",
     const company = (await listExpenses(viewer, { status: "all" }, { today: seoulToday() })).teams.map((option) => option.value);
     expect(company).toContain(otherTeam);
     expect(company).not.toContain(archived);
-    const lead = await makePerson(`팀장-${randomUUID().slice(0, 4)}`, TEAM_LEAD_ROLE_ID, "기획1팀");
+    const lead = await makePerson(`팀장-${randomUUID().slice(0, 8)}`, TEAM_LEAD_ROLE_ID, "기획1팀");
     expect((await listExpenses(lead, { status: "all" }, { today: seoulToday() })).teams).toEqual([]);
-    const own = await makePerson(`본인-${randomUUID().slice(0, 4)}`, DEFAULT_ROLE_ID, "기획1팀");
+    const own = await makePerson(`본인-${randomUUID().slice(0, 8)}`, DEFAULT_ROLE_ID, "기획1팀");
     expect((await listExpenses(own, { status: "all" }, { today: seoulToday() })).teams).toEqual([]);
-    const head = await makePerson(`본부장-${randomUUID().slice(0, 4)}`, DIVISION_HEAD_ROLE_ID, "기획1팀");
+    const head = await makePerson(`본부장-${randomUUID().slice(0, 8)}`, DIVISION_HEAD_ROLE_ID, "기획1팀");
     const divisionTeams = (await listExpenses(head, { status: "all" }, { today: seoulToday() })).teams.map((option) => option.value);
     expect(divisionTeams).toContain(otherTeam);
     expect(divisionTeams).toContain(await teamIdByName("기획1팀"));
@@ -448,8 +448,8 @@ describe("지출결의 목록 거르개 — 팀 · 월 · 내 것만 (07.1-09)",
     expect(months).toEqual(expect.arrayContaining(["2025-11", "2025-10", "2025-09"]));
     expect([...months].sort().reverse()).toEqual(months);
     // 07.3-02(D-7315): 경영관리팀 기본 계급은 시드 자금 키로 지출결의를 전사로 본다(D-7314) — 범위 밖 사람은 기획본부의 다른 팀에 둔다.
-    const outsideTeam = await createTeam(SYSTEM_VIEWER, { orgUnitId: await orgUnitIdByName("기획본부"), name: `밖팀-${randomUUID().slice(0, 4)}` });
-    const outsider = await makePerson(`밖-${randomUUID().slice(0, 4)}`, DEFAULT_ROLE_ID, outsideTeam.name);
+    const outsideTeam = await createTeam(SYSTEM_VIEWER, { orgUnitId: await orgUnitIdByName("기획본부"), name: `밖팀-${randomUUID().slice(0, 8)}` });
+    const outsider = await makePerson(`밖-${randomUUID().slice(0, 8)}`, DEFAULT_ROLE_ID, outsideTeam.name);
     expect((await listExpenses(outsider, { status: "all" }, { today: seoulToday() })).months).not.toContain("2025-11");
     expect(w.line.expenseId).toBeTruthy();
   }, 60_000);

@@ -467,7 +467,7 @@ test.describe("05 C1 작성 중 문서의 지급 섹션 (06-03)", () => {
     for (const action of ["view", "write"] as const) await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu: "expenses", action, allowed: true });
     for (const infoItem of INFO_ITEMS) await upsertVisibility(SYSTEM_VIEWER, { roleId: role.id, infoItem, visible: true });
     const email = `e2e-nowrite-${randomUUID()}@example.test`;
-    const name = `회수${suffix.slice(0, 4)}`;
+    const name = `회수${suffix.slice(0, 8)}`;
     const { userId, tempPassword } = await createAccount(SYSTEM_VIEWER, { email, name, roleId: role.id });
     const today = seoulToday();
     await assignTeam(SYSTEM_VIEWER, { userId, teamId: team.id, effectiveFrom: `${today.slice(0, 4)}-01-01` });

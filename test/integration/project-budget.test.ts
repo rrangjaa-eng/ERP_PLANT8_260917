@@ -290,6 +290,33 @@ async function makeAdmin(): Promise<Viewer> {
   return makeViewer(SYSADMIN_ROLE_ID);
 }
 
+// 13.1-01 B1 — 승인 견적 합(줄 합)은 금액 칸 상한이 없다. 예산 증감이 금액 칸을 넘는 프로젝트 하나가 목록 전체를 죽이지 않는다.
+describe("예산 증감 범위 밖 (13.1-01 B1)", () => {
+  it("승인 견적 합 1.2조 · 원가율 100%인 줄 없는 프로젝트가 있어도 목록은 던지지 않고 그 행만 계산 불가 · 정상 행은 그대로", async () => {
+    // 원가율이 비었을 때 승인하면 예산 줄이 없다(사건 훅이 율 없음으로 건너뛴다) — 그 뒤 율이 생기면 목록이 증감을 셈한다.
+    await setCostRate(null);
+    const big = await setupApproval();
+    await addExecutionLine(big.revisionId, 600_000_000_000);
+    await addExecutionLine(big.revisionId, 600_000_000_000);
+    await approve(big.pm, big.revisionId);
+    expect(await entriesOf(big.projectId)).toEqual([]);
+
+    await setCostRate(100);
+    const viewer = await makeBudgetViewer();
+    const ok = await setup();
+    await savePo(ok, 1_000_000);
+
+    const result = await listBudgetRows(viewer, { status: "in_progress" });
+    const bigRow = result.rows.find((row) => row.projectId === big.projectId);
+    expect(bigRow).toMatchObject({ computable: false, overrun: false });
+    expect(bigRow).not.toHaveProperty("budgetKrw");
+    expect(bigRow).not.toHaveProperty("remainingKrw");
+    expect(result.rows.find((row) => row.projectId === ok.projectId)).toMatchObject({ computable: true, budgetKrw: 1_000_000, usedKrw: 0, remainingKrw: 1_000_000 });
+    expect(result.uncomputableCount).toBe(1);
+    expect(result.totals).toEqual({ budgetKrw: 1_000_000, usedKrw: 0, remainingKrw: 1_000_000 });
+  });
+});
+
 describe("등록 PO → 처음 줄 (07-24 Task 2 · K2)", () => {
   it("원가율 70 · PO 1,000만으로 등록하면 등록 tx에 initial +700만 · PO 없으면 줄 없음", async () => {
     await setCostRate(70);

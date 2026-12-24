@@ -54,8 +54,8 @@ export function budgetDelta(input: { newBasisKrw: number; prevBasisKrw: number; 
 }
 
 // 읽기 길 판정 — 기준 금액이 승인 견적 합(줄 합)이면 금액 칸 상한이 없어 증감이 범위 밖일 수 있다. 그때는 던지지 않고 "range"를 돌려
-// 그 행만 계산 불가로 둔다(지출결의 computeExpenseTax · 매출 computeVat와 같은 방식). 쓰기 길(recordBudgetEvent)은 budgetDelta가 그대로
-// 던져 범위 문구로 거절한다. 처음 원가율(seedInitialBudgets)은 쓰기 전에 이 판정으로 그 프로젝트만 건너뛴다.
+// 그 행만 계산 불가로 둔다(지출결의 computeExpenseTax · 매출 computeVat와 같은 방식). 쓰기 길(recordBudgetEvent)은 줄이 이미 있으면
+// budgetDelta가 그대로 던져 범위 문구로 거절하고, 줄이 하나도 없으면(처음 원가율 포함) 이 판정으로 줄 없이 건너뛴다.
 function budgetDeltaOrRange(input: Parameters<typeof budgetDelta>[0]): number | null | "range" {
   try {
     return budgetDelta(input);
@@ -82,20 +82,24 @@ export async function budgetBasisKrw(projectId: string, tx?: DbOrTx): Promise<nu
 
 // 사건 훅 — 부르는 쪽 tx가 프로젝트 행을 이미 잠갔다. budgetDelta가 null이면 아무것도 쓰지 않는다. 쓴 줄 수(0 · 1)를 돌려준다.
 // F52(사용자 결정 10/24 「한 번만 쌓기」): 모든 자동 사건(새 승인 차수 · PO 금액 변경)은 아래 반영된 기준 최댓값을 넘는 증액만 쌓는다 —
-// 승인 → 취소 → 재승인(같은 판이든 새 차수든) · 취소 뒤 PO 저장 · PO 감액 뒤 재증액이 다시 쌓이지 않는다. 처음(initial)은 줄이 없을 때만
-// 불려 최댓값이 0이라 그대로다.
+// 승인 → 취소 → 재승인(같은 판이든 새 차수든) · 취소 뒤 PO 저장 · PO 감액 뒤 재증액이 다시 쌓이지 않는다.
+// 예산 줄이 하나도 없는 프로젝트는 지금까지의 기준이 예산에 반영된 적이 없다(처음 원가율 때 완료 · 미수주였거나 처음 증감이 범위 밖이라
+// 건너뛴 프로젝트). 그 사건은 증액분이 아니라 기준 전체(0부터)를 판정한다 — 증액분만 쌓으면 처음 몫이 빠진 예산이 계산된 값처럼 보인다.
+// 그 판정이 금액 칸 범위 밖이면 줄 없이 둔다 — 줄이 없으니 예산 현황은 계산 불가 그대로다(사용자 결정 12/24 「계속 「계산 불가」로」).
 export async function recordBudgetEvent(
   viewer: Viewer,
   projectId: string,
   input: { reason: Exclude<BudgetEntryReason, "manual">; prevBasisKrw: number; newBasisKrw: number },
   tx: DbOrTx,
 ): Promise<number> {
+  const costRatePct = await readCostRatePct(tx);
+  const unreflected = (await sumBudgetKrw(viewer, projectId, tx)).count === 0;
   // 승인 취소 · PO 감액은 기준을 낮추지만 예산 줄은 남긴다 — 「지금 기준」이 아니라 이미 예산에 반영된 기준(자동 줄의 최대 기준 금액)을
   // 넘는 증액만 쌓는다(게이트 P1 · 줄 없던 판 재승인 · 델타 P2 취소 뒤 PO 저장).
-  const prevBasisKrw = Math.max(input.prevBasisKrw, await maxReflectedBasisKrw(viewer, projectId, tx));
-  const costRatePct = await readCostRatePct(tx);
-  const deltaKrw = budgetDelta({ newBasisKrw: input.newBasisKrw, prevBasisKrw, costRatePct });
-  if (deltaKrw === null || costRatePct === null) return 0;
+  const prevBasisKrw = unreflected ? 0 : Math.max(input.prevBasisKrw, await maxReflectedBasisKrw(viewer, projectId, tx));
+  const deltaInput = { newBasisKrw: input.newBasisKrw, prevBasisKrw, costRatePct };
+  const deltaKrw = unreflected ? budgetDeltaOrRange(deltaInput) : budgetDelta(deltaInput);
+  if (deltaKrw === null || deltaKrw === "range" || costRatePct === null) return 0;
   await insertEntry(
     viewer,
     { projectId, reason: input.reason, baseAmountKrw: input.newBasisKrw, costRatePct: costRatePct.toFixed(1), deltaKrw, memo: null },
@@ -115,8 +119,8 @@ async function insertEntry(viewer: Viewer, input: BudgetEntryInput, tx: DbOrTx):
 
 // 원가율 저장 tx 안에서 부른다(화면 저장 saveCostRateSetting · 가져오기 afterApply). 예산 줄이 하나도 없는 진행 프로젝트마다
 // 그때 기준 × 원가율 「처음」 한 줄. 프로젝트 id 오름으로 잠근 뒤 줄 없음을 다시 본다(그 사이 사건 훅이 줄을 썼으면 건너뛴다).
-// 처음 증감이 금액 칸 범위 밖인 프로젝트(승인 견적 합은 상한이 없다)는 줄 없이 건너뛴다 — 그 하나가 원가율 저장 전체를 막지 않는다.
-// 줄이 없으니 예산 현황에서 그 행은 계산 불가로 남는다. 만든 줄 수를 돌려준다.
+// 처음 증감이 금액 칸 범위 밖인 프로젝트(승인 견적 합은 상한이 없다)는 recordBudgetEvent가 줄 없이 건너뛴다 — 그 하나가 원가율 저장
+// 전체를 막지 않는다. 줄이 없으니 예산 현황에서 그 행은 계산 불가로 남는다. 만든 줄 수를 돌려준다.
 export async function seedInitialBudgets(viewer: Viewer, tx: DbOrTx): Promise<number> {
   const costRatePct = await readCostRatePct(tx);
   if (costRatePct === null) return 0;
@@ -125,9 +129,7 @@ export async function seedInitialBudgets(viewer: Viewer, tx: DbOrTx): Promise<nu
   for (const projectId of ids) {
     await lockProjectForWrite(viewer, projectId, tx);
     if ((await sumBudgetKrw(viewer, projectId, tx)).count > 0) continue;
-    const newBasisKrw = await budgetBasisKrw(projectId, tx);
-    if (budgetDeltaOrRange({ newBasisKrw, prevBasisKrw: 0, costRatePct }) === "range") continue;
-    created += await recordBudgetEvent(viewer, projectId, { reason: "initial", prevBasisKrw: 0, newBasisKrw }, tx);
+    created += await recordBudgetEvent(viewer, projectId, { reason: "initial", prevBasisKrw: 0, newBasisKrw: await budgetBasisKrw(projectId, tx) }, tx);
   }
   return created;
 }

@@ -1,4 +1,4 @@
-import { quoteAmount, sumKrw, type Money } from "@/domain/money";
+import { commissionAmount, MoneyInputError, quoteAmount, sumKrw, type Money } from "@/domain/money";
 import type { QuoteLineKind } from "@/domain/quotes/edit-scope";
 
 // 07.2 PU3(D-7223 · UI-SPEC S5) — 「계산」 옆 패널의 기준 합. 율은 저장하지 않는다 — 패널이 이 합 × 율을 수수료 줄 단가로 채울 뿐이다.
@@ -39,6 +39,30 @@ export function commissionBase(rows: readonly CommissionBaseRow[], basis: Commis
   const inBasis = (row: CommissionBaseRow) =>
     basis.kind === "all" ? true : basis.kind === "only" ? majorOf(row, label) === basis.major : majorOf(row, label) !== basis.major;
   return sumKrw(rows.filter((row) => counted(row) && inBasis(row)).map(rowQuoteAmount));
+}
+
+// 패널 렌더가 부르는 한 계산 — 기준 합 · 수수료. 금액 칸 범위를 넘는 값(큰 견적가 · 큰 합 × 율)은 던지지 않고 오류 글자로 돌려준다
+// (렌더 중 던지면 화면 전체가 오류로 바뀐다). 범위 밖이 아닌 오류는 그대로 던진다.
+export function commissionCalc(
+  rows: readonly CommissionBaseRow[],
+  basis: CommissionBasis,
+  rate: number | null,
+  label: SubcategoryLabel = sameValue,
+): { base: number | null; fee: number | null; error: string | null } {
+  let base: number;
+  try {
+    base = commissionBase(rows, basis, label);
+  } catch (error) {
+    if (error instanceof MoneyInputError && error.reason === "range") return { base: null, fee: null, error: error.message };
+    throw error;
+  }
+  if (rate === null || Number.isNaN(rate)) return { base, fee: null, error: null };
+  try {
+    return { base, fee: commissionAmount(base, rate), error: null };
+  } catch (error) {
+    if (error instanceof MoneyInputError && error.reason === "range") return { base, fee: null, error: error.message };
+    throw error;
+  }
 }
 
 // 기준 select 후보 — 견적 줄의 실제 대분류 이름을 처음 나온 순서로 한 번씩.

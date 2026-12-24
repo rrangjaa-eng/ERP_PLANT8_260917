@@ -7,8 +7,7 @@ import { TextField } from "@/ui/input/TextField";
 import { Form } from "@/ui/form/Form";
 import { Select } from "@/ui/select/Select";
 import { Num } from "@/ui/num/Num";
-import { commissionAmount } from "@/domain/money";
-import { commissionBase, commissionMajors, parseCommissionRate, type CommissionBaseRow, type CommissionBasis } from "@/domain/quotes/commission";
+import { commissionCalc, commissionMajors, parseCommissionRate, type CommissionBaseRow, type CommissionBasis } from "@/domain/quotes/commission";
 import styles from "./project-detail.module.css";
 
 // 07.2-06(PU3 · D-7223 · UI-SPEC S5) — 수수료 줄 「계산」 옆 패널. 율 · 기준을 적으면 지금 표 값으로 기준 합 · 수수료를 보이고,
@@ -39,8 +38,7 @@ export function CommissionPanel({
   const [basisValue, setBasisValue] = useState("all");
   const majors = commissionMajors(rows, subcategoryLabel);
   const rate = parseCommissionRate(rateText);
-  const base = commissionBase(rows, basisFromValue(basisValue), subcategoryLabel);
-  const fee = rate !== null && !Number.isNaN(rate) ? commissionAmount(base, rate) : null;
+  const { base, fee, error } = commissionCalc(rows, basisFromValue(basisValue), rate, subcategoryLabel);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -50,7 +48,7 @@ export function CommissionPanel({
 
   return (
     <SidePanel title="수수료 계산" onClose={onClose} returnFocus={false}>
-      <PanelForm id="commission-calc" label="금액 채우기" intent="edit" onSubmit={handleSubmit} blockedReason={rate === null ? RATE_EMPTY : undefined} dirtyFields={[]}>
+      <PanelForm id="commission-calc" label="금액 채우기" intent="edit" onSubmit={handleSubmit} blockedReason={rate === null ? RATE_EMPTY : (error ?? undefined)} dirtyFields={[]}>
         <TextField
           id="commission-rate"
           label="율(%)"
@@ -77,7 +75,7 @@ export function CommissionPanel({
           />
         </Form.Field>
         <p className={styles.commissionResult}>
-          {base === 0 ? (
+          {base === null ? null : base === 0 ? (
             <>
               기준 합 <strong>0</strong> · 기준 바꾸기
             </>

@@ -57,6 +57,9 @@ function commitMode(repoDir: string, mode: string): string {
   return headSha(repoDir);
 }
 
+// 파이프 버퍼(64KB)를 넘겨, 먼저 끝나는 뒤 명령이 앞 명령을 Broken pipe로 실패시키는 크기.
+const LONG_LIST = "projects/p/other\n".repeat(20_000);
+
 interface DeployResult {
   status: number | null;
   stdout: string;
@@ -412,6 +415,47 @@ describe("deploy.sh — 거부·실패 경로", () => {
     // 조용히 넘어가지 않고 stderr에 남는 것이 계약이다.
     expect(r.stderr).toContain("rolling back to the previous deployment");
     expect(r.stderr).toContain("rollback FAILED");
+  });
+
+  it("health가 200이어도 본문이 ok:true가 아니면 SmokeFailed다", () => {
+    const r = deploy(repoDir, ["--env", "staging", "--project", "test-proj"], {
+      state: { "service-exists": true, "image-exists": true, "health-body": '{"ok":false}' },
+    });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("SmokeFailed: /api/health did not return ok:true");
+  });
+
+  it("health 본문이 길어도 ok:true면 정상으로 보고 롤백하지 않는다", () => {
+    const r = deploy(repoDir, ["--env", "staging", "--project", "test-proj"], {
+      state: { "service-exists": true, "image-exists": true, "health-body": `{"ok":true}\n${LONG_LIST}` },
+    });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stderr).not.toContain("rolling back");
+  });
+
+  it("사용자 목록이 길어도 이미 있는 IAM DB 사용자를 다시 만들지 않는다", () => {
+    const r = deploy(repoDir, ["--env", "staging", "--project", "test-proj"], {
+      state: { "iam-user-created": `plant8-staging-runtime@test-proj.iam\n${LONG_LIST}` },
+    });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.log).toContain("sql users list");
+    expect(r.log).not.toContain("sql users create plant8-staging-runtime@test-proj.iam");
+  });
+
+  it("VPC 피어링이 없으면 부트스트랩을 안내하고 멈춘다", () => {
+    const r = deploy(repoDir, ["--env", "staging", "--project", "test-proj"], {
+      state: { "no-vpc-peering": true },
+    });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("private services access missing");
+  });
+
+  it("같은 이름의 알림 채널이 여럿이어도 새로 만들지 않고 배포를 마친다", () => {
+    const r = deploy(repoDir, ["--env", "staging", "--project", "test-proj"], {
+      state: { "channel-name": `projects/p/notificationChannels/1\n${LONG_LIST}` },
+    });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.log).not.toContain("beta monitoring channels create");
   });
 
   it("sign-in이 403이면 origin 불일치로 SmokeFailed하고 BETTER_AUTH_URL을 stderr에 남긴다", () => {

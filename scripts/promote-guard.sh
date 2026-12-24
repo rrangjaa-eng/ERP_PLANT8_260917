@@ -67,7 +67,7 @@ SVC="$(svc_name staging)"
 # 1) 스테이징이 100% 트래픽을 주고 있는 리비전. 폐기된 카나리 시도가 남긴
 #    태그 전용 항목(percent 없음)이 traffic[]에 섞여 있어 select가 필요하다.
 REV="$(gcloud run services describe "$SVC" --region "$REGION" --project "$PROJECT" --format=json \
-  | jq -r '.status.traffic[]? | select(.percent == 100) | .revisionName' | head -n1)"
+  | jq -r '.status.traffic[]? | select(.percent == 100) | .revisionName' | awk 'NR<=1')"
 if [ -z "$REV" ] || [ "$REV" = "null" ]; then
   echo "staging is not serving any revision at 100% — deploy staging first (D-05)" >&2
   exit 1
@@ -76,7 +76,7 @@ fi
 # 2) 그 리비전이 실제로 들고 있는 배포 SHA. 이미지 문자열이 아니라 환경변수다.
 REVISION_JSON="$(gcloud run revisions describe "$REV" --region "$REGION" --project "$PROJECT" --format=json)"
 STAGING_SHA="$(printf '%s' "$REVISION_JSON" \
-  | jq -r '.spec.containers[0].env[]? | select(.name == "APP_GIT_SHA") | .value' | head -n1)"
+  | jq -r '.spec.containers[0].env[]? | select(.name == "APP_GIT_SHA") | .value' | awk 'NR<=1')"
 if [ -z "$STAGING_SHA" ] || [ "$STAGING_SHA" = "null" ]; then
   echo "staging revision $REV has no APP_GIT_SHA env var — it predates deploy.sh setting it; redeploy staging (D-05)" >&2
   exit 1

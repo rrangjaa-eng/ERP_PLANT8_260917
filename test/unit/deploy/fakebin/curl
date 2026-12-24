@@ -19,6 +19,10 @@ case "$ARGS" in
       echo "fake curl: health 503" >&2
       exit 22
     fi
+    if state_file health-body; then
+      state_val health-body
+      exit   # 진짜 curl처럼 쓰기 실패를 종료 코드로 알린다
+    fi
     echo '{"ok":true}'
     exit 0
     ;;

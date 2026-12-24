@@ -84,7 +84,7 @@ gcloud services enable \
 # WIF 프로바이더 생성 전에 조직 정책이 외부 IdP를 막는지 확인한다 — 막혀 있으면
 # 어떤 identity 리소스도 만들지 않고 즉시 멈춘다.
 WIF_POLICY_OUTPUT="$(gcloud org-policies describe iam.workloadIdentityPoolProviders --project="$PROJECT" --effective 2>/dev/null || true)"
-if printf '%s' "$WIF_POLICY_OUTPUT" | grep -q 'deniedValues'; then
+if grep -q 'deniedValues' <<<"$WIF_POLICY_OUTPUT"; then
   echo "org policy iam.workloadIdentityPoolProviders blocks GitHub OIDC — ask the GCP org admin (예외 요청 목록에 추가)" >&2
   exit 1
 fi
@@ -208,7 +208,7 @@ if ! gcloud compute addresses describe "$VPC_RANGE" --global --project="$PROJECT
 fi
 
 EXISTING_PEERING="$(gcloud services vpc-peerings list --network="$NETWORK" --service=servicenetworking.googleapis.com --project="$PROJECT" 2>/dev/null || true)"
-if ! printf '%s\n' "$EXISTING_PEERING" | grep -qF "$VPC_RANGE"; then
+if ! grep -qF "$VPC_RANGE" <<<"$EXISTING_PEERING"; then
   gcloud services vpc-peerings connect --service=servicenetworking.googleapis.com \
     --ranges="$VPC_RANGE" --network="$NETWORK" --project="$PROJECT"
 fi

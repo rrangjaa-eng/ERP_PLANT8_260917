@@ -225,7 +225,7 @@ cleanup_temp() {
       CLEANUP_RESULT=unknown
       return 1
     fi
-    if ! printf '%s\n' "$listed" | grep -qxF "$TEMP"; then
+    if ! grep -qxF "$TEMP" <<<"$listed"; then
       CLEANUP_RESULT=absent
       return 0
     fi
@@ -322,7 +322,7 @@ cmd_rehearse() {
   iam_user="$(runtime_sa "$ENV_SHORT")@${PROJECT}.iam"
   users="$(gc 0 sql users list --instance="$TEMP" --project="$PROJECT" --format='value(name)')" ||
     fail "임시 인스턴스 사용자 목록을 읽지 못했습니다."
-  if ! printf '%s\n' "$users" | grep -qxF "$iam_user"; then
+  if ! grep -qxF "$iam_user" <<<"$users"; then
     gc 0 sql users create "$iam_user" --instance="$TEMP" --project="$PROJECT" --type=cloud_iam_service_account ||
       fail "임시 인스턴스에 IAM 사용자를 만들지 못했습니다."
   fi
@@ -483,7 +483,7 @@ cmd_finalize() {
       fi
       if [ -n "$rec_exec" ] &&
         line="$(poll_logs 0 "$rec_exec" "^stored_outcome=(success|restore|verify|cleanup) run_key=${RUN_KEY}\$")"; then
-        stored="$(printf '%s\n' "$line" | head -n 1 | sed -E 's/^stored_outcome=([a-z]+) .*/\1/')"
+        stored="$(printf '%s\n' "$line" | awk 'NR<=1' | sed -E 's/^stored_outcome=([a-z]+) .*/\1/')"
         record_note="이미 기록된 실행입니다."
       fi
     else

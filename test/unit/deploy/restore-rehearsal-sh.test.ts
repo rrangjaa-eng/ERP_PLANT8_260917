@@ -221,6 +221,18 @@ function assertInvariants(ctx: Ctx, opts: { allowRecordRetry?: boolean } = {}): 
 }
 
 describe("restore-rehearsal.sh 행복 경로(트레이서)", { timeout: 60_000 }, () => {
+  it("rehearse — 사용자 목록이 길어도 복원이 가져온 IAM 사용자를 다시 만들지 않는다", () => {
+    const ctx = makeCtx();
+    writeFileSync(
+      join(ctx.stateDir, "db-users"),
+      `plant8-staging-runtime@${PROJECT}.iam\n${"other@example.test\n".repeat(20_000)}`,
+    );
+    const result = run(ctx, ["rehearse"]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(labels(ctx)).toContain("users-list");
+    expect(labels(ctx)).not.toContain("users-create");
+  });
+
   it("rehearse — 기준선 이미지 → 고아 점검 → 백업 → 생성 → 복원 → verify → EXIT 정리(async 삭제 · operations wait) 순서, record 없음", () => {
     const ctx = makeCtx();
     const result = run(ctx, ["rehearse"]);

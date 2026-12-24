@@ -6,6 +6,7 @@
 #   execs/<실행>.image      그 Job 실행이 실제로 쓴 이미지 참조
 #   execs/<실행>.logs       그 Job 실행의 로그 줄
 #   job-image               지금 Job 이미지 참조(없으면 기본값)
+#   db-users                임시 인스턴스의 DB 사용자 목록(없으면 빈 목록)
 #   record-<실행 키>        record가 저장한 결과(04.4-01 run_key UNIQUE 흉내)
 # 로그 줄 머리: 가짜 timeout 밖에서 불리면 "UNBOUNDED ", $FAKE_CLOCK_FILE이 있으면 "@<가짜 시각> ".
 # 처리하지 않는 호출은 종료 코드 1(기존 fakebin 규약).
@@ -244,6 +245,7 @@ case "$ARGS" in
 
   "sql users list "*)
     fail_if users
+    [ ! -f "$STATE/db-users" ] || cat "$STATE/db-users"
     ;;
 
   "sql users create "*)

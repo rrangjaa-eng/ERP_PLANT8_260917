@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 DIRS=".claude/commands .claude/agents .claude/gsd-core"
-PREFIX="$({ grep -rhoE '@(/|[A-Za-z]:/)[^ ]*\.claude/gsd-core/' $DIRS 2>/dev/null || true; } | head -1 \
+PREFIX="$({ grep -rhoE '@(/|[A-Za-z]:/)[^ ]*\.claude/gsd-core/' $DIRS 2>/dev/null || true; } | awk 'NR<=1' \
   | sed -E 's#^@##; s#\.claude/gsd-core/$##')"
 
 if [ -z "$PREFIX" ]; then

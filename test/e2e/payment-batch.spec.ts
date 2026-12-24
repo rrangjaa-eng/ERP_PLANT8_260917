@@ -415,7 +415,13 @@ test.describe("지급 대상 · 일괄 지급 마감 (06-15 Task 3)", () => {
     });
     release();
     await (await secondSum).finished();
-    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    // 첫 합계만 반영된 동안 표 합계는 흐린 글자다 — 둘째 합계가 반영돼야 본문 색이 된다.
+    const totals = page.getByRole("region", { name: "합계" });
+    const amount = totals.getByText("고른 1건 · 이체액", { exact: true }).locator("xpath=following-sibling::span[1]");
+    await expect(amount).toHaveText(/\d/);
+    const faint = await tokenAsColor(page, "--text-faint");
+    await expect.poll(() => colorOf(amount)).not.toBe(faint);
+    await expect(dialog.getByText(/2건 · 이체액 합계 -?[\d,]+/)).toBeVisible();
 
     await dialog.getByRole("button", { name: /^지급 완료 2건/ }).click();
     await expect(dialog).toBeHidden();
@@ -425,6 +431,66 @@ test.describe("지급 대상 · 일괄 지급 마감 (06-15 Task 3)", () => {
     await expect(rowB).toHaveCount(1);
     const reasonLine = rowB.locator("xpath=following-sibling::tr[1]").locator('p[id$="-select-blocked"]');
     await expect(reasonLine).toHaveText(/^이미 지급됨 · .+ · \d{2}:\d{2} · 새로 고침$/);
+    await page.context().close();
+  });
+
+  test("막힌 행 — 모달 합계가 늦게 실패해도 다시 시도는 연 순간 두 건으로 묻고 확정 버튼이 켜져 1건 처리 · 1건 막힘", async ({ browser, baseURL }) => {
+    const fx = await setupExpenseE2E();
+    const a = await approvedTarget(fx, "tracer");
+    const b = await approvedTarget(fx, "hold");
+    const payer = await makeTeamPayer(fx);
+    const other = await makeTeamPayer(fx);
+    const page = await loginPage(browser, baseURL, payer, { width: 1280, height: 900 });
+
+    await page.goto(payTargetsUrl(fx.teamId));
+    const rowA = rowOf(page, fx.lines.tracer.itemName);
+    const rowB = rowOf(page, fx.lines.hold.itemName);
+    await waitForHydration(rowA.getByRole("checkbox"));
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held = 0;
+    const cut = async (route: import("@playwright/test").Route) => {
+      if (route.request().method() !== "POST" || !route.request().headers()["next-action"]) return route.fallback();
+      held += 1;
+      await released;
+      await route.abort();
+    };
+    await page.route("**/*", cut);
+    await rowA.getByRole("checkbox").check();
+    await rowB.getByRole("checkbox").check();
+    await page.getByRole("button", { name: /^지급 완료 2/ }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByLabel("지급일")).toHaveValue(seoulToday());
+    await expect.poll(() => held).toBeGreaterThan(0);
+
+    const targetB = (await listAllPaymentTargets(other.viewer, {})).find((target) => target.row.id === b);
+    if (!targetB || targetB.payableKrw === null) throw new Error("b 지급 대상 없음");
+    const first = await completePaymentsBatch(other.viewer, {
+      payDate: seoulToday(),
+      rows: [{ expenseId: b, expenseVersion: targetB.row.version, expectedPayableKrw: targetB.payableKrw }],
+    });
+    expect(first.processed).toBe(1);
+    release();
+    const confirm = dialog.getByRole("button", { name: /^지급 완료 2건/ });
+    await expect(confirm).toHaveAccessibleDescription("합계를 받지 못함");
+    await expect(confirm).toHaveAttribute("aria-disabled", "true");
+
+    await page.unroute("**/*", cut);
+    const retried = page.waitForRequest(
+      (request) => request.method() === "POST" && Boolean(request.headers()["next-action"]) && (request.postData() ?? "").includes('"seq"'),
+    );
+    await dialog.getByRole("button", { name: "다시 시도" }).click();
+    const body = (await retried).postData() ?? "";
+    expect(body).toContain(a);
+    expect(body).toContain(b);
+    // 다시 받은 합계가 표에서 b를 빼 합계 번호가 오른 뒤에도 모달 버튼은 켜져 있다.
+    await expect(page.locator("p").filter({ hasText: "고른 1건 · 이체액" })).toBeVisible();
+    await expect(confirm).not.toHaveAttribute("aria-disabled", "true");
+    await confirm.click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('p[aria-live="polite"]').filter({ hasText: "지급 완료" })).toHaveText(/^\d{2}:\d{2} 지급 완료 1건 · 막힘 1건$/);
     await page.context().close();
   });
 

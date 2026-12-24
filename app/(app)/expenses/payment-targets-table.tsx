@@ -43,6 +43,7 @@ import {
   editTransfer,
   firstOffPageIssue,
   nextSumSeq,
+  mergeOffPage,
   offPageSnapshotRows,
   otherPageCount,
   readStoredSelection,
@@ -457,7 +458,7 @@ export function PaymentTargetsScreen(props: PaymentTargetsScreenProps) {
   // 처리 응답마다 1 — 합을 다시 불러 지금 쪽 밖에 남은 선택의 version · 지급 총액을 새 응답 값으로 바꾼다.
   const [batchTick, setBatchTick] = useState(0);
   // 지금 쪽 밖 행의 마지막 서버 상태(합 응답 rowStates) — 고를 수 있음 · version · 지급 총액.
-  const [offPage, setOffPage] = useState<ReadonlyMap<string, SelectedTransferSum["rowStates"][number]>>(new Map());
+  const [offPage, setOffPage] = useState<ReadonlyMap<string, SelectedTransferSum["rowStates"][number] & { seq: number }>>(new Map());
 
   // 제자리 증빙 확인(DR-4) — 연 행(id · 연 순간 행 version)과 확인 응답으로 덮을 행 값.
   const [evidenceTarget, setEvidenceTarget] = useState<{ id: string; version: number } | null>(null);
@@ -537,6 +538,17 @@ export function PaymentTargetsScreen(props: PaymentTargetsScreenProps) {
     seqRef.current = seq;
   });
 
+  // 같은 번호 요청이 둘이면 늦은 실패가 이미 받은 합을 지우지 않는다.
+  function failDialogSum() {
+    setDialogSum((current) => (current !== null && current !== "failed" ? current : "failed"));
+  }
+
+  // 닫은 뒤 늦게 온 응답은 모달 상태를 건드리지 않는다.
+  function closeDialog() {
+    dialogSeqRef.current = null;
+    setDialogOpen(false);
+  }
+
   function requestSum(forSeq: number, requestRows: { id: string; transferKrw?: number }[], sumDate: string | null) {
     if (forSeq === seqRef.current) setSumFailedSeq(null);
     sumSelectedTransfersAction({ seq: forSeq, rows: requestRows, ...(sumDate ? { payDate: sumDate } : {}) }).then(
@@ -544,18 +556,19 @@ export function PaymentTargetsScreen(props: PaymentTargetsScreenProps) {
         const data = result?.data?.seq === forSeq ? result.data : null;
         const states = data?.rowStates.flatMap((state) => (state.id ? [[state.id, state] as const] : [])) ?? [];
         if (forSeq === dialogSeqRef.current) {
-          setDialogSum(data ?? "failed");
-          // 늦은 응답이어도 모달이 보낼 지금 쪽 밖 행은 알아야 한다 — 더 새 값이 있으면 그것을 남긴다.
-          setOffPage((current) => new Map([...states, ...current]));
+          if (data) setDialogSum(data);
+          else failDialogSum();
+          // 늦은 응답이어도 모달이 보낼 지금 쪽 밖 행은 알아야 한다.
+          setOffPage((current) => mergeOffPage(current, states, forSeq));
         }
-        // 응답 번호가 지금 합계 번호가 아니면 버린다(늦게 온 옛 합).
+        // 늦게 온 옛 합이면 아래의 표 합계 · 실패 · 되살리기는 건너뛴다(모달 번호와 같으면 위에서 이미 썼다).
         if (forSeq !== seqRef.current) return;
         if (!data) {
           setSumFailedSeq(forSeq);
           return;
         }
         setSum(data);
-        setOffPage((current) => new Map([...current, ...states]));
+        setOffPage((current) => mergeOffPage(current, states, forSeq));
         // 되살리기 — 이 합에 물은 id 중 서버가 지금 고를 수 없다고 한 행(처리됨 · 막힘 · 범위 밖 · 응답에 없음)의 선택 · 편집은 버린다.
         // 묻지 않은 id(요청 뒤에 고른 행 · 고르지 않은 편집)는 그대로 둔다 — 다음 합이 판정한다.
         const asked = new Set(requestRows.map((row) => row.id));
@@ -569,7 +582,7 @@ export function PaymentTargetsScreen(props: PaymentTargetsScreenProps) {
         });
       },
       () => {
-        if (forSeq === dialogSeqRef.current) setDialogSum("failed");
+        if (forSeq === dialogSeqRef.current) failDialogSum();
         if (forSeq === seqRef.current) setSumFailedSeq(forSeq);
       },
     );
@@ -716,7 +729,7 @@ export function PaymentTargetsScreen(props: PaymentTargetsScreenProps) {
     setResult({ time: data.time, processed: data.processed, blocked: data.blocked.length });
     // DR-6 — 모달이 닫힌 뒤 포커스: 첫 막힌 행 체크박스(aria-disabled여도), 막힌 행이 없으면 1차 버튼.
     focusAfterCloseRef.current = nextRows.find((row) => nextBlocked.has(row.id))?.id ?? "primary";
-    setDialogOpen(false);
+    closeDialog();
     router.refresh();
   }
 
@@ -801,7 +814,7 @@ export function PaymentTargetsScreen(props: PaymentTargetsScreenProps) {
     if (isExecuting) return;
     // 모달을 연 뒤 온 합 응답으로 지금 쪽 밖 행의 지급 총액을 알게 된 때도 칸 오류면 그 쪽으로(검토 M-1).
     if (goToOffPageIssue({ selectedIds: snapshot.ids, edits: snapshot.edits })) {
-      setDialogOpen(false);
+      closeDialog();
       return;
     }
     // 지금 쪽 밖의 고른 행은 마지막 합 응답(rowStates)이 지금 고를 수 있다고 한 행만, 그 응답의 version · 지급 총액으로 보낸다
@@ -1506,7 +1519,7 @@ export function PaymentTargetsScreen(props: PaymentTargetsScreenProps) {
           open={dialogOpen}
           onClose={() => {
             if (isExecuting) return;
-            setDialogOpen(false);
+            closeDialog();
             subtotalTicketRef.current += 1;
             setSubtotalLines([]);
             focusAfterClose();

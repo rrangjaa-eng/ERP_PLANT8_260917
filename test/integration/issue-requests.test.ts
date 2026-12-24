@@ -16,6 +16,7 @@ import { SaveRejectedError } from "@/domain/quotes/lines";
 import { ForbiddenError, listRevenue } from "@/domain/revenue";
 import { getSettingValue as realGetSettingValue } from "@/domain/settings/registry";
 import { TAX_VAT_RATE } from "@/domain/settings/keys";
+import { KRW_RANGE_MESSAGE } from "@/domain/money";
 import { UserFacingError } from "@/lib/actions/user-facing-error";
 import { insertRole } from "@/repositories/roles";
 import { insertIssueRequest } from "@/repositories/revenue-issue-requests";
@@ -940,5 +941,43 @@ describe("열린 발행 요청 요약 (summarizeOpenIssueRequests — SP-4 링�
 
     expect(summary).toEqual({ count: 2, earliestDesiredDate: "2026-09-30" });
     expect(summary).not.toHaveProperty("supplyKrw");
+  });
+});
+
+describe("발행 요청 — 부가세 포함 합계가 금액 칸 범위 밖", () => {
+  const RANGE_BLOCKED = `계산 불가 · ${KRW_RANGE_MESSAGE}`;
+
+  it("프로젝트 표(listProjectIssueRequests)는 던지지 않고 큰 건만 막힘 · 작은 건 값 그대로 · 발행액을 못 보는 사람에게는 막힘 글자도 없다", async () => {
+    const { project, pm } = await setupProject();
+    const big = requestRow({ amount: 950_000_000_000 });
+    const small = requestRow({ amount: 1_000_000 });
+    await saveProjectLedger(pm, project.id, { seenStatus: "bidding", issueRequests: [big, small] });
+    const reader = await createRoleViewer({ write: false, issuedAmount: false });
+
+    const dtos = await listProjectIssueRequests(pm, project.id);
+    const hidden = await listProjectIssueRequests(reader, project.id);
+
+    expect(dtos.find((dto) => dto.id === big.id)).toMatchObject({ amountKrw: 950_000_000_000, vatKrw: null, totalKrw: null, vatBlockedReason: RANGE_BLOCKED });
+    expect(dtos.find((dto) => dto.id === small.id)).toMatchObject({ amountKrw: 1_000_000, vatKrw: 100_000, totalKrw: 1_100_000, vatBlockedReason: null });
+    expect(hidden).toHaveLength(2);
+    for (const dto of hidden) for (const key of ["amountKrw", "vatKrw", "totalKrw", "vatBlockedReason"]) expect(Object.keys(dto)).not.toContain(key);
+  });
+
+  it("발행 요청 목록(listIssueRequests)은 던지지 않고 큰 건만 막힘 · 발행액을 못 보는 사람에게는 막힘 글자도 없다", async () => {
+    const viewer = await createBoardViewer({ revenueView: true, issuedAmount: true });
+    const project = await boardProject(viewer);
+    const big = await seedBoardRequest(project.id, viewer.id, { desiredIssueDate: "2026-10-14", amount: 950_000_000_000 });
+    const small = await seedBoardRequest(project.id, viewer.id, { desiredIssueDate: "2026-10-15", amount: 1_000_000 });
+    const hiddenViewer = await createBoardViewer({ revenueView: true, issuedAmount: false });
+    const hiddenProject = await boardProject(hiddenViewer);
+    await seedBoardRequest(hiddenProject.id, hiddenViewer.id, { desiredIssueDate: "2026-10-14", amount: 950_000_000_000 });
+
+    const list = await listIssueRequests(viewer, {}, { today: TODAY });
+    const hidden = await listIssueRequests(hiddenViewer, {}, { today: TODAY });
+
+    expect(list.rows.find((row) => row.id === big)).toMatchObject({ vatKrw: null, totalKrw: null, vatBlockedReason: RANGE_BLOCKED });
+    expect(list.rows.find((row) => row.id === small)).toMatchObject({ vatKrw: 100_000, totalKrw: 1_100_000, vatBlockedReason: null });
+    expect(hidden.rows.map((row) => row.id)).toEqual(expect.arrayContaining([big, small]));
+    for (const row of hidden.rows) for (const key of ["amountKrw", "vatKrw", "totalKrw", "vatBlockedReason"]) expect(Object.keys(row)).not.toContain(key);
   });
 });

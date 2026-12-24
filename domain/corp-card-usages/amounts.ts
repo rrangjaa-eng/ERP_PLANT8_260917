@@ -1,4 +1,4 @@
-import { diffKrw, grossFromTotal, remainingForInstallments, round, sumKrw, toKrw, type Money, type MoneyInput } from "@/domain/money";
+import { diffKrw, fractionKrw, grossFromTotal, rateToBp, remainingForInstallments, sumKrw, toKrw, type Money, type MoneyInput } from "@/domain/money";
 import type { TaxRates } from "@/domain/money/tax";
 import type { TaxRule } from "@/domain/code-tables/tax-rule";
 
@@ -22,7 +22,7 @@ export function splitCardTotal(total: CardTotal, rates: TaxRates): CardSplit {
   const unit = rates.vatUnit;
   const method = total.rule.roundingMethod ?? "round";
   const supplyKrw = grossFromTotal(totalKrw, rates.vatRate, unit, method);
-  const recomputedVatKrw = round(supplyKrw * rates.vatRate, unit, method);
+  const recomputedVatKrw = fractionKrw(BigInt(supplyKrw) * BigInt(rateToBp(rates.vatRate)), BigInt(10_000), unit, method);
   return {
     totalKrw,
     supplyKrw,

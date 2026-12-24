@@ -10,7 +10,7 @@ import { Table } from "@/ui/table/Table";
 import type { CellIssue, TableColumn } from "@/ui/table/types";
 import { formatKrw } from "@/lib/format-number";
 import { kstToday } from "@/lib/kst-date";
-import { AmountInput, NumberGroups } from "./revenue-section";
+import { AmountInput, NumberGroups, ReasonText } from "./revenue-section";
 import { issueRequestStatusWord } from "./issue-request-word";
 import styles from "./project-detail.module.css";
 
@@ -29,8 +29,10 @@ export type IssueRequestDraft = {
   /** 06-21(O-12) — 확인 모달로 취소한 저장된 줄. 상태 칸은 `취소`이고 `일괄 저장` 때 `cancel: true`로 간다(04 줄 삭제와 같은 흐름). */
   cancel?: true;
   /** 서버 값(저장 전 편집한 줄에는 낡은 값이라 2행을 그리지 않는다). */
-  vatKrw?: number;
-  totalKrw?: number;
+  vatKrw?: number | null;
+  totalKrw?: number | null;
+  /** 부가세 · 합계를 셈할 수 없을 때 그 자리의 글자(서버 값). */
+  vatBlockedReason?: string | null;
   issuedEntryDate?: string | null;
   issuedAmountKrw?: number | null;
   /** 저장 거부 봉투에서 이 줄로 떼어 낸 칸 오류(열 키 → 이유). */
@@ -64,6 +66,7 @@ export function issueRequestDraftsFromDto(rows: IssueRequestDto[]): IssueRequest
             dirty: false,
             vatKrw: row.vatKrw,
             totalKrw: row.totalKrw,
+            vatBlockedReason: row.vatBlockedReason,
             issuedEntryDate: row.issuedEntryDate,
             issuedAmountKrw: row.issuedAmountKrw,
           },
@@ -223,7 +226,9 @@ export function IssueRequestTable({
               ),
             // 부가세 · 합계는 서버 값이다 — 저장 전 편집한 줄에는 낡은 값이라 그리지 않는다.
             secondaryLine: (row: IssueRequestDraft) =>
-              !row.dirty && row.vatKrw !== undefined && row.totalKrw !== undefined ? (
+              row.dirty ? null : row.vatBlockedReason ? (
+                <ReasonText text={row.vatBlockedReason} className={styles.pcSecondary} />
+              ) : typeof row.vatKrw === "number" && typeof row.totalKrw === "number" ? (
                 <NumberGroups groups={[`부가세 ${formatKrw(row.vatKrw)}`, `합계 ${formatKrw(row.totalKrw)}`]} className={styles.pcSecondary} />
               ) : null,
           },

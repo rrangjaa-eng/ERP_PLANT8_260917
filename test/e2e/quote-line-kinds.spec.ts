@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
 import { test, expect, type Locator, type Page, type Request } from "@/test/e2e/helpers/test";
 import { waitForCardUsageSection } from "./fixtures";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { codeItems, projects, quoteLines } from "@/db/schema";
+import { codeItems, projects, quoteLines, quoteRevisions } from "@/db/schema";
 import { createProject } from "@/domain/projects";
 import { getCurrentQuoteRevision, saveQuoteLines } from "@/domain/quotes/lines";
 import { setCustomerApproval } from "@/domain/quotes/revisions";
@@ -18,6 +18,7 @@ import { insertVendor } from "@/repositories/vendors";
 import { insertTempRole } from "./temp-roles";
 import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { addDays, kstToday } from "@/lib/kst-date";
+import { KRW_RANGE_MESSAGE } from "@/domain/money";
 
 import { measureLocator } from "./helpers/measure";
 // 04-23(D-83 · D-48 · D-93 · UI-SPEC rev 5 S4) — 줄 종류(조정 · 견적 외 비용)의 화면. 서버 규칙은 04-13.
@@ -600,6 +601,15 @@ test.describe("수수료 줄 (07.2-06, D-7222)", () => {
 
 // 07.2-06 PU3(D-7223 · UI-SPEC S5) — 「계산」 옆 패널: 율 · 기준 → 기준 합 · 수수료 → 금액 채우기(율은 저장하지 않는다).
 test.describe("수수료 계산 패널 (07.2-06, D-7223)", () => {
+  // 견적 합 1.2조(금액 칸 상한 밖) 프로젝트는 범위 막힘 테스트에만 필요하다 — 남기면 같은 DB를 쓰는 다른 화면 스펙(mobile-320 /pnl 폰 목록)에
+  // 13자리 수익금이 서서 문서가 넘친다. 끝나면(실패해도) 그 견적 줄을 지운다.
+  const overCapProjects: string[] = [];
+  test.afterEach(async () => {
+    for (const projectId of overCapProjects.splice(0)) {
+      await db.delete(quoteLines).where(inArray(quoteLines.revisionId, db.select({ id: quoteRevisions.id }).from(quoteRevisions).where(eq(quoteRevisions.projectId, projectId))));
+    }
+  });
+
   // 샘플(시트1 H116-H118) 꼴 — Venue 합 10,000,000(2 × 1,000,000 × 3일 + 4,000,000) · Agency 5,000,000.
   const SAMPLE_LINES: SeedLine[] = [
     { itemName: "계산 Venue 대관", unitPrice: 1_000_000, execution: 0, majorCategory: "Venue", quantity: 2, days: 3 },
@@ -670,6 +680,62 @@ test.describe("수수료 계산 패널 (07.2-06, D-7223)", () => {
     const unitPriceCell = row.locator("> td").nth(COL.unitPrice);
     await expect(unitPriceCell).toHaveText("0");
     await expect(unitPriceCell).toBeFocused();
+  });
+
+  test("수수료 패널 범위 밖이면 막힘 한 줄 · 채우기 막힘", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    // 저장된 줄 — 견적가 합 1,200,000,000,000 × 율 100은 금액 칸 범위 밖이다.
+    const savedLines: SeedLine[] = [
+      { itemName: "범위 큰 줄 하나", unitPrice: 600_000_000_000, execution: 0 },
+      { itemName: "범위 큰 줄 둘", unitPrice: 600_000_000_000, execution: 0 },
+      { itemName: "Venue Commission", unitPrice: 0, execution: 0, lineKind: "commission" },
+    ];
+    overCapProjects.push((await openProject(page, { as: "pm", status: "in_progress", endDate: addDays(TODAY, 10), lines: savedLines })).id);
+    await commissionRow(page).getByRole("button", { name: "계산", exact: true }).click();
+    let panel = page.getByRole("dialog", { name: "수수료 계산" });
+    await panel.getByRole("textbox", { name: "율(%)" }).fill("100");
+    await expect(panel.getByText(KRW_RANGE_MESSAGE)).toBeVisible();
+    await expect(panel.getByRole("button", { name: /금액 채우기/ })).toHaveAttribute("aria-disabled", "true");
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByRole("table", { name: "견적 줄" }).or(page.getByRole("grid", { name: "견적 줄" }))).toBeVisible();
+
+    // 저장 전 편집 줄 — 수량 1 → 2(저장하지 않음) × 단가 999,999,999,999.
+    const editedLines: SeedLine[] = [
+      { itemName: "편집 큰 줄", unitPrice: 999_999_999_999, execution: 0 },
+      { itemName: "Venue Commission", unitPrice: 0, execution: 0, lineKind: "commission" },
+    ];
+    await openProject(page, { as: "pm", status: "in_progress", endDate: addDays(TODAY, 10), lines: editedLines });
+    const quantityCell = dataRows(page).filter({ hasText: "편집 큰 줄" }).locator("> td").nth(COL.quantity);
+    await focusGridCell(quantityCell);
+    await pasteIntoFocusedCell(page, "2");
+    await expect(quantityCell).toHaveText("2");
+    await commissionRow(page).getByRole("button", { name: "계산", exact: true }).click();
+    panel = page.getByRole("dialog", { name: "수수료 계산" });
+    await panel.getByRole("textbox", { name: "율(%)" }).fill("5");
+    await expect(panel.getByText(KRW_RANGE_MESSAGE)).toBeVisible();
+    await expect(panel.getByRole("button", { name: /금액 채우기/ })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  test("수수료 율 값 바꾸면 결과 바뀜", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openProject(page, { as: "pm", status: "in_progress", endDate: addDays(TODAY, 10), lines: SAMPLE_LINES });
+    // 기준 「전체」 = 2 × 1,000,000 × 3일 + 4,000,000 + 5,000,000 = 15,000,000 — 수수료는 기준 × 율 ÷ 100으로 따로 센다.
+    const base = 2 * 1_000_000 * 3 + 4_000_000 + 5_000_000;
+    for (const ratePercent of [5, 10]) {
+      await commissionRow(page).getByRole("button", { name: "계산", exact: true }).click();
+      const panel = page.getByRole("dialog", { name: "수수료 계산" });
+      await panel.getByRole("textbox", { name: "율(%)" }).fill(String(ratePercent));
+      await panel.getByRole("button", { name: /금액 채우기/ }).click();
+      await expect(panel).toHaveCount(0);
+      const saved = waitForSaveResponse(page);
+      await page.keyboard.press("Control+s");
+      await saved;
+      await expect(page.locator("tfoot").getByText(/저장됨/)).toBeVisible();
+      await page.reload();
+      const expected = (base * ratePercent) / 100;
+      await expect(commissionRow(page).locator("> td").nth(COL.unitPrice)).toHaveText(expected.toLocaleString("en-US"));
+    }
   });
 
   // DC-5(조건부) 판정 — 새 열 셋 · 수수료 줄 · 행동 열이 선 견적 표가 1280(레일 기본) · 1024 · 768에서 표 본문 폭을 넘지 않고 문서도 가로로 넘치지 않는다.

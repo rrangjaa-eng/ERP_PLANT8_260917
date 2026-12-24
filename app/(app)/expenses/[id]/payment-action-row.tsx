@@ -39,6 +39,7 @@ import {
   type RequestedPayment,
 } from "./payment-section";
 import { CORRECTED_SUPPLY_ID, correctedSupplyInput, EvidenceEditProvider, useEvidenceEdit, type DocSupply } from "./evidence-review-section";
+import { payBlockReason } from "./pay-block";
 import styles from "./expense.module.css";
 import listStyles from "../expenses.module.css";
 
@@ -207,7 +208,8 @@ export function PaymentActionRow() {
   // 버튼 = 실제 동작(SYSTEM §8) — 고침 칸 값이 지금 공급가와 다를 때만 `공급가액 고쳐 확인`.
   const confirmLabel = evidenceInput.corrected === undefined ? CONFIRM_SUPPLY_SAME : CONFIRM_SUPPLY_CORRECTED;
   // P3 증빙 없음 · 짝 아님 · 지급 총액 볼 권한 없음 — `지급 완료` 비활성 + 이유(block). 예정일 칸이 열려 2차로 내려도 같은 이유(서버 행).
-  const blockReason = serverBar?.blockReason ?? null;
+  // 서버 행 이유가 없으면 지급일 미리보기가 지급 총액을 셈하지 못한 까닭(세율 없음 · 금액 칸 범위 밖)으로 막는다.
+  const blockReason = payBlockReason({ server: serverBar?.blockReason ?? null, preview });
   // 06.5-11 W-2: 지급일 칸 오류(미래)가 서 있는 동안 1차는 일괄 대화상자의 blockedBy처럼 꺼진 모양 — 이유는 칸 아래 오류 줄 한 자리(aria-describedby), 날짜를 바꾸면 풀린다.
   const payDateBlocked = Boolean(fieldErrors.payDate);
   const paid = view.row?.row === "P6" && view.payDate !== undefined;
@@ -248,7 +250,8 @@ export function PaymentActionRow() {
 
   function pay() {
     if (!canPay || blockReason !== null || payDateBlocked || submittingRef.current || previewing || view.expenseId === undefined || view.version === undefined) return;
-    const expectedPayableKrw = preview.payableKrw ?? view.payableKrw ?? null;
+    // 미리보기가 셈하지 못한 지급일에 처음 조회한 지급 총액으로 대신 보내지 않는다.
+    const expectedPayableKrw = preview.payableKrw;
     if (expectedPayableKrw === null) return;
     const transferProblem = transferError(fields);
     const transferKrw = transferNumber(fields.transferRaw);

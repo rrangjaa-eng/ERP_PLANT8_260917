@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { createFixtureUser, uniqueBusinessNo, waitForCardUsageSection } from "./fixtures";
 import { loginPage, waitForHydration } from "./leave-org";
@@ -15,10 +16,10 @@ import { createAccount } from "@/domain/auth/accounts";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { quoteLines } from "@/db/schema";
+import { projects, quoteLines } from "@/db/schema";
 import { createRevisionFromCurrent } from "@/domain/quotes/revisions";
 import { approvedExpenseWithEvidence } from "@/test/integration/fixtures/payments";
-import { hitBox, login as loginAccount, pnlBlock, pnlProject, tapReach } from "./project-pnl-helpers";
+import { hitBox, login as loginAccount, makeViewer as makePnlViewer, pnlBlock, pnlProject, tapReach } from "./project-pnl-helpers";
 import { linkEvidenceRecord, makeEvidenceViewer } from "./pnl-evidence-helpers";
 import {
   PANEL_ROUTES,
@@ -377,6 +378,30 @@ test.describe("폭 320 — 어느 화면도 가로로 넘치지 않는다", () =
     );
     expect(amountCells.length).toBeGreaterThan(0);
     for (const cell of amountCells) expect.soft(cell.over, `근거 표 금액 칸 ${cell.text}`).toBeLessThanOrEqual(0);
+  });
+
+  // 13.1-01(사용자 결정 2026-12-24 「굳기 표시를 폰 접힌 줄로」) — 폰 P1 셋(프로젝트명 5em · 12자리 수익금 · 「실행가 추정」)의 최소 폭 합이
+  // 320의 쓸 수 있는 폭을 넘었다. 다른 스펙이 남긴 행에 기대지 않고 가장 넓은 행(수익금 999,999,999,999 · 굳기 실행가 추정)을 직접 만들어 잰다.
+  test("손익 목록 — 12자리 수익금 · 실행가 추정 행이 폭 320 · 375에서 넘치지 않고 굳기는 접힌 줄에 있다", async ({ page }) => {
+    test.setTimeout(90_000);
+    const tag = `P320${randomUUID().slice(0, 8)}`;
+    const { fx } = await pnlProject([{ itemName: "큰 수익 줄", unitPrice: 999_999_999_999, execution: 0 }]);
+    const name = `${tag} 큰 수익 프로젝트`;
+    await db.update(projects).set({ name }).where(eq(projects.id, fx.projectId));
+    await loginAccount(page, await makePnlViewer({ pnl: true }));
+    for (const width of [320, 375]) {
+      await page.setViewportSize({ width, height: 640 });
+      await expectNoOverflow(page, `/pnl?q=${tag}`);
+      const headers = await page.locator("main table thead th").evaluateAll((nodes) =>
+        nodes.filter((node) => getComputedStyle(node).display !== "none").map((node) => node.textContent),
+      );
+      expect.soft(headers, `${width} 폰 P1 머리글`).toEqual(["프로젝트명", "수익금"]);
+      const group = page.locator("main table tbody", { hasText: name });
+      await expect(group.locator("tr").first().locator("td").nth(4)).toHaveText("999,999,999,999");
+      const folded = group.locator("tr").nth(1);
+      await expect(folded).toBeVisible();
+      await expect(folded).toContainText("실행가 추정");
+    }
   });
 
   test("PM이 여는 프로젝트 등록·상세(견적 줄 포함)", async ({ page }) => {

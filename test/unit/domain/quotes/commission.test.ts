@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { commissionBase, commissionMajors, parseCommissionRate, type CommissionBaseRow } from "@/domain/quotes/commission";
-import { commissionAmount } from "@/domain/money";
+import { commissionBase, commissionCalc, commissionMajors, parseCommissionRate, type CommissionBaseRow } from "@/domain/quotes/commission";
+import { commissionAmount, KRW_RANGE_MESSAGE } from "@/domain/money";
 
 // 07.2 PU3(D-7223) — 「계산」 패널의 기준 합. 견적 줄(quote)만 · 취소 줄 0 · 대분류는 저장값 ?? 소분류(이름표로 파생) ·
 // 저장 전 값(수량 · 단가 · 일수)으로 다시 계산한다(서버가 마지막에 돌려준 견적가가 아니라).
@@ -98,5 +98,40 @@ describe("parseCommissionRate — 「계산」 패널 율 글자", () => {
     expect(parseCommissionRate("abc")).toBeNaN();
     expect(parseCommissionRate("-1")).toBeNaN();
     expect(parseCommissionRate("100.01")).toBeNaN();
+  });
+});
+
+// 패널 렌더가 부르는 한 함수 — 금액 칸 범위를 넘는 기준 합 · 수수료는 던지지 않고 오류 글자로 돌려준다.
+describe("commissionCalc — 패널 렌더 계산", () => {
+  it("저장된 줄 둘 각 견적가 600,000,000,000 · 율 100 → 범위 오류 글자 · 수수료 없음(던지지 않음)", () => {
+    const rows = [row({ unitPriceAmountKrw: 600_000_000_000 }), row({ unitPriceAmountKrw: 600_000_000_000 })];
+    const calc = commissionCalc(rows, { kind: "all" }, 100, label);
+    expect(calc.error).toBe(KRW_RANGE_MESSAGE);
+    expect(calc.fee).toBeNull();
+  });
+
+  it("저장 전 편집 줄 수량 2 × 단가 999,999,999,999 → 같은 범위 오류 글자", () => {
+    const calc = commissionCalc([row({ quantity: 2, unitPriceAmountKrw: 999_999_999_999 })], { kind: "all" }, 5, label);
+    expect(calc.error).toBe(KRW_RANGE_MESSAGE);
+    expect(calc.fee).toBeNull();
+  });
+
+  it("(13.1-01 A1) 붙여넣은 수량 1e21 · 일수 1e22 → 던지지 않고 같은 범위 오류 글자", () => {
+    for (const edited of [row({ quantity: 1e21, unitPriceAmountKrw: 1000 }), row({ days: 1e22, unitPriceAmountKrw: 1000 })]) {
+      expect(commissionCalc([edited], { kind: "all" }, 5, label)).toEqual({ base: null, fee: null, error: KRW_RANGE_MESSAGE });
+    }
+  });
+
+  it("수수료 율 값 바꾸면 결과 바뀜", () => {
+    const five = commissionCalc(SAMPLE, { kind: "all" }, 5, label);
+    const ten = commissionCalc(SAMPLE, { kind: "all" }, 10, label);
+    // 기준 합 = 2 × 3 × 1,000,000 + 4,000,000 + 5,000,000 = 15,000,000
+    expect(five).toEqual({ base: 15_000_000, fee: 750_000, error: null });
+    expect(ten).toEqual({ base: 15_000_000, fee: 1_500_000, error: null });
+    expect(five.fee).not.toBe(ten.fee);
+  });
+
+  it("율이 비면 기준 합만 · 수수료 없음 · 오류 없음", () => {
+    expect(commissionCalc(SAMPLE, { kind: "all" }, null, label)).toEqual({ base: 15_000_000, fee: null, error: null });
   });
 });

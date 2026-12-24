@@ -8,7 +8,6 @@ import { diffKrw, moneyFromRow, sumKrw } from "@/domain/money";
 import { EXPENSE_DOCUMENT_KIND, visibleExpenseScope, type VisibleExpenseScope } from "@/domain/expenses/access";
 import { buildExpenseSearch, normalizeListQuery } from "@/domain/expenses/list";
 import { pickTaxDates, type TaxLinePart } from "@/domain/expenses/tax";
-import { TAX_UNAVAILABLE } from "@/domain/expenses/gate";
 import {
   APPROVING_PAYMENT_ROW_DTO_SPEC,
   PAID_PAYMENT_ROW_DTO_SPEC,
@@ -25,7 +24,7 @@ import { formatKstTime } from "@/domain/holidays/business-day";
 import { findUserNamesByIds } from "@/repositories/users";
 import { UserFacingError } from "@/lib/actions/user-facing-error";
 import { loadPrepaidDueDays, resolveEvidenceStatus, type EvidenceStatus } from "@/domain/evidence-reviews";
-import { decidePayable, getPaymentView, loadPaymentShared, pairGateCtx, pickPaymentAmount, projectPaymentAccounts, type PaymentShared, type PaymentSharedDeps } from "@/domain/payments";
+import { decidePayable, getPaymentView, loadPaymentShared, pairGateCtx, payableOutcome, pickPaymentAmount, projectPaymentAccounts, type PayableOutcome, type PaymentShared, type PaymentSharedDeps } from "@/domain/payments";
 import { approvalGateDecision, EVIDENCE_UNCONFIRMED, resolveExpenseActionRow, VENDOR_UNCONFIRMED, vendorPayeeOf, type EvidenceGateInput, type ExpenseActionBar } from "@/domain/payments/action-row";
 import { listTeams as listTeamRows } from "@/repositories/teams";
 import { listExpenseIdsInScope } from "@/repositories/expenses";
@@ -102,17 +101,17 @@ type JudgeContext = { shared: PaymentShared; today: string; amountVisible: boole
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// 지급 총액(DB 없음 — 세율은 shared 캐시) — 06-03 basisOf와 같은 순서. 금액 · 세금 규칙이 없으면 null(단건 경로는 TAX_UNAVAILABLE).
+// 지급 총액(DB 없음 — 세율은 shared 캐시) — 06-03 basisOf와 같은 순서. 셈하지 못하면 지급 총액 null과 그 까닭(payableOutcome — 단건 지급과 같은 판정).
 // 07-06(P1 · B-P1-3): 기준일 사슬의 지급 예정일 자리는 유효 예정일(이미 셈한 PaySchedule.payDate — 다시 셈하지 않는다).
 // 07.1-16(D-7123): 증빙 기준일 자리는 같은 일정 로더가 읽은 붙은 증빙 가장 이른 발행일 — 단건 지급 · 승인 스냅숏과 같은 입력(행마다 질의 없음).
-async function payableOf(
+function payableOf(
   row: PaymentTargetRow,
   ctx: Pick<JudgeContext, "shared" | "today">,
   schedule: Pick<LoadedPaySchedule, "payDate" | "earliestEvidenceIssuedOn">,
-): Promise<number | null> {
-  if (row.supplyAmountKrw === null) return null;
+): Promise<PayableOutcome> {
+  if (row.supplyAmountKrw === null) return payableOutcome(null);
   const taxRule = ctx.shared.taxRuleOf(row.evidenceType);
-  if (!taxRule) return null;
+  if (!taxRule) return payableOutcome(null);
   const amount = pickPaymentAmount({ supplyAmountKrw: row.supplyAmountKrw });
   const dates = pickTaxDates(
     {
@@ -124,13 +123,12 @@ async function payableOf(
     },
     { ruleKind: taxRule.ruleKind, codeBasis: taxRule.basisDate, basisWithholding: ctx.shared.basisWithholding, basisVat: ctx.shared.basisVat, todayKst: ctx.today },
   );
-  const rates = await ctx.shared.ratesFor(dates.basisDate);
-  const decision = await decidePayable({ amount, taxRule, applyOpts: dates.applyOpts, recipientCount: row.recipientCount }, rates);
-  return decision.payableKrw;
+  const decide = async () => decidePayable({ amount, taxRule, applyOpts: dates.applyOpts, recipientCount: row.recipientCount }, await ctx.shared.ratesFor(dates.basisDate));
+  return payableOutcome(decide());
 }
 
 // 선택 칸 이유 — 판정표가 1차를 막은 이유 그대로. 목록 밖이 된 행(지급 뒤 · 종결 · 결재 통과 아님 — H-3 재판정)은 상태 낱말.
-function reasonOf(row: PaymentTargetRow, bar: ExpenseActionBar, payableKrw: number | null): string | null {
+function reasonOf(row: PaymentTargetRow, bar: ExpenseActionBar, payable: PayableOutcome): string | null {
   if (row.closedAt !== null) return "종결";
   if (bar.row === "P0") {
     const decision = approvalGateDecision({ approvalState: row.approvalStatus, stepName: null });
@@ -138,8 +136,9 @@ function reasonOf(row: PaymentTargetRow, bar: ExpenseActionBar, payableKrw: numb
   }
   if (bar.row === "P5" || bar.row === "P6") return "지급 완료";
   if (bar.row === "P2") return EVIDENCE_UNCONFIRMED;
+  // 순서가 가림이다 — 지급 총액을 못 보는 사람은 bar가 AMOUNT_HIDDEN을 먼저 내므로 금액 범위 이유(금액 정보)가 나가지 않는다.
   if (bar.blockReason) return bar.blockReason;
-  if (payableKrw === null) return TAX_UNAVAILABLE;
+  if (payable.blockedReason !== null) return payable.blockedReason;
   // 2026-10-24 사용자 결정(G13 일부 변경): 지급처 거래처가 확인 전이면 고를 수 없다 — 이체 파일 · 일괄 지급이 이 판정을 다시 읽는다.
   if (vendorPayeeOf(row) !== null && row.vendorConfirmedAt === null) return VENDOR_UNCONFIRMED;
   return null;
@@ -176,8 +175,9 @@ async function judgeTargets(viewer: Viewer, rows: readonly PaymentTargetRow[], c
       { approvalState: row.approvalStatus, paid: row.paid, hasEvidence: hasLiveEvidence, waived: evidenceCtx.waived, confirmation: evidenceCtx.confirmation, evidence, pair },
       { canPay: true, amountVisible: ctx.amountVisible },
     );
-    const payableKrw = await payableOf(row, ctx, schedule);
-    const reason = reasonOf(row, bar, payableKrw);
+    const payable = await payableOf(row, ctx, schedule);
+    const payableKrw = payable.decision?.payableKrw ?? null;
+    const reason = reasonOf(row, bar, payable);
     judged.push({
       row,
       bar,
@@ -389,7 +389,7 @@ async function listApprovingByWeek(
     if (!schedule || schedule.failed || schedule.payDate < ctx.today) continue;
     const week = payWeekIndex(schedule.payDate, ctx.today);
     if (week !== 0 && week !== 1) continue;
-    picked.push({ row, schedule, payableKrw: await payableOf(row, ctx, schedule), status: (await cutoffReasonOf(row, schedule)) ?? "결재 중" });
+    picked.push({ row, schedule, payableKrw: (await payableOf(row, ctx, schedule)).decision?.payableKrw ?? null, status: (await cutoffReasonOf(row, schedule)) ?? "결재 중" });
   }
   picked.sort((a, b) => compareTargetKey({ failed: false, payDate: a.schedule.payDate, number: a.row.number, id: a.row.id }, { failed: false, payDate: b.schedule.payDate, number: b.row.number, id: b.row.id }));
   const dtos = await projectMany(

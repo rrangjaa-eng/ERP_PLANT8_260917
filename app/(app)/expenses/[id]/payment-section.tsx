@@ -32,7 +32,7 @@ type Fields = {
   diffReason: string;
 };
 
-type Preview = { payableKrw: number | null; diffKrw: number | null };
+type Preview = { payableKrw: number | null; diffKrw: number | null; blockedReason: string | null };
 
 // 지급 예정일 제자리 칸(SP-3 ②) — 열렸을 때만 값이 있다. original = 칸을 연 때의 서버 값(dirty 비교 · Esc 되돌림 기준).
 export type ScheduleEdit = { original: string; value: string; error?: string };
@@ -96,7 +96,7 @@ function fieldsFrom(view: PaymentView): Fields {
 export function PaymentPanelProvider({ view, children }: { view: PaymentView; children: ReactNode }) {
   const [conflict, setConflict] = useState<string | null>(null);
   const [fields, setFieldState] = useState<Fields>(() => fieldsFrom(view));
-  const [preview, setPreview] = useState<Preview>({ payableKrw: view.payableKrw ?? null, diffKrw: null });
+  const [preview, setPreview] = useState<Preview>({ payableKrw: view.payableKrw ?? null, diffKrw: null, blockedReason: view.payableBlockedReason ?? null });
   const [nonce, setNonce] = useState(0);
   const [fieldErrors, setFieldErrors] = useState<PaymentFieldErrors>({});
   const [schedule, setSchedule] = useState<ScheduleEdit | null>(null);
@@ -122,7 +122,7 @@ export function PaymentPanelProvider({ view, children }: { view: PaymentView; ch
     if (!paidNow) {
       const fresh = fieldsFrom(view);
       setFieldState(fresh);
-      setPreview({ payableKrw: view.payableKrw ?? null, diffKrw: null });
+      setPreview({ payableKrw: view.payableKrw ?? null, diffKrw: null, blockedReason: view.payableBlockedReason ?? null });
       setFieldErrors({});
       // 새 값은 방금 서버가 준 것이라 미리보기를 다시 받지 않는다.
       setSettledKey(JSON.stringify([fresh.payDate, null, nonce]));
@@ -155,7 +155,7 @@ export function PaymentPanelProvider({ view, children }: { view: PaymentView; ch
           return;
         }
         const payableKrw = result.data.payableKrw ?? null;
-        setPreview({ payableKrw, diffKrw: result.data.diffKrw ?? null });
+        setPreview({ payableKrw, diffKrw: result.data.diffKrw ?? null, blockedReason: result.data.blockedReason ?? null });
         setFieldErrors((prev) => ({ ...prev, payDate: undefined }));
         // 안 고친 이체액은 기본값(새 지급 총액)을 따른다.
         setFieldState((prev) => (prev.transferTouched || payableKrw === null ? prev : { ...prev, transferRaw: String(payableKrw) }));

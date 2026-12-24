@@ -221,6 +221,8 @@ th.groupHeader {
   margin: var(--s-1) 0 0;
   color: var(--status-danger);
   font-size: var(--text-aux);
+  /* 이유는 글이다 — 숫자 칸(.alignRight)의 nowrap을 물려받으면 이유 한 줄 폭만큼 표가 넓어져 폰에서 문서를 넘친다. */
+  white-space: normal;
 }
 
 .issueAction {

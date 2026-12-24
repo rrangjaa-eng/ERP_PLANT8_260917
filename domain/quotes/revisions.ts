@@ -16,6 +16,7 @@ import { denyWrite, type DenyWriteIds } from "@/domain/rules/deny-write";
 import { loadProjectForGate } from "@/domain/projects/auto-transition";
 import { ProjectNotFoundError } from "@/domain/projects/status";
 import { budgetBasisKrw, recordBudgetEvent } from "@/domain/projects/budget";
+import { KRW_RANGE_MESSAGE, MoneyInputError, withinKrwColumn } from "@/domain/money";
 import { structuralEditability } from "@/domain/quotes/edit-scope";
 import { canPrintQuoteRevision } from "@/domain/quotes/client-print";
 import { getCurrentQuoteRevision, linkedDocumentsByLine, listQuoteLines, type QuoteLineDto } from "@/domain/quotes/lines";
@@ -211,9 +212,11 @@ export async function setCustomerApproval(
     let approvableLineCount = 0;
     let basisMatches = false;
     let hasLinkedDocuments = false;
+    let approvalTotalKrw = 0;
     if (input) {
       const basis = await repoApprovalBasis(viewer, revisionId, tx);
       approvableLineCount = basis.approvableLineCount;
+      approvalTotalKrw = basis.totalKrw;
       basisMatches = input.seenTotalKrw === basis.totalKrw && input.contentToken === basis.contentToken;
     } else {
       const linked = await linkedDocuments(viewer, revisionId, tx);
@@ -232,6 +235,11 @@ export async function setCustomerApproval(
     };
     const decision = await gate(project, APPROVAL_TOGGLE_RULE, ctx);
     if (!decision.allowed) denyWrite(viewer, APPROVAL_TOGGLE_RULE, ids, new GateBlockedError(decision.reason));
+    // 승인 견적 합계(줄마다 상한 안이어도 더하면 넘을 수 있다)가 금액 칸 상한을 넘으면 원가율 · PO와 관계없이 거절한다.
+    // 게이트 뒤에 두어 승인 권한이 없는 사람에게는 합계가 상한을 넘는다는 사실이 나가지 않는다.
+    if (input && !withinKrwColumn(approvalTotalKrw)) {
+      denyWrite(viewer, APPROVAL_TOGGLE_RULE, ids, new MoneyInputError("range", KRW_RANGE_MESSAGE));
+    }
     if (input && input.approvedOn > kstToday(now())) denyWrite(viewer, APPROVAL_TOGGLE_RULE, ids, new UserFacingError(APPROVAL_DATE_IN_FUTURE));
     // 근거는 화면 밖 호출에서도 비면 거부한다(타입이 막는 호출이지만 마지막 방어다). 메모는 앞뒤 공백을 떼고 비면 NULL.
     if (input && !CUSTOMER_APPROVAL_BASES.some((basis) => basis === input.approvalBasis)) {

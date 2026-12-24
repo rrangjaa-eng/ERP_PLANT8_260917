@@ -2,6 +2,7 @@ import { gate, type GateDecision } from "@/domain/rules/gate";
 import type { QuoteCustomerApprovalCtx } from "@/domain/rules/register";
 import { PAYEE_ACCOUNT_MISSING, type ExpensePayee } from "@/domain/expenses/payee";
 import type { PairGateInput } from "@/domain/payments/action-row";
+import { KRW_RANGE_MESSAGE } from "@/domain/money";
 
 // 05-03(UI-SPEC S6): 지출결의 제출 판정 — 첫 이유 하나. 05-06이 ①~⑨ 전부를 순서 표 하나(`stepsOf`)로 모았다:
 // 규칙 `expense.submit`(domain/rules/register.ts)은 이 표를 순서대로 보고 첫 막힘의 글자를, `nextActionTarget`은 같은 표에서
@@ -86,8 +87,8 @@ export type ExpenseSubmitFacts = {
   prepaidReason: string | null;
   // ⑧ 살아 있는 증빙 파일 수 — 제출 트랜잭션 안에서는 tx로 센 값(UI Assumptions #5).
   evidenceCount: number;
-  // ⑨ 세율 설정이 그 기준일에 없다.
-  taxUnavailable: boolean;
+  // ⑨ 세금을 셈하지 못한다 — 세율 설정이 그 기준일에 없거나("rules") 지급 총액 · 세액이 금액 칸 범위 밖이다("range").
+  taxUnavailable: false | "rules" | "range";
 };
 
 type Step = { target: ExpenseSubmitTarget | null } & ({ rule: string; ruleCtx: unknown } | { reason: string | null });
@@ -155,7 +156,7 @@ function stepsOf(facts: ExpenseSubmitFacts): Step[] {
     { target: "supplyAmount", reason: facts.supplyAmountKrw === 0 ? "공급가액이 0 · 0보다 크게" : null },
     { target: "prepaidReason", reason: facts.prepaid && !facts.prepaidReason?.trim() ? PREPAID_REASON_REQUIRED : null },
     { target: "evidence", reason: facts.evidenceCount === 0 && !facts.prepaid ? "증빙 없음 · 증빙 올리기 Ctrl+U" : null },
-    { target: null, reason: facts.taxUnavailable ? TAX_UNAVAILABLE : null },
+    { target: null, reason: facts.taxUnavailable === "range" ? KRW_RANGE_MESSAGE : facts.taxUnavailable === "rules" ? TAX_UNAVAILABLE : null },
   ];
 }
 

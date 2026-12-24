@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  round,
+  roundFraction,
   commissionAmount,
   toKrw,
   moneyFromRow,
@@ -20,6 +20,8 @@ import {
   formatRatePercent,
   sameAmountOn,
   negateMoneyColumns,
+  toScaledInt,
+  KRW_RANGE_MESSAGE,
   type Money,
   type MoneyInput,
 } from "@/domain/money";
@@ -28,27 +30,30 @@ import { recentFxRate, rememberFxRate } from "@/domain/money/currency";
 // Phase 4 Task 2 ⑫ — FX-01(반올림 4종 × 절사 표 기반), splitWithRemainder·
 // grossFromTotal은 이 플랜에 없다(04-02의 몫, `<behavior>`가 요구하는 다섯
 // 함수만 여기서 단언한다).
-describe("round", () => {
+describe("roundFraction", () => {
+  const frac = (numerator: number, denominator: number, unit: 1 | 10, method: "truncate" | "round" | "ceil"): number =>
+    Number(roundFraction(BigInt(numerator), BigInt(denominator), unit, method));
+
   it("단위 1 · round는 12345.6 → 12346", () => {
-    expect(round(12345.6, 1, "round")).toBe(12346);
+    expect(frac(123_456, 10, 1, "round")).toBe(12346);
   });
 
   it("단위 10 · truncate는 12345.6 → 12340", () => {
-    expect(round(12345.6, 10, "truncate")).toBe(12340);
+    expect(frac(123_456, 10, 10, "truncate")).toBe(12340);
   });
 
   it("단위 10 · ceil은 12341 → 12350", () => {
-    expect(round(12341, 10, "ceil")).toBe(12350);
+    expect(frac(12_341, 1, 10, "ceil")).toBe(12350);
   });
 
   it("E-23 올림은 딱 떨어지는 값을 한 단위 더 올리지 않는다 — 100,000 × 0.07 · 10원 올림 → 7,000", () => {
-    expect(round(100_000 * 0.07, 10, "ceil")).toBe(7_000);
+    expect(frac(100_000 * 700, 10_000, 10, "ceil")).toBe(7_000);
   });
 
-  it("큰 정수는 정규화로 바뀌지 않는다 — 899,165,132,913 절사 · 999,999,999,999 올림 · −899,165,132,913 절사", () => {
-    expect(round(899_165_132_913, 1, "truncate")).toBe(899_165_132_913);
-    expect(round(999_999_999_999, 1, "ceil")).toBe(999_999_999_999);
-    expect(round(-899_165_132_913, 1, "truncate")).toBe(-899_165_132_913);
+  it("큰 정수는 그대로다 — 899,165,132,913 절사 · 999,999,999,999 올림 · −899,165,132,913 절사", () => {
+    expect(frac(899_165_132_913, 1, 1, "truncate")).toBe(899_165_132_913);
+    expect(frac(999_999_999_999, 1, 1, "ceil")).toBe(999_999_999_999);
+    expect(frac(-899_165_132_913, 1, 1, "truncate")).toBe(-899_165_132_913);
   });
 });
 
@@ -183,7 +188,7 @@ describe("grossFromTotal", () => {
     expect(gross).toBe(90_913);
     expect(Number.isInteger(gross)).toBe(true);
 
-    const recomputedVat = round(gross * 0.1, 1, "truncate");
+    const recomputedVat = Number(roundFraction(BigInt(gross) * BigInt(1_000), BigInt(10_000), 1, "truncate"));
     const recomputedTotal = gross + recomputedVat;
     expect(recomputedTotal).not.toBe(100_005);
     expect(recomputedTotal).toBe(100_004);
@@ -390,7 +395,8 @@ describe("formatRatePercent", () => {
 
 // 05 /review A11 — 금액 같음 비교도 money 안에서(외화는 소수 둘째 자리 최소 단위, 원화는 원). 분할 지급 「마지막 회차」 판정이 쓴다.
 describe("sameAmountOn", () => {
-  const usd = (amount: number): Money => moneyFromRow({ currency: "USD", foreignAmount: amount.toFixed(2), fxRate: "1300.0000", amountKrw: toKrw({ currency: "USD", amount, fxRate: 1300 }) });
+  // 저장 행처럼 외화 금액을 소수 2자리 글자로 적은 뒤 그 값으로 환산한다 — toKrw는 소수 2자리를 넘는 외화를 받지 않는다.
+  const usd = (amount: number): Money => moneyFromRow({ currency: "USD", foreignAmount: amount.toFixed(2), fxRate: "1300.0000", amountKrw: toKrw({ currency: "USD", amount: Number(amount.toFixed(2)), fxRate: 1300 }) });
   const krw = (amount: number): Money => moneyFromRow({ currency: "KRW", foreignAmount: null, fxRate: "1.0000", amountKrw: amount });
 
   it("외화 기준은 소수 둘째 자리까지 같으면 같다(부동소수 오차 무시)", () => {
@@ -479,5 +485,110 @@ describe("negateMoneyColumns", () => {
   it("KRW_COLUMN_MIN(−1조) 줄의 짝(+1조)은 KRW_COLUMN_MAX 밖 — 형식 오류(range)로 거부한다", () => {
     expect(() => negateMoneyColumns({ currency: "KRW", foreignAmount: null, fxRate: "1.0000", amountKrw: KRW_COLUMN_MIN })).toThrow(MoneyInputError);
     expect(negateMoneyColumns({ currency: "KRW", foreignAmount: null, fxRate: "1.0000", amountKrw: -KRW_COLUMN_MAX }).amountKrw).toBe(KRW_COLUMN_MAX);
+  });
+});
+
+describe("원화 소수 거부 — 자리 판정 한 입구 `toKrw`", () => {
+  function rejection(run: () => unknown): MoneyInputError {
+    try {
+      run();
+    } catch (error) {
+      if (error instanceof MoneyInputError) return error;
+      throw error;
+    }
+    throw new Error("거부되지 않았다");
+  }
+
+  it("원화 1000.5 · 1000.123 → toKrw · normalizeMoneyInput · moneyToColumns · quoteAmountWithinBound 모두 krw-fraction 「원화는 소수점 없이」", () => {
+    for (const amount of [1000.5, 1000.123]) {
+      const input: MoneyInput = { currency: "KRW", amount, fxRate: 1 };
+      for (const run of [() => toKrw(input), () => normalizeMoneyInput(input), () => moneyToColumns(input), () => quoteAmountWithinBound(1, input)]) {
+        const error = rejection(run);
+        expect(error.reason).toBe("krw-fraction");
+        expect(error.message).toBe("원화는 소수점 없이");
+      }
+    }
+  });
+
+  it("원화 정수 1000 · −1000 · 0은 통과한다", () => {
+    for (const amount of [1000, -1000, 0]) {
+      expect(toKrw({ currency: "KRW", amount, fxRate: 1 })).toBe(amount);
+      expect(normalizeMoneyInput({ currency: "KRW", amount, fxRate: 1 }).amount).toBe(amount);
+    }
+  });
+
+  it("toKrw에 바로 넘긴 외화 1.234 USD는 precision 「외화는 소수 2자리까지」 · 환율 1,350.12345는 「환율은 소수 4자리까지」(field fxRate)", () => {
+    const amount = rejection(() => toKrw({ currency: "USD", amount: 1.234, fxRate: 1350 }));
+    expect(amount.reason).toBe("precision");
+    expect(amount.message).toBe("외화는 소수 2자리까지");
+    const fx = rejection(() => toKrw({ currency: "USD", amount: 1.23, fxRate: 1350.12345 }));
+    expect(fx.reason).toBe("precision");
+    expect(fx.message).toBe("환율은 소수 4자리까지");
+    expect(fx.field).toBe("fxRate");
+  });
+});
+
+// 13.1-01 A1 — 1e21 이상(toFixed가 지수 표기로 바뀌는 크기)과 수가 아닌 값의 분류. 화면 칸(견적 수량 · 일수 붙여넣기, 리저브 금액)이
+// 이 크기를 실을 수 있다 — 한 입구가 범위 밖은 MoneyInputError("range"), 수가 아닌 값은 not-finite로 가른다(날 RangeError · 자리 오류 아님).
+describe("1e21 이상 · 수가 아닌 값 — 돈 한 입구의 분류", () => {
+  function rejection(run: () => unknown): MoneyInputError {
+    try {
+      run();
+    } catch (error) {
+      if (error instanceof MoneyInputError) return error;
+      throw error;
+    }
+    throw new Error("거부되지 않았다");
+  }
+
+  it("toScaledInt(±1e21 · 1e22) → MoneyInputError range 「금액 상한 초과」(날 RangeError 아님)", () => {
+    for (const value of [1e21, -1e21, 1e22]) {
+      const error = rejection(() => toScaledInt(value, 2));
+      expect(error.reason).toBe("range");
+      expect(error.message).toBe(KRW_RANGE_MESSAGE);
+    }
+  });
+
+  it("수량 · 일수 1e21 → quoteAmount가 range로 던진다(날 RangeError 아님)", () => {
+    const unitPrice: Money = { __brand: "Money", currency: "KRW", amount: 1000, fxRate: 1, amountKrw: 1000 };
+    expect(rejection(() => quoteAmount(1e21, unitPrice)).reason).toBe("range");
+    expect(rejection(() => quoteAmount(1, unitPrice, 1e22)).reason).toBe("range");
+  });
+
+  it("toKrw 원화 NaN · Infinity → not-finite 「숫자 형식 오류」(krw-fraction 아님)", () => {
+    for (const amount of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      const error = rejection(() => toKrw({ currency: "KRW", amount, fxRate: 1 }));
+      expect(error.reason).toBe("not-finite");
+      expect(error.message).toBe("숫자 형식 오류 · 12,400,000처럼");
+    }
+  });
+
+  it("toKrw 외화 NaN 금액은 not-finite, NaN 환율은 fx-rate(field fxRate) — 자리 오류 아님", () => {
+    expect(rejection(() => toKrw({ currency: "USD", amount: Number.NaN, fxRate: 1350 })).reason).toBe("not-finite");
+    const fx = rejection(() => toKrw({ currency: "USD", amount: 100, fxRate: Number.NaN }));
+    expect(fx.reason).toBe("fx-rate");
+    expect(fx.field).toBe("fxRate");
+  });
+
+  it("toKrw 원화 · 외화 1e21 → range 「금액 상한 초과」(「외화는 소수 2자리까지」 아님)", () => {
+    for (const input of [
+      { currency: "KRW", amount: 1e21, fxRate: 1 },
+      { currency: "USD", amount: 1e21, fxRate: 1350 },
+      { currency: "USD", amount: 100, fxRate: 1e21 },
+    ] satisfies MoneyInput[]) {
+      const error = rejection(() => toKrw(input));
+      expect(error.reason).toBe("range");
+      expect(error.message).toBe(KRW_RANGE_MESSAGE);
+    }
+  });
+
+  it("normalizeMoneyInput 외화 1e21 → 외화 금액 상한 · 환율 1e21 → 환율 상한(자리 오류 아님)", () => {
+    const amount = rejection(() => normalizeMoneyInput({ currency: "USD", amount: 1e21, fxRate: 1350 }));
+    expect(amount.reason).toBe("range");
+    expect(amount.message).toBe("외화 금액 상한 초과 · 금액 수정");
+    const fx = rejection(() => normalizeMoneyInput({ currency: "USD", amount: 100, fxRate: 1e21 }));
+    expect(fx.reason).toBe("range");
+    expect(fx.message).toBe("환율 상한 초과 · 환율 수정");
+    expect(fx.field).toBe("fxRate");
   });
 });

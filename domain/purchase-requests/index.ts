@@ -102,7 +102,6 @@ export class PurchaseRequestRejectedError extends UserFacingError {}
 
 const PROJECTS_VIEW_DENIED = "프로젝트 보기 권한 없음";
 const LINK_MISSING = "연결 없음 · 연결 고르기";
-const AMOUNT_NOT_NUMBER = "숫자 아님 · 1,240,000처럼";
 const ESTIMATE_NOT_POSITIVE = "예상 금액 0 이하 · 금액 고치기";
 const ITEM_MISSING = "품목 없음 · 품목 적기";
 export const LINK_URL_FORMAT = "링크 형식 오류 · https://로 시작하는 주소";
@@ -179,7 +178,6 @@ function normalizeRequestFields(input: PurchaseRequestFields): PurchaseRequestPr
     throw new PurchaseRequestRejectedError(fxMissing(input.estimate.currency));
   }
   const estimate = normalizeMoneyInput(input.estimate);
-  if (estimate.currency === "KRW" && !Number.isInteger(estimate.amount)) throw new PurchaseRequestRejectedError(AMOUNT_NOT_NUMBER);
   if (toKrw(estimate) <= 0) throw new PurchaseRequestRejectedError(ESTIMATE_NOT_POSITIVE);
   return { itemName, linkUrl, estimate };
 }

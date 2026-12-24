@@ -230,6 +230,18 @@ describe("applyTaxRule", () => {
     expect(result.payableKrw).toBe(775_200);
   });
 
+  it("부가세 940억 반례 — 세율 8.8% · 1원 절사 · 94,000,000,000 → 8,272,000,000(부동소수 곱이면 1원 모자람)", async () => {
+    const getSettingValue = fakeGetSettingValue({ "tax.vat.rate": 0.088, "tax.rounding.vat_unit": 1 });
+    const result = await applyTaxRule(
+      94_000_000_000,
+      { ...VAT_RULE, roundingMethod: "truncate" },
+      { paymentDate: PAYMENT_DATE, evidenceDate: EVIDENCE_DATE },
+      { getSettingValue: getSettingValue as never },
+    );
+    expect(result.vatKrw).toBe(8_272_000_000);
+    expect(result.payableKrw).toBe(102_272_000_000);
+  });
+
   it("E-23 회사 대납(flat) 712,500 · 8.8% · 10원 절사 → 62,700", async () => {
     const getSettingValue = fakeGetSettingValue();
     const result = await applyTaxRule(
@@ -398,9 +410,14 @@ describe("회사 대납 면제 — 한 사람 몫 세전 5만원 이하(06.5 D-6
   });
 
   it("사람별 셈 — 받는 인원이 아주 커도 몫 두 값으로 바로 센다", async () => {
-    // 2,147,483,647명 · 공급가 2,147,483,647 × 40,020 — 모두 40,020 몫이라 11,280 × 인원
-    const n = 2_147_483_647;
+    // 88,000,000명 · 공급가 88,000,000 × 40,020 — 모두 40,020 몫이라 11,280 × 인원(합 992,640,000,000 — 금액 칸 범위 안)
+    const n = 88_000_000;
     expect((await run(n * 40_020, GROSS_UP, n)).companyBorneKrw).toBe(n * 11_280);
+  });
+
+  it("사람별 셈 — 합이 금액 칸 범위 밖이면 범위 오류(2,147,483,647명 × 11,280 ≈ 24조)", async () => {
+    const n = 2_147_483_647;
+    await expect(run(n * 40_020, GROSS_UP, n)).rejects.toMatchObject({ reason: "range" });
   });
 
   it.each([

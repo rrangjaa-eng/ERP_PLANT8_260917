@@ -26,7 +26,10 @@ import {
   FuturePayDateError,
 } from "@/domain/payments";
 import { GateBlockedError } from "@/domain/rules/gate";
-import { approveDocument, rejectDocument } from "@/domain/approvals";
+import { approveDocument, loadKindDetails, rejectDocument } from "@/domain/approvals";
+import { visible } from "@/domain/permissions/visible";
+import { listAllPaymentTargets, listPaymentTargets } from "@/domain/payments/targets";
+import { KRW_RANGE_MESSAGE } from "@/domain/money";
 import { kstDateOf } from "@/lib/kst-date";
 import { AMOUNT_HIDDEN, TRANSFER_FRACTION, TRANSFER_NOT_NUMBER, TRANSFER_NOT_POSITIVE } from "@/domain/payments/action-row";
 import { UserFacingError } from "@/lib/actions/user-facing-error";
@@ -43,9 +46,9 @@ import { seoulToday } from "@/lib/dates";
 import { loadHolidayLookup } from "@/domain/holidays/calendar";
 import { isBusinessDay } from "@/domain/holidays/business-day";
 import { cancelExpensePaymentAction, completeExpensePaymentAction, previewPayableAction, saveScheduledPayDateAction } from "@/app/(app)/expenses/[id]/actions";
-import { ensureDetail, setupExpenseProject, submitReadyDraft, type ExpenseFixture } from "./fixtures/expenses";
+import { attachEvidence, ensureDetail, setupExpenseProject, submitReadyDraft, type ExpenseFixture } from "./fixtures/expenses";
 import { createIntakeManager, insertLinkFixture, insertRecordFixture } from "./fixtures/evidence";
-import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence, makePaymentManager, setEvidenceRequired, type ApprovedExpense } from "./fixtures/payments";
+import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence, approveMgmtStepIfHeld, makePaymentManager, setEvidenceRequired, type ApprovedExpense } from "./fixtures/payments";
 import { deferred, waitForLockWaiter } from "./lock-race";
 
 // 06-04(EXP-09 · EVID-02 · EXP-06 · OPS-09) — 지급 섹션 S5: 이체액 · 차이 사유 · 미래 지급일 · 지급일 달력 검증(E-20) ·
@@ -1098,5 +1101,123 @@ describe("07.1-16 — 지급 증빙 기준일 = 붙은 증빙 가장 이른 발�
     const [created] = await db.select({ createdAt: expenses.createdAt }).from(expenses).where(eq(expenses.id, expenseId));
     if (!created) throw new Error("지출결의 없음");
     expect(pre.tax?.dates).toMatchObject({ basisKind: "evidence_date", basisDate: kstDateOf(created.createdAt) });
+  }, 60_000);
+});
+
+// 금액 칸 범위(999,999,999,999) — 지급 총액(공급가 + 부가세)이 범위를 넘으면 그 문서 · 그 행만 범위 문구로 막고 목록 · 상세는 던지지 않는다.
+// 큰 공급가를 담으려고 견적 줄 실행가를 칸 상한으로 올린다. 시험 세율 이력은 먼 미래(2996)라 다른 시험의 날짜와 겹치지 않고 끝에 취소한다.
+describe("금액 칸 범위 밖 지출결의", () => {
+  const RANGE_BLOCKED = `계산 불가 · ${KRW_RANGE_MESSAGE}`;
+  const RATE_D2 = "2996-01-01";
+
+  async function seedVatType(basisDate: "evidence_date" | "payment_date"): Promise<string> {
+    const evidenceType = `t131_${randomUUID().slice(0, 8)}`;
+    await seedCodeItem(SYSTEM_VIEWER, {
+      tableKey: "evidence_type",
+      value: evidenceType,
+      label: `범위 부가세 ${evidenceType}`,
+      sortOrder: 99,
+      taxRule: { ruleKind: "vat_surcharge", roundingUnit: 1, roundingMethod: "round", minWithholdingAmount: 0, basisDate },
+    });
+    return evidenceType;
+  }
+
+  async function bigDraft(fields: { evidenceType: string; supplyKrw: number; evidenceDate?: string }): Promise<{ fx: ExpenseFixture; expenseId: string }> {
+    const fx = await setupExpenseProject();
+    await db.update(quoteLines).set({ executionAmountKrw: 999_999_999_999 }).where(eq(quoteLines.id, fx.lines.withVendor));
+    const created = await createExpenseFromLines(fx.pm, { lineIds: [fx.lines.withVendor] });
+    const expenseId = created.created[0]?.expenseId;
+    if (!expenseId) throw new Error(`작성 중 문서 없음: ${JSON.stringify(created.blocked)}`);
+    await saveExpenseDraft(fx.pm, {
+      expenseId,
+      expectedVersion: 1,
+      fields: { evidenceType: fields.evidenceType, supply: { currency: "KRW", amount: fields.supplyKrw, fxRate: 1 }, ...(fields.evidenceDate ? { evidenceDate: fields.evidenceDate } : {}) },
+    });
+    await ensureDetail(fx.pm, expenseId);
+    return { fx, expenseId };
+  }
+
+  // 결재 통과 뒤 붙인 증빙을 지급 권한자가 확인해 둔다 — 지급 판정이 「증빙 확인 전」 막힘보다 금액 판정에 닿게. 증빙을 무효로 돌리면
+  // 수동 증빙일이 지워져(EVID-04) 기준일이 바뀌므로 확인 길을 쓴다. 확인은 세율 이력을 넣기 전(정상 금액)에 한다.
+  async function approveAndConfirm(fx: ExpenseFixture, expenseId: string, payer: Viewer): Promise<void> {
+    const submitted = await submitReadyDraft(fx.pm, expenseId);
+    if (submitted.kind !== "submitted") throw new Error("제출 안 됨");
+    const first = await approveDocument(fx.lead, { instanceId: submitted.instanceId, expectedVersion: submitted.version });
+    const beforeCeo = await approveMgmtStepIfHeld(fx, expenseId, submitted.instanceId, first.version);
+    const final = await approveDocument(fx.ceo, { instanceId: submitted.instanceId, expectedVersion: beforeCeo });
+    if (final.status !== "approved") throw new Error(`결재 통과 안 됨: ${final.status}`);
+    await confirmEvidence(payer, { expenseId, version: await versionOf(expenseId) });
+  }
+
+  async function versionOf(expenseId: string): Promise<number> {
+    const [row] = await db.select({ version: expenses.version }).from(expenses).where(eq(expenses.id, expenseId));
+    if (!row) throw new Error("지출결의 없음");
+    return row.version;
+  }
+
+  it("공급가 950,000,000,000 · 부가세 10% — 상세 · 미리보기는 던지지 않고 범위 한 줄, 제출은 범위 문구로 거절", async () => {
+    const { fx, expenseId } = await bigDraft({ evidenceType: "tax_invoice", supplyKrw: 950_000_000_000 });
+    await attachEvidence(fx.pm, expenseId);
+
+    expect((await getExpense(fx.pm, { expenseId }))?.taxLine?.text).toBe(RANGE_BLOCKED);
+    const preview = await previewExpense(fx.pm, { expenseId, fields: {} });
+    expect(preview.taxLine?.text).toBe(RANGE_BLOCKED);
+    expect(preview.block?.reason).toBe(KRW_RANGE_MESSAGE);
+    await expect(submitExpense(fx.pm, { expenseId, expectedVersion: await versionOf(expenseId) })).rejects.toThrow(KRW_RANGE_MESSAGE);
+  }, 60_000);
+
+  it("승인 뒤 세율 변경으로 범위 밖이면 저장 줄 + 범위 한 줄", async () => {
+    const evidenceType = await seedVatType("evidence_date");
+    const { fx, expenseId } = await bigDraft({ evidenceType, supplyKrw: 900_000_000_000, evidenceDate: "2996-06-01" });
+    const payer = await makePayer();
+    await approveAndConfirm(fx, expenseId, payer);
+    await addHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, { effectiveFrom: RATE_D2, value: 0.2 });
+    try {
+      const doc = await getExpense(fx.pm, { expenseId });
+      expect(doc?.taxLine?.text).toContain("지급 총액 990,000,000,000");
+      expect(doc?.taxDrift?.text).toBe(RANGE_BLOCKED);
+      const details = await loadKindDetails(fx.ceo, EXPENSE_DOCUMENT_KIND, [expenseId], { visible });
+      const supplyRows = (details.get(expenseId)?.rows ?? []).filter((row) => row.label === "공급가액").map((row) => row.value);
+      expect(supplyRows).toEqual(expect.arrayContaining([doc?.taxLine?.text, RANGE_BLOCKED]));
+
+      expect(await getPaymentView(payer, expenseId)).toMatchObject({ payableKrw: null, payableBlockedReason: KRW_RANGE_MESSAGE });
+      expect(await previewPayable(payer, { expenseId, payDate: seoulToday(NOW_2026) }, { now: NOW_2026 })).toMatchObject({ payableKrw: null, blockedReason: KRW_RANGE_MESSAGE });
+      const target = (await listAllPaymentTargets(payer, {})).find((entry) => entry.row.id === expenseId);
+      expect(target).toMatchObject({ payableKrw: null, reason: KRW_RANGE_MESSAGE, selectable: false });
+      await expect(listPaymentTargets(payer, {})).resolves.toBeDefined();
+      // 13.1-01(cso-alt F3) — 범위 밖이라는 사실도 금액 정보다(발행 요청 vatBlockedReason과 같은 원칙): 지급 총액을 못 보는 사람의 행 이유에는 범위 문구가 없다.
+      const hiddenPayer = await makePaymentManager();
+      if (!hiddenPayer.roleId) throw new Error("계급 없음");
+      await upsertVisibility(SYSTEM_VIEWER, { roleId: hiddenPayer.roleId, infoItem: "expense.value", visible: true });
+      const hiddenTarget = (await listAllPaymentTargets(hiddenPayer, {})).find((entry) => entry.row.id === expenseId);
+      expect(hiddenTarget?.selectable).toBe(false);
+      expect(hiddenTarget?.reason).not.toContain("금액 상한");
+      const hiddenRow = (await listPaymentTargets(hiddenPayer, {})).groups.flatMap((group) => group.rows).find((row) => row.id === expenseId);
+      expect(hiddenRow).toBeDefined();
+      expect(hiddenRow?.reason ?? "").not.toContain("금액 상한");
+      expect(hiddenRow).not.toHaveProperty("payableKrw");
+      await expect(completeExpensePayment(payer, { expenseId, expectedPayableKrw: 990_000_000_000, version: await versionOf(expenseId) })).rejects.toThrow(KRW_RANGE_MESSAGE);
+      expect(await livePayments(expenseId)).toHaveLength(0);
+    } finally {
+      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, RATE_D2, { now: NOW_2026 });
+    }
+  }, 60_000);
+
+  it("지급 미리보기 범위 밖 지급일이면 사유 · 정상 날짜면 풀림", async () => {
+    const evidenceType = await seedVatType("payment_date");
+    const { fx, expenseId } = await bigDraft({ evidenceType, supplyKrw: 900_000_000_000 });
+    const payer = await makePayer();
+    await approveAndConfirm(fx, expenseId, payer);
+    await addHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, { effectiveFrom: RATE_D2, value: 0.2 });
+    try {
+      const now = new Date("2996-02-01T03:00:00Z");
+      const d1 = "2995-12-01";
+      const normal = { payableKrw: 990_000_000_000, blockedReason: null };
+      expect(await previewPayable(payer, { expenseId, payDate: d1 }, { now })).toMatchObject(normal);
+      expect(await previewPayable(payer, { expenseId, payDate: RATE_D2 }, { now })).toMatchObject({ payableKrw: null, blockedReason: KRW_RANGE_MESSAGE });
+      expect(await previewPayable(payer, { expenseId, payDate: d1 }, { now })).toMatchObject(normal);
+    } finally {
+      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, RATE_D2, { now: NOW_2026 });
+    }
   }, 60_000);
 });

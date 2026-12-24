@@ -37,6 +37,30 @@
   E2 최종 승인 훅(`prepareFinalApproval` tx 전 · `onFinalApprovalInTx` 같은 tx) · E3 `approveBlockedReason` ·
   E4 `bumpInstanceVersion` + `version_reason('evidence')` · E5 `DocumentSummary`(measure · number) · E6 「본인 승인」 · E7 시트 `onApprove`.
 
+## 돈 계산 계약
+
+- 모든 금액 곱셈 · 나눗셈은 `roundFraction`(`domain/money/fraction.ts`) 한 곳에서 끝처리한다 — 부호 있는 정수 분수(분자 ÷ 분모)를
+  끝처리 단위(1 · 10 · 100원)와 방식(절사 = 0 쪽 · 올림 = +∞ 쪽 · 반올림 = 0.5는 +∞ 쪽)으로 한 번만 자른다. 부동소수 곱 뒤 반올림은 없다.
+- 세율은 bp 정수(`rateToBp` — ×10,000)로 바꿔 곱한다. 저장(`addHistorizedValue`) · 읽기(`getSettingValue`) · 가져오기(`importSettings`)
+  세 경계가 같은 스키마로 소수 넷째 자리까지만 받는다(허용 오차 없음). 회사 대납 세율은 0~0.9999(gross-up 분모가 0이 되지 않게).
+- 외화 → 원화는 `toKrw` 한 입구가 자리를 판정한다 — 원화 소수는 「원화는 소수점 없이」, 외화 금액 2자리 · 환율 4자리 초과는 자리 오류.
+  수가 아닌 금액은 형식 오류(`not-finite`), 정수 배율로 옮길 수 없는 크기(1e21 이상 — 금액 · 수량 · 일수 · 환율)는 `toScaledInt`가
+  `MoneyInputError("range")`로 던진다(자리 오류 · 날 `RangeError`가 아니다 — 화면 렌더 입구가 범위를 「계산 불가」로 받는다).
+- 결과가 금액 칸 범위(−1조 ~ 999,999,999,999원) 밖이면 `krwFromBigInt`가 `MoneyInputError("range")`를 던진다 — 잘리거나
+  다른 값으로 저장되지 않는다. 합 · 차도 정수(`BigInt`)로 센 뒤 마지막에 한 번 범위를 본다.
+- 범위 밖은 읽기 길(목록 · 상세 · 미리보기)에서 던지지 않고 그 칸 · 그 행만 막는다 — 글자는 서버 상수(`KRW_RANGE_UNAVAILABLE` · `KRW_RANGE_MESSAGE`),
+  입구는 지출결의 `computeExpenseTax` · 지급 `payableOutcome` · 매출 · 발행 요청 `computeVat` · 수수료 `commissionCalc` · 예산 목록 `budgetDeltaOrRange`(행 계산 불가) ·
+  리저브 대장 편집 금액 `reserveAmountKrw`(값 — · 금액 칸 오류 자리에 이유).
+  쓰기 길(제출 · 지급 확정 · 예산 줄을 쓰는 고객 승인)은 범위 문구로 거절한다.
+- 고객 승인: 승인 견적 합계(줄마다 상한 안이어도 더하면 넘을 수 있다)가 금액 칸 범위 밖이면 `setCustomerApproval`이 잠금 tx 안에서
+  게이트 뒤에 `KRW_RANGE_MESSAGE`로 거절한다 — 원가율(비움 · 0 · 그 밖)이나 PO 유무와 관계없이 같은 결과다(사용자 결정 2026-12-24
+  「승인 거절(금액 상한 문구)」). 견적 저장은 줄 단위로만 검사하고 차수 합계는 막지 않는다.
+- 이체액: 단건 · 일괄 지급 · 이체 파일이 같은 `transferKrwProblem`을 지나 상한 밖이면 `KRW_RANGE_MESSAGE` — 세금 규칙 종류와 관계없다.
+- 범위 밖이라는 사실도 금액 정보다: 막힘 글자는 금액과 같은 정보 항목 아래에 둔다(발행 요청 `vatBlockedReason` · 지급 `blockedReason`).
+  지급 대상 목록의 행 이유는 지급 총액을 못 보는 사람에게 `AMOUNT_HIDDEN`이 먼저 나가 범위 문구가 닿지 않는다.
+- 시험: `test/unit/money-fraction.property.test.ts`(시드 고정 속성 시험 — 독립 BigInt 오라클과 2만 건씩 대조, 고정 반례 포함) ·
+  `test/integration/tax-rate-bp.test.ts`(세율 저장 → 다시 읽기 → 계산). 입력 칸 → 계산 추적은 `docs/INPUT-TRACE.md`.
+
 ## 잠금 순서 예외
 
 - 정산 결재 최종 승인(05-11)은 잠금 순서가 결재 인스턴스 → 프로젝트 행이다 — ARCHITECTURE §4-8 (2)의 「첫 단계에서 프로젝트

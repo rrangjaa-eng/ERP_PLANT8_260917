@@ -15,7 +15,8 @@ import { PNL_COLUMN_LABELS as LABELS, type PnlTableRow } from "./list-cells";
 import styles from "./pnl-list.module.css";
 
 // 13-07 · 13-08(UI-SPEC S2) — 행 링크 표 열 열 개. 순서는 S1 줄 1과 같다(결정 P18): 프로젝트명 · 담당 PM · 견적 · 확정 비용 · 수익금 · 수익률 · 예상 비용 · 기준 · 굳기 · 상태.
-// 정렬 단추 없음(결정 Q6). 폰은 P1 셋(프로젝트명 · 수익금 · 굳기) + 접힌 줄 `{계산 불가 N건} · 담당 PM · 수익률 · 상태`, 700~1023은 P2 셋이 접힌 줄로(foldBelow).
+// 정렬 단추 없음(결정 Q6). 폰은 P1 둘(프로젝트명 · 수익금) + 접힌 줄 `{계산 불가 N건} · 담당 PM · 수익률 · 굳기 · 상태`, 700~1023은 foldBelow 셋이 접힌 줄로.
+// 굳기가 폰 P1이면 12자리 수익금과 함께 320의 쓸 수 있는 폭을 넘는다 — 폰에서만 접힌 줄로 간다(P2 · foldBelow 없음, SYSTEM §7-3 P1 폭 상한).
 // 행은 서버가 줄인 PnlTableRow — 그리는 값만 받는다(13-07 독립 검토 NOTE 3). 키 부재(project.value 숨김) 칸은 `—`.
 
 /** `계산 불가 N건` — ≥700은 프로젝트명 칸 2행(secondaryLine), 폰은 접힌 줄 맨 앞(secondaryText). 한 폭에 하나만 보인다 — 폰 2행 숨김은 공용 표 규칙(ui/table `data-secondary-folded`). */
@@ -72,7 +73,7 @@ function columns(thresholdPercent: number): TableColumn<PnlTableRow>[] {
     {
       key: "weakestTier",
       header: LABELS.weakestTier,
-      priority: "p1",
+      priority: "p2",
       // 결정 R6 · P17 — DTO weakestTier 그대로(화면이 금액으로 다시 정하지 않는다). 비용 행이 없으면 null → `—`.
       cell: (row) => (row.weakestTier ? <StatusTag status={TIER_WORD[row.weakestTier]} variant="text" /> : "—"),
     },

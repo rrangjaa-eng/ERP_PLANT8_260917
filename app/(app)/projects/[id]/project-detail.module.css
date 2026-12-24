@@ -406,6 +406,12 @@ td:has(> .rowNumber) {
   white-space: nowrap;
 }
 
+/* 이유 글(`계산 불가 · …`)은 숫자 묶음이 아니다. 숫자 칸(.alignRight)의 nowrap을 물려받으면 폰에서 한 덩어리로
+   문서를 넘친다 — 글은 줄바꿈한다(공용 표 칸 오류 이유 .issueReason과 같은 결). */
+.reasonText {
+  white-space: normal;
+}
+
 /* 04-16(DR-15) — 매출 표 금액 셀 2행은 PC에서만. 폰(<700)은 같은 묶음을 접힌 줄에 둔다. */
 @media (max-width: 699.98px) {
   .pcSecondary {

@@ -29,6 +29,7 @@ import { withTransaction } from "@/lib/db-transaction";
 import { log } from "@/lib/log";
 import { UserFacingError } from "@/lib/actions/user-facing-error";
 import { firstSelectableSubcategory } from "@/test/support/quote-subcategory";
+import { KRW_RANGE_MESSAGE } from "@/domain/money";
 
 // 04-41 — 액션(스키마 → 원장 합성 저장)을 직접 부르는 케이스용 세션 · revalidatePath · 합성 저장 호출 기록.
 // 합성 저장은 실제 구현을 그대로 감싸기만 한다(동작 불변 — 이 파일의 다른 케이스도 실제 경로를 탄다).
@@ -160,6 +161,25 @@ describe("domain/revenue saveRevenue/listRevenue (Phase 4, 실제 Postgres)", ()
 
     const financeDto = await listRevenue(finance, project.id);
     expect(Object.keys(financeDto)).toEqual(expect.arrayContaining(["issuedEntries", "paidEntries", "issuedTotalKrw", "paidGrossTotalKrw", "balanceKrw"]));
+  });
+
+  it("발행 줄 950,000,000,000 · 1,000,000 — 큰 줄만 부가세 · 합계 자리가 범위 막힘이고 작은 줄 값은 그대로다", async () => {
+    const { project } = await setupProject();
+    const finance = await createFinanceViewer();
+
+    await saveRevenue(finance, project.id, {
+      issuedEntries: [
+        { entryDate: "2026-09-01", amount: { currency: "KRW", amount: 950_000_000_000, fxRate: 1 } },
+        { entryDate: "2026-09-01", amount: { currency: "KRW", amount: 1_000_000, fxRate: 1 } },
+      ],
+    });
+    const dto = await listRevenue(finance, project.id);
+
+    const big = dto.issuedEntries?.find((entry) => entry.amount.amountKrw === 950_000_000_000);
+    const small = dto.issuedEntries?.find((entry) => entry.amount.amountKrw === 1_000_000);
+    expect(big).toMatchObject({ vatKrw: null, totalKrw: null, vatBlockedReason: `계산 불가 · ${KRW_RANGE_MESSAGE}` });
+    expect(small).toMatchObject({ vatKrw: 100_000, totalKrw: 1_100_000, vatBlockedReason: null });
+    expect(dto.issuedTotalKrw).toBe(950_001_000_000);
   });
 
   it("(e) 음수 금액 줄(환불·할인)이 저장된다(EXP-14)", async () => {
@@ -306,6 +326,7 @@ describe("파생 계약 금액 — 고객 승인된 현재 차수 합계 (04-16 
       vatRateLabel: "10%",
       sourceLabel: "2차 고객 승인 합계",
       pendingLabel: null,
+      vatBlockedReason: null,
     });
     expect(typeof dto.contract?.amountKrw).toBe("number");
     expect(typeof dto.contract?.vatKrw).toBe("number");
@@ -328,6 +349,24 @@ describe("파생 계약 금액 — 고객 승인된 현재 차수 합계 (04-16 
     expect(dto.contract?.sourceLabel).toBe("1차 고객 승인 합계");
   });
 
+  // 승인 합계 자체는 상한 안이어야 승인된다(13.1-01) — 상한 999,999,999,999에 부가세 10%를 더한 합계가 범위 밖이다.
+  it("계약 합 999,999,999,999 — 부가세 포함 합계가 금액 칸 범위 밖이면 표는 던지지 않고 부가세 · 합계 자리만 범위 막힘", async () => {
+    const { project, pmUserId } = await setupProject();
+    const pm = pmViewer(pmUserId);
+    const first = await firstRevisionId(project.id);
+    await insertLine(first, 500_000_000_000, { sortOrder: 0 });
+    await insertLine(first, 499_999_999_999, { sortOrder: 1 });
+    await approve(pm, first);
+
+    const dto = await listRevenue(pm, project.id);
+
+    expect(dto.contract?.amountKrw).toBe(999_999_999_999);
+    expect(dto.contract?.vatKrw).toBeNull();
+    expect(dto.contract?.totalKrw).toBeNull();
+    expect(dto.contract?.vatBlockedReason).toBe(`계산 불가 · ${KRW_RANGE_MESSAGE}`);
+    expect(dto.contract?.sourceLabel).toBe("1차 고객 승인 합계");
+  });
+
   it("(금지 항목) 새 차수(3차)를 만들어 현재가 미승인이면 `3차 고객 승인 전` — 2차 승인 합계로 대신하지 않는다", async () => {
     const { project, pm, revisionId } = await setupSecondRevision();
     await approve(pm, revisionId);
@@ -342,6 +381,7 @@ describe("파생 계약 금액 — 고객 승인된 현재 차수 합계 (04-16 
       vatRateLabel: null,
       sourceLabel: null,
       pendingLabel: "3차 고객 승인 전",
+      vatBlockedReason: null,
     });
   });
 

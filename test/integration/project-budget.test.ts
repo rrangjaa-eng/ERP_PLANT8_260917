@@ -14,7 +14,15 @@ import { createProject } from "@/domain/projects";
 import { assignTeam, createOrgUnit, createTeam } from "@/domain/org";
 import { saveProjectLedger } from "@/domain/projects/ledger";
 import { getCurrentQuoteRevision } from "@/domain/quotes/lines";
-import { listBudgetHistory, listBudgetRows, saveCostRateSetting, seedInitialBudgets, setBudgetManually } from "@/domain/projects/budget";
+import {
+  budgetBasisKrw,
+  listBudgetHistory,
+  listBudgetRows,
+  recordBudgetEvent,
+  saveCostRateSetting,
+  seedInitialBudgets,
+  setBudgetManually,
+} from "@/domain/projects/budget";
 import { createRevisionFromCurrent, setCustomerApproval } from "@/domain/quotes/revisions";
 import { approvalBasis } from "@/repositories/quote-revisions";
 import { importSettings } from "@/domain/settings/export";
@@ -24,6 +32,7 @@ import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { PROJECT_COST_RATE_PCT } from "@/domain/settings/keys";
 import type { ProjectStatus } from "@/domain/projects/status-transitions";
 import { addDays, kstToday } from "@/lib/kst-date";
+import { KRW_RANGE_MESSAGE } from "@/domain/money";
 
 // 07-24 (W4 · W5 · B-P1-5 · D-730 · D-733) — 예산 = 줄 합(한 번 잡으면 고정). 기준 금액이 늘 때만 늘어난 금액 × 그때 원가율 한 줄을
 // 사건과 같은 트랜잭션에 남기고, 예산 현황은 `projects.budget` 보기 + 정보 항목 `budget.amount`로만 금액을 싣는다.
@@ -290,6 +299,72 @@ async function makeAdmin(): Promise<Viewer> {
   return makeViewer(SYSADMIN_ROLE_ID);
 }
 
+// 13.1-01 B1 — 예산 증감이 금액 칸을 넘는 프로젝트 하나가 목록 전체를 죽이지 않는다. 고객 승인은 합계가 상한을 넘으면 거절되므로(아래)
+// 이 상태는 승인 거절 규칙 이전에 승인된 기존 데이터로만 생긴다 — 승인 표시를 직접 넣어 재현한다.
+describe("예산 증감 범위 밖 (13.1-01 B1)", () => {
+  it("승인 견적 합 1.2조 · 원가율 100%인 줄 없는 프로젝트가 있어도 목록은 던지지 않고 그 행만 계산 불가 · 정상 행은 그대로", async () => {
+    await setCostRate(100);
+    const big = await setupApproval();
+    await addExecutionLine(big.revisionId, 600_000_000_000);
+    await addExecutionLine(big.revisionId, 600_000_000_000);
+    await db.update(quoteRevisions).set({ customerApprovedAt: new Date("2026-09-18T15:00:00.000Z") }).where(eq(quoteRevisions.id, big.revisionId));
+    expect(await entriesOf(big.projectId)).toEqual([]);
+
+    const viewer = await makeBudgetViewer();
+    const ok = await setup();
+    await savePo(ok, 1_000_000);
+
+    const result = await listBudgetRows(viewer, { status: "in_progress" });
+    const bigRow = result.rows.find((row) => row.projectId === big.projectId);
+    expect(bigRow).toMatchObject({ computable: false, overrun: false });
+    expect(bigRow).not.toHaveProperty("budgetKrw");
+    expect(bigRow).not.toHaveProperty("remainingKrw");
+    expect(result.rows.find((row) => row.projectId === ok.projectId)).toMatchObject({ computable: true, budgetKrw: 1_000_000, usedKrw: 0, remainingKrw: 1_000_000 });
+    expect(result.uncomputableCount).toBe(1);
+    expect(result.totals).toEqual({ budgetKrw: 1_000_000, usedKrw: 0, remainingKrw: 1_000_000 });
+  });
+});
+
+// 13.1-01(사용자 결정 12/24 「승인 거절(금액 상한 문구)」) — 승인 견적 합계가 금액 칸 상한을 넘으면 원가율 · PO와 관계없이 같은 문구로 거절한다.
+describe("고객 승인 합계 상한 (13.1-01)", () => {
+  async function expectRejected(s: Awaited<ReturnType<typeof setupApproval>>, entriesBefore: Awaited<ReturnType<typeof entriesOf>>) {
+    await expect(approve(s.pm, s.revisionId)).rejects.toThrow(KRW_RANGE_MESSAGE);
+    expect(await entriesOf(s.projectId)).toEqual(entriesBefore);
+    const [revision] = await db.select().from(quoteRevisions).where(eq(quoteRevisions.id, s.revisionId));
+    expect(revision?.customerApprovedAt).toBeNull();
+  }
+
+  for (const rate of [null, 0, 40, 100]) {
+    it(`원가율 ${rate ?? "비움"} · 합계 1조(상한 + 1)이면 범위 문구로 거절 · 승인 · 예산 줄 없음`, async () => {
+      await setCostRate(rate);
+      const s = await setupApproval();
+      await addExecutionLine(s.revisionId, 500_000_000_000);
+      await addExecutionLine(s.revisionId, 500_000_000_000);
+      await expectRejected(s, []);
+    });
+  }
+
+  it("PO가 있어도(기준 = PO) 합계 1.2조 승인은 같은 문구로 거절", async () => {
+    await setCostRate(100);
+    const s = await setupApproval();
+    await savePo(s, 100_000_000, "in_progress");
+    const before = await entriesOf(s.projectId);
+    await addExecutionLine(s.revisionId, 600_000_000_000);
+    await addExecutionLine(s.revisionId, 600_000_000_000);
+    await expectRejected(s, before);
+  });
+
+  it("합계가 정확히 상한(999,999,999,999)이면 승인된다", async () => {
+    await setCostRate(null);
+    const s = await setupApproval();
+    await addExecutionLine(s.revisionId, 500_000_000_000);
+    await addExecutionLine(s.revisionId, 499_999_999_999);
+    await approve(s.pm, s.revisionId);
+    const [revision] = await db.select().from(quoteRevisions).where(eq(quoteRevisions.id, s.revisionId));
+    expect(revision?.customerApprovedAt).not.toBeNull();
+  });
+});
+
 describe("등록 PO → 처음 줄 (07-24 Task 2 · K2)", () => {
   it("원가율 70 · PO 1,000만으로 등록하면 등록 tx에 initial +700만 · PO 없으면 줄 없음", async () => {
     await setCostRate(70);
@@ -495,6 +570,23 @@ describe("처음 원가율 → 처음 줄 (07-24 Task 2 · D-747 · U3)", () => 
     expect(await entriesOf(later.projectId)).toEqual([]);
   });
 
+  // 13.1-01(사용자 결정 12/24 「그 프로젝트만 건너뛰기」) — 처음 증감이 금액 칸 범위 밖인 프로젝트 하나가 원가율 저장 전체를 막지 않는다.
+  it("승인 견적 합 1.2조 · 원가율 100% 첫 저장: 범위 밖 프로젝트만 줄 없이 건너뛰고 나머지 처음 줄과 값 저장은 그대로", async () => {
+    await setCostRate(null);
+    const admin = await makeAdmin();
+    const big = await setup("in_progress");
+    await addExecutionLine(big.revisionId, 600_000_000_000);
+    await addExecutionLine(big.revisionId, 600_000_000_000);
+    await db.update(quoteRevisions).set({ customerApprovedAt: new Date("2026-09-18T15:00:00.000Z") }).where(eq(quoteRevisions.id, big.revisionId));
+    const ok = await setup("in_progress");
+    await db.update(projects).set({ preEstimateAmountKrw: 10_000_000 }).where(eq(projects.id, ok.projectId));
+
+    expect(await saveCostRateSetting(admin, RATE_DEF, 100)).toEqual({ firstSave: true, createdCount: 1 });
+    expect(await getSettingValue(PROJECT_COST_RATE_PCT)).toBe(100);
+    expect(await entriesOf(big.projectId)).toEqual([]);
+    expect(await entriesOf(ok.projectId)).toEqual([{ reason: "initial", base: 10_000_000, rate: "100.0", delta: 10_000_000, memo: null }]);
+  });
+
   it("원가율 0 첫 저장은 firstSave · 0건", async () => {
     await setCostRate(null);
     const admin = await makeAdmin();
@@ -529,6 +621,64 @@ describe("처음 원가율 → 처음 줄 (07-24 Task 2 · D-747 · U3)", () => 
     await importSettings(admin, payload(70), { afterApply: seedInitialBudgets });
     expect(await getSettingValue(PROJECT_COST_RATE_PCT)).toBe(70);
     expect(await entriesOf(t.po.projectId)).toEqual([{ reason: "initial", base: 10_000_000, rate: "70.0", delta: 7_000_000, memo: null }]);
+  });
+
+  // 13.1-01(사용자 결정 12/24 「계속 「계산 불가」로」) — 예산 줄이 하나도 없는 프로젝트는 지금까지의 기준이 예산에 반영된 적이 없다.
+  // 그 뒤 사건은 증액분만이 아니라 기준 전체(0부터)로 판정한다 — 범위 밖이면 줄 없이 계산 불가로 남고, 범위 안이면 전체 예산 줄 하나다.
+  it("건너뛴 1.2조 프로젝트에 나중 증액 사건이 와도 줄이 없고 예산 현황 · 이력은 계산 불가 · 0 그대로", async () => {
+    await setCostRate(null);
+    const admin = await makeAdmin();
+    const big = await setup("in_progress");
+    await addExecutionLine(big.revisionId, 600_000_000_000);
+    await addExecutionLine(big.revisionId, 600_000_000_000);
+    await db.update(quoteRevisions).set({ customerApprovedAt: new Date("2026-09-18T15:00:00.000Z") }).where(eq(quoteRevisions.id, big.revisionId));
+    expect(await saveCostRateSetting(admin, RATE_DEF, 100)).toEqual({ firstSave: true, createdCount: 0 });
+
+    const prevBasisKrw = await budgetBasisKrw(big.projectId);
+    await addExecutionLine(big.revisionId, 100_000_000_000);
+    const written = await recordBudgetEvent(
+      admin,
+      big.projectId,
+      { reason: "new_approved_revision", prevBasisKrw, newBasisKrw: await budgetBasisKrw(big.projectId) },
+      db,
+    );
+    expect(written).toBe(0);
+    expect(await entriesOf(big.projectId)).toEqual([]);
+
+    const viewer = await makeBudgetViewer();
+    const result = await listBudgetRows(viewer, { status: "in_progress" });
+    const row = result.rows.find((candidate) => candidate.projectId === big.projectId);
+    expect(row).toMatchObject({ computable: false, overrun: false });
+    expect(row).not.toHaveProperty("budgetKrw");
+    expect(result.uncomputableCount).toBe(1);
+    expect((await listBudgetHistory(viewer, big.projectId, { cursor: null })).currentBudgetKrw).toBe(0);
+  });
+
+  it("처음 원가율 때 완료라 줄이 없던 프로젝트가 진행으로 돌아와 PO가 늘면 증액분이 아니라 기준 전체 × 율 한 줄", async () => {
+    await setCostRate(null);
+    const admin = await makeAdmin();
+    const back = await setup("completed");
+    await db.update(projects).set({ preEstimateAmountKrw: 10_000_000 }).where(eq(projects.id, back.projectId));
+    expect(await saveCostRateSetting(admin, RATE_DEF, 70)).toEqual({ firstSave: true, createdCount: 0 });
+
+    await db.update(projects).set({ status: "in_progress" }).where(eq(projects.id, back.projectId));
+    await savePo(back, 20_000_000, "in_progress");
+    expect(await entriesOf(back.projectId)).toEqual([{ reason: "po_amount_change", base: 20_000_000, rate: "70.0", delta: 14_000_000, memo: null }]);
+    const result = await listBudgetRows(await makeBudgetViewer(), { status: "in_progress" });
+    expect(result.rows.find((row) => row.projectId === back.projectId)).toMatchObject({ computable: true, budgetKrw: 14_000_000 });
+  });
+
+  it("직접 수정 줄만 있는 프로젝트의 증액 사건은 그대로 증액분만 더한다(직접 수정이 그때 예산을 정했다)", async () => {
+    await setCostRate(null);
+    const admin = await makeAdmin();
+    const manual = await setup("in_progress");
+    await db.update(projects).set({ preEstimateAmountKrw: 10_000_000 }).where(eq(projects.id, manual.projectId));
+    await setCostRate(70);
+    await setBudgetManually(await makeBudgetViewer(), manual.projectId, { budgetKrw: 5_000_000, expectedBudgetKrw: 0, memo: "직접 정함" });
+    expect(await saveCostRateSetting(admin, RATE_DEF, 70)).toEqual({ firstSave: false, createdCount: 0 });
+
+    await savePo(manual, 12_000_000, "in_progress");
+    expect(await budgetOf(manual.projectId)).toBe(5_000_000 + 1_400_000);
   });
 
   it("afterApply 없이 가져오면 기존 동작 그대로 — 줄 없음", async () => {

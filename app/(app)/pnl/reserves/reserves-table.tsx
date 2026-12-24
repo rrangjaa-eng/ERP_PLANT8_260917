@@ -22,7 +22,7 @@ import { useCommaInput } from "@/ui/input/use-comma-input";
 import { savedNoticeText, type FooterNoticeItem } from "@/ui/table/footer-notice";
 import type { CellEditability, CellIssue, TableColumn } from "@/ui/table/types";
 import { formatForeignLine, formatKrw, parseNumberInput, type NumberInputKind } from "@/lib/format-number";
-import { toKrw, type Currency } from "@/domain/money";
+import { MoneyInputError, toKrw, type Currency } from "@/domain/money";
 import type {
   ReserveBalanceRejection,
   ReserveCellEditability,
@@ -51,8 +51,8 @@ type Row = {
   entryDate: string;
   direction: ReserveDirection;
   money: Money;
-  /** 원화 환산 표시값 — 저장된 줄은 서버 값, 편집 중인 외화 줄은 금액 × 환율. */
-  amountKrw: number;
+  /** 원화 환산 표시값 — 저장된 줄은 서버 값, 편집 중인 외화 줄은 금액 × 환율. 환산할 수 없는 편집 값(범위 밖 · 수가 아님)은 null(—). */
+  amountKrw: number | null;
   fxRateTouched: boolean;
   projectId: string | null;
   /** 04-42 리뷰 B1 · S1 — 서버가 실은 이름(보관된 프로젝트·비활성 코드도). 편집하면 선택지의 이름으로 바뀐다. */
@@ -165,11 +165,25 @@ function sameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+// 리뷰 R6 — 서버와 같은 정수 스케일 환산(domain/money toKrw — 순수 함수라 클라이언트에서도 쓴다). 0.35 × 1,350 = 473.
+// 환산할 수 없는 값(1e21 이상 붙여넣기 · 수가 아님)은 렌더 중 던지지 않고 값 없음과 이유 — 저장하면 서버가 같은 분류로 거부한다.
+export function reserveAmountKrw(money: Money): { value: number; issue: null } | { value: null; issue: string } {
+  try {
+    return { value: toKrw(money), issue: null };
+  } catch (error) {
+    if (error instanceof MoneyInputError) return { value: null, issue: error.message };
+    throw error;
+  }
+}
+
 function withPatch(row: Row, patch: Patch): Row {
   const next = { ...row, ...patch };
-  // 리뷰 R6 — 서버와 같은 정수 스케일 환산(domain/money toKrw — 순수 함수라 클라이언트에서도 쓴다). 0.35 × 1,350 = 473.
-  if (patch.money) next.amountKrw = toKrw(patch.money);
+  if (patch.money) next.amountKrw = reserveAmountKrw(patch.money).value;
   return next;
+}
+
+function krwText(value: number | null): string {
+  return value === null ? "—" : formatKrw(value);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -963,7 +977,7 @@ export function ReservesTable({ viewerId, list: initialList, references, usdDefa
   }
 
   const cellIssue = (row: Row, columnKey: string): CellIssue | undefined => {
-    const message = cellErrors[row.id]?.[columnKey];
+    const message = cellErrors[row.id]?.[columnKey] ?? (columnKey === "amount" && row.amountKrw === null ? reserveAmountKrw(row.money).issue : null);
     return message ? { kind: "error", message } : undefined;
   };
 
@@ -1021,7 +1035,7 @@ export function ReservesTable({ viewerId, list: initialList, references, usdDefa
       cell: (row) => <Num value={row.isNew && row.money.amount === 0 ? null : row.amountKrw} />,
       secondaryLine: (row) => formatForeignLine(row.money),
       secondaryText: (row) => formatForeignLine(row.money) ?? "",
-      copyText: (row) => String(row.amountKrw),
+      copyText: (row) => (row.amountKrw === null ? "—" : String(row.amountKrw)),
       editCell: (row, ctx) => <MoneyEditCell rowKey={row.id} initial={row.money} usdDefaultFxRate={usdDefaultFxRate} onCommit={ctx.onCommit} />,
     },
     {
@@ -1422,7 +1436,7 @@ export function ReservesTable({ viewerId, list: initialList, references, usdDefa
           kind="reserve_entry"
           ownerId={evidenceRow.id}
           headingId={evidenceHeadingId}
-          title={`${evidenceRow.entryDate} ${evidenceRow.clientName} ${directionLabel(evidenceRow.direction)} ${formatKrw(evidenceRow.amountKrw)} 증빙`}
+          title={`${evidenceRow.entryDate} ${evidenceRow.clientName} ${directionLabel(evidenceRow.direction)} ${krwText(evidenceRow.amountKrw)} 증빙`}
           readOnly={!editableWidth}
           sectionClassName={ownedStyles.section}
           titleClassName={ownedStyles.title}
@@ -1433,7 +1447,7 @@ export function ReservesTable({ viewerId, list: initialList, references, usdDefa
         open={sheetRow !== undefined}
         onClose={() => setSheetRowId(null)}
         title={sheetRow ? `${sheetRow.entryDate} ${directionLabel(sheetRow.direction)}` : ""}
-        subtitle={sheetRow ? `${sheetRow.clientName} · ${formatKrw(sheetRow.amountKrw)}` : ""}
+        subtitle={sheetRow ? `${sheetRow.clientName} · ${krwText(sheetRow.amountKrw)}` : ""}
         items={
           sheetRow
             ? [
@@ -1454,7 +1468,7 @@ export function ReservesTable({ viewerId, list: initialList, references, usdDefa
         open={deleteTarget !== null}
         onClose={closeDeleteDialog}
         title={COPY.deleteTitle}
-        subtitle={deleteTarget ? `${deleteTarget.entryDate} · ${deleteTarget.clientName} · ${formatKrw(deleteTarget.amountKrw)}` : undefined}
+        subtitle={deleteTarget ? `${deleteTarget.entryDate} · ${deleteTarget.clientName} · ${krwText(deleteTarget.amountKrw)}` : undefined}
         resultLines={deleteTarget?.evidenceCount ? [COPY.deleteResult, `증빙 ${deleteTarget.evidenceCount}개 함께 보관`] : [COPY.deleteResult]}
         primary={{ label: COPY.deleteTitle, onConfirm: confirmDelete }}
       />

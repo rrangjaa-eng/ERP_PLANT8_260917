@@ -82,7 +82,7 @@ export type ExpenseDocumentDto = ExpenseDraftDto & {
   // 07.4 인쇄: 상세 화면 taxLine과 같은 result의 숫자 — 스냅숏 칸과 다를 수 있다(공급가를 고친 문서 · 기안자가 고칠 수 있는 반려 · 회수 문서는 지금 기준 계산).
   taxResult:
     | { ruleKind: TaxRuleKind; rate: number | null; vatKrw: number; withholdingKrw: number; companyBorneKrw: number; payableKrw: number }
-    | { unavailable: true }
+    | { unavailable: true; reason?: "range" }
     | null;
   // 05-06 세율 바뀜 — 번호 있는 문서만, 저장 스냅숏 값 대 지금 기준 재계산 값이 다를 때 한 줄(같으면 null). 조각 모양은 taxLine과 같다.
   taxDrift: { text: string; parts: TaxLinePart[] } | null;

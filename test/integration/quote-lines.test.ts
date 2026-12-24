@@ -213,6 +213,65 @@ describe("domain/quotes/lines saveQuoteLines (Phase 4, 실제 Postgres)", () => 
     ] });
     expect(await getSettingValue(FX_RECENT_RATE_USD)).toBe(1350.25);
   });
+
+  // R1(입력 칸 → 계산) — 칸 하나만 바꿔 저장 → 다시 읽기 → 견적가가 달라진다. 첫 저장도 다시 읽은 값으로 확인한다.
+  async function quoteAmountRoundTrip(first: Partial<QuoteLineWriteRow>, second: Partial<QuoteLineWriteRow>): Promise<[number, number]> {
+    const { revision, subcategoryValue } = await setupProject();
+    const id = randomUUID();
+    await saveQuoteLines(SYSTEM_VIEWER, revision.id, { rows: [
+      {
+        id, isNew: true, subcategory: subcategoryValue, itemName: "값 바꿈 줄",
+        quantity: 1,
+        unitPrice: { currency: "KRW", amount: 1_000, fxRate: 1 },
+        execution: { currency: "KRW", amount: 0, fxRate: 1 },
+        ...first,
+      },
+    ] });
+    const reread = async (): Promise<number> => {
+      const line = (await listQuoteLines(SYSTEM_VIEWER, revision.id, { status: "bidding", canWrite: true })).find((candidate) => candidate.id === id);
+      if (!line) throw new Error("저장한 줄이 없습니다");
+      return line.quoteAmountKrw;
+    };
+    const before = await reread();
+    const stored = await reloadLine(id);
+    await saveQuoteLines(SYSTEM_VIEWER, revision.id, { rows: [asInput(stored, { days: Number(stored.days), ...second })] });
+    return [before, await reread()];
+  }
+
+  it("견적 수량 값 바꾸면 결과 바뀜", async () => {
+    const unitPrice = { currency: "KRW" as const, amount: 1_200_000, fxRate: 1 };
+    expect(await quoteAmountRoundTrip({ quantity: 3, unitPrice }, { quantity: 4.5 })).toEqual([3_600_000, 5_400_000]);
+  });
+
+  it("견적 일수 값 바꾸면 결과 바뀜", async () => {
+    const unitPrice = { currency: "KRW" as const, amount: 1_001, fxRate: 1 };
+    // 1,001 × 2.5 = 2,502.5 → 반올림 2,503
+    expect(await quoteAmountRoundTrip({ days: 2, unitPrice }, { days: 2.5 })).toEqual([2_002, 2_503]);
+  });
+
+  it("견적 원화 단가 값 바꾸면 결과 바뀜", async () => {
+    expect(
+      await quoteAmountRoundTrip({ quantity: 2, unitPrice: { currency: "KRW", amount: 1_200_000, fxRate: 1 } }, { unitPrice: { currency: "KRW", amount: 1_300_000, fxRate: 1 } }),
+    ).toEqual([2_400_000, 2_600_000]);
+  });
+
+  it("견적 외화 금액 값 바꾸면 결과 바뀜", async () => {
+    expect(
+      await quoteAmountRoundTrip(
+        { unitPrice: { currency: "USD", amount: 150_000_000.02, fxRate: 1350 } },
+        { unitPrice: { currency: "USD", amount: 150_000_000.03, fxRate: 1350 } },
+      ),
+    ).toEqual([202_500_000_027, 202_500_000_041]);
+  });
+
+  it("견적 환율 값 바꾸면 결과 바뀜", async () => {
+    expect(
+      await quoteAmountRoundTrip(
+        { unitPrice: { currency: "USD", amount: 1_000, fxRate: 1350 } },
+        { unitPrice: { currency: "USD", amount: 1_000, fxRate: 1350.5 } },
+      ),
+    ).toEqual([1_350_000, 1_350_500]);
+  });
 });
 
 // ── 04-12(D-78 · 사용자 D10·D12 · CEO A-03·A-21·B-01 · 엔지 리뷰 A §2 P2) ──────────────────────

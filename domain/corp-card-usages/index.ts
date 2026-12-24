@@ -96,7 +96,6 @@ export class CardUsageRejectedError extends UserFacingError {}
 const LINK_MISSING = "연결 없음 · 연결 고르기";
 const CARD_NOT_ELIGIBLE = "카드 자격 없음 · 카드 고르기";
 const SHARED_CARD_FORBIDDEN = "공용 카드 등록 권한 없음 · 공용 카드는 경영관리";
-const AMOUNT_NOT_NUMBER = "숫자 아님 · 1,240,000처럼";
 const AMOUNT_NOT_POSITIVE = "결제 합계 0 이하 · 금액 고치기";
 const ITEM_MISSING = "항목 없음 · 항목 적기";
 const MERCHANT_MISSING = "가맹점 없음 · 가맹점 고르기";
@@ -387,7 +386,6 @@ function assertUsageBasics(input: CardUsageInput): void {
   if (futureError) throw new CardUsageRejectedError(futureError);
   if (input.linkKind === null) throw new CardUsageRejectedError(LINK_MISSING);
   const money = normalizeMoneyInput(input.total);
-  if (money.currency === "KRW" && !Number.isInteger(money.amount)) throw new CardUsageRejectedError(AMOUNT_NOT_NUMBER);
   if (toKrw(money) <= 0) throw new CardUsageRejectedError(AMOUNT_NOT_POSITIVE);
 }
 

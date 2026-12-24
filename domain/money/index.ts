@@ -1,8 +1,11 @@
 import type { Currency } from "@/domain/money/currency";
-import { UserFacingError } from "@/lib/actions/user-facing-error";
-import { formatKrw } from "@/lib/format-number";
+import { numberInputRejectionReason } from "@/lib/format-number";
+import { rateToBp, roundFraction, toScaledInt } from "@/domain/money/fraction";
+import { KRW_COLUMN_MAX, KRW_COLUMN_MIN, KRW_RANGE_MESSAGE, MoneyInputError } from "@/domain/money/errors";
 
 export type { Currency } from "@/domain/money/currency";
+export { roundFraction, toScaledInt, rateToBp } from "@/domain/money/fraction";
+export { KRW_COLUMN_MAX, KRW_COLUMN_MIN, KRW_RANGE_MESSAGE, MoneyInputError, type MoneyInputErrorReason } from "@/domain/money/errors";
 
 // Phase 4 — 금액 모델 단일 지점. `plant8/money-boundary` 린트가 이 모듈
 // 밖에서 `Money` 타입 산술을 막는다(eslint/rules/money-boundary.mjs). 문자열
@@ -35,101 +38,84 @@ export function roundingUnitOf(unit: number): RoundingUnit {
 }
 export type RoundingMethod = "truncate" | "round" | "ceil";
 
-// CEO 리뷰 D4 — 반올림은 서버 단일 함수 하나. 단위(1원·10원)와 방식(절사·
-// 반올림·올림)은 코드표 세금 규칙(04-02)·설정이 고른다. 이 함수는 그 셋을
-// 그대로 받아 적용만 한다.
-export function round(value: number, unit: RoundingUnit, method: RoundingMethod): number {
-  // E-23 — 부동소수 곱(712500 × 0.088 = 62699.99…)이 절사·올림에서 한 단위를 잃거나 더하지 않게
-  // 몫을 소수 6자리로 정규화한다. 금액은 정수 원·세율은 소수 4자리 이하(domain/settings/keys.ts가 강제)라 실제 값은 바뀌지 않는다.
-  // `* 1e6` 꼴은 큰 정수를 깨뜨린다 — toFixed는 큰 정수도 보존한다.
-  // 한계: |value / unit|이 약 86억을 넘으면 부동소수 간격이 1e-6보다 커서 이 정규화가 듣지 않는다.
-  const scaled = Number((value / unit).toFixed(6));
-  let steps: number;
-  switch (method) {
-    case "truncate":
-      steps = Math.trunc(scaled);
-      break;
-    case "round":
-      steps = Math.round(scaled);
-      break;
-    case "ceil":
-      steps = Math.ceil(scaled);
-      break;
-  }
-  return steps * unit;
-}
-
-// 통화·외화 금액·환율에서 원화 환산액(정수 원)을 계산한다. KRW는 fxRate가
-// 항상 1이라 amount 그대로 반올림된 값이 나온다 — 예외 분기가 없다.
+// 통화·외화 금액·환율에서 원화 환산액(정수 원)을 계산한다 — KRW도 환율 1인 같은 길이다. 원화는 정수만 받는다 — 소수는 화면과
+// 같은 글자로 거절한다(반올림해 저장하지 않는다). 외화 소수 2자리 · 환율 소수 4자리를 넘는 값도 이 입구에서 칸 오류로 거절한다.
+// 두 수를 정수 배율로 올려 곱한 뒤 한 번만 반올림해 부동소수점 오차(0.35×1350=472.49999999999994 등)가 없다. 범위는 보지 않는다(호출부 몫)
+// — 단 정수 배율로 옮길 수 없는 크기(1e21 이상)는 toScaledInt가 range로 던진다. 수가 아닌 금액은 not-finite, 환율은 fx-rate(정규화와 같은 분류).
 export function toKrw(input: MoneyInput): number {
-  // amount는 소수 2자리, fxRate는 소수 4자리로 저장된다 — 정수로 올려
-  // 곱한 뒤 나누면 부동소수점 오차(0.35×1350=472.49999999999994 등) 없이
-  // 정확한 값이 나온다.
-  const scaledAmount = Math.round(input.amount * 100);
-  const scaledRate = Math.round(input.fxRate * 10000);
-  const product = scaledAmount * scaledRate;
-  if (Number.isSafeInteger(product)) return round(product / 1e6, 1, "round");
-  // 원화 금액이 bigint(0016)라 곱이 2^53을 넘을 수 있다(원화 약 90억 초과) — double은 끝자리를 잃어 .5 경계를
-  // 틀리게 올린다. BigInt로 정확히 나눈 뒤 Math.round처럼(반은 +∞ 쪽) 반올림한다.
-  const million = BigInt(1_000_000);
-  const exact = BigInt(scaledAmount) * BigInt(scaledRate);
-  let quotient = exact / million;
-  let remainder = exact % million;
-  if (remainder < BigInt(0)) {
-    quotient -= BigInt(1);
-    remainder += million;
+  if (!Number.isFinite(input.amount)) throw new MoneyInputError("not-finite", NOT_FINITE_MESSAGE);
+  if (!Number.isFinite(input.fxRate)) throw new MoneyInputError("fx-rate", FX_RATE_MESSAGE, "fxRate");
+  if (input.currency === "KRW" && !Number.isInteger(input.amount)) {
+    throw new MoneyInputError("krw-fraction", numberInputRejectionReason("krw", "krw-fraction"));
   }
-  return Number(remainder * BigInt(2) >= million ? quotient + BigInt(1) : quotient);
+  if (!hasAtMostDecimals(input.amount, 2)) {
+    throw new MoneyInputError("precision", numberInputRejectionReason("foreign", "precision"));
+  }
+  if (!hasAtMostDecimals(input.fxRate, 4)) {
+    throw new MoneyInputError("precision", numberInputRejectionReason("fxRate", "precision"), "fxRate");
+  }
+  return Number(roundFraction(toScaledInt(input.amount, 2) * toScaledInt(input.fxRate, 4), BigInt(1_000_000), 1, "round"));
 }
 
-// 04-40(엔지니어링 리뷰 B §2 · DR-9) — 원화 금액 범위. 금액 입력 범위와 계산 견적가 상한이 같은 두 상수를 쓴다.
-// 원화 금액 컬럼은 bigint(0016)라 열 한계가 아니라 업무 상한이다 — 1조 원 미만(사용자 결정). 이 범위면 여러 줄을
-// 더한 목록 합계도 bigint·2^53 안에 머문다. 하한은 옛 integer 범위처럼 한 칸 넓어 차익 상한 판정이 살아 있다.
-export const KRW_COLUMN_MIN = -1_000_000_000_000;
-export const KRW_COLUMN_MAX = 999_999_999_999;
+// 계산 결과가 범위를 넘어 세금 · 합계를 보일 수 없는 자리의 한 줄 — 지출결의 세금 줄과 매출 · 발행 요청의 부가세 · 합계 자리가 같은 글자.
+export const KRW_RANGE_UNAVAILABLE = `계산 불가 · ${KRW_RANGE_MESSAGE}`;
 // 04-40 검토 SF-1 — 외화 금액 numeric(14,2) · 환율 numeric(12,4)의 정수부 한계(db/schema/money-columns.ts).
 const FOREIGN_AMOUNT_COLUMN_LIMIT = 1e12;
 const FX_RATE_COLUMN_LIMIT = 1e8;
+const NOT_FINITE_MESSAGE = "숫자 형식 오류 · 12,400,000처럼";
+const FX_RATE_MESSAGE = "환율 0 이하 · 환율 수정";
 
-// UI-SPEC rev 5 Copywriting `Error — 셀(금액 범위)` · `Error — 셀(숫자 자리)` · `Error — 셀(형식)`.
-export type MoneyInputErrorReason = "fx-rate" | "range" | "not-finite" | "precision";
+// 계산한 금액(BigInt)을 Number로 바꾸는 한 입구 — 금액 칸 범위 밖이면 조용히 자르지 않고 던진다. 세액 · 지급액 · 합계가 모두 지난다.
+export function krwFromBigInt(value: bigint, field: "amount" | "fxRate" = "amount"): number {
+  if (value < BigInt(KRW_COLUMN_MIN) || value > BigInt(KRW_COLUMN_MAX)) throw new MoneyInputError("range", KRW_RANGE_MESSAGE, field);
+  return Number(value);
+}
 
-export class MoneyInputError extends UserFacingError {
-  constructor(
-    readonly reason: MoneyInputErrorReason,
-    message: string,
-    readonly field: "amount" | "fxRate" = "amount",
-  ) {
-    super(message);
-  }
+// 정수 분수 끝처리 뒤 범위 검사 — 돈 곱셈 · 나눗셈 결과가 지나는 길.
+export function fractionKrw(
+  numerator: bigint,
+  denominator: bigint,
+  unit: RoundingUnit,
+  method: RoundingMethod,
+  field: "amount" | "fxRate" = "amount",
+): number {
+  return krwFromBigInt(roundFraction(numerator, denominator, unit, method), field);
 }
 
 export function withinKrwColumn(value: number): boolean {
   return value >= KRW_COLUMN_MIN && value <= KRW_COLUMN_MAX;
 }
 
+// 자리 검사 = 「정수 배율 변환(toScaledInt)이 성공하는가」 — 검사를 통과한 값은 곧 계산이 쓰는 정수라 둘이 어긋날 수 없다.
+// 1e21 이상은 자리가 아니라 범위라 toScaledInt의 MoneyInputError("range")가 그대로 나간다.
 function hasAtMostDecimals(value: number, digits: number): boolean {
-  const scaled = value * 10 ** digits;
-  return Math.abs(scaled - Math.round(scaled)) < 1e-6;
+  try {
+    toScaledInt(value, digits);
+    return true;
+  } catch (error) {
+    if (error instanceof RangeError) return false;
+    throw error;
+  }
 }
 
 // 04-40 — 금액 입력 한 규칙: KRW는 요청 환율을 버리고 1, USD는 환율 > 0 · 외화 소수 2자리 · 환율 소수 4자리, 원화 환산은
 // 정수 컬럼 범위 안. 부호는 보지 않는다(각 쓰기 경로의 몫). 조용히 반올림하지 않고 거부한다.
 export function normalizeMoneyInput(input: MoneyInput): MoneyInput {
-  if (!Number.isFinite(input.amount)) throw new MoneyInputError("not-finite", "숫자 형식 오류 · 12,400,000처럼");
+  if (!Number.isFinite(input.amount)) throw new MoneyInputError("not-finite", NOT_FINITE_MESSAGE);
   const normalized: MoneyInput =
     input.currency === "KRW" ? { currency: "KRW", amount: input.amount, fxRate: 1 } : { currency: input.currency, amount: input.amount, fxRate: input.fxRate };
   if (normalized.currency !== "KRW") {
     if (!Number.isFinite(normalized.fxRate) || normalized.fxRate <= 0) {
-      throw new MoneyInputError("fx-rate", "환율 0 이하 · 환율 수정", "fxRate");
+      throw new MoneyInputError("fx-rate", FX_RATE_MESSAGE, "fxRate");
     }
-    if (!hasAtMostDecimals(normalized.amount, 2)) throw new MoneyInputError("precision", "외화는 소수 2자리까지");
-    if (!hasAtMostDecimals(normalized.fxRate, 4)) throw new MoneyInputError("precision", "환율은 소수 4자리까지", "fxRate");
+    // 칸 상한을 자리보다 먼저 본다 — 1e21 이상은 자리 검사(toScaledInt)가 원화 범위 글자로 던져 외화 · 환율 칸 글자를 가린다.
     if (normalized.fxRate >= FX_RATE_COLUMN_LIMIT) throw new MoneyInputError("range", "환율 상한 초과 · 환율 수정", "fxRate");
     if (Math.abs(normalized.amount) >= FOREIGN_AMOUNT_COLUMN_LIMIT) throw new MoneyInputError("range", "외화 금액 상한 초과 · 금액 수정");
+    if (!hasAtMostDecimals(normalized.amount, 2)) throw new MoneyInputError("precision", "외화는 소수 2자리까지");
+    if (!hasAtMostDecimals(normalized.fxRate, 4)) throw new MoneyInputError("precision", "환율은 소수 4자리까지", "fxRate");
   }
   if (!withinKrwColumn(toKrw(normalized))) {
-    throw new MoneyInputError("range", `금액 상한 초과 · ${formatKrw(KRW_COLUMN_MAX)}원 이하`);
+    throw new MoneyInputError("range", KRW_RANGE_MESSAGE);
   }
   return normalized;
 }
@@ -181,7 +167,7 @@ export function negateMoneyColumns(columns: { currency: Currency; foreignAmount:
   amountKrw: number;
 } {
   const amountKrw = 0 - columns.amountKrw;
-  if (!withinKrwColumn(amountKrw)) throw new MoneyInputError("range", `금액 상한 초과 · ${formatKrw(KRW_COLUMN_MAX)}원 이하`);
+  if (!withinKrwColumn(amountKrw)) throw new MoneyInputError("range", KRW_RANGE_MESSAGE);
   const foreign = columns.foreignAmount;
   const foreignAmount = foreign === null || Number(foreign) === 0 ? foreign : foreign.startsWith("-") ? foreign.slice(1) : `-${foreign}`;
   return { currency: columns.currency, foreignAmount, fxRate: columns.fxRate, amountKrw };
@@ -190,30 +176,31 @@ export function negateMoneyColumns(columns: { currency: Currency; foreignAmount:
 // D-63(07.2 D-7230 개정): 견적가 = 수량(기본 1) × 단가 × 일수(기본 1). 서버 계산·저장, 브라우저 계산값은
 // 버린다(PROJ-02). 수량 · 일수가 비었거나 0 이하이면 기본 1이라 일수가 없는 기존 줄의 견적가는 그대로다(D-7231).
 export function quoteAmount(quantity: number | null | undefined, unitPrice: Money, days: number | null | undefined = 1): number {
-  return quoteAmountFromKrw(quantity, unitPrice.amountKrw, days);
+  return krwFromBigInt(quoteAmountFromKrw(quantity, unitPrice.amountKrw, days));
 }
 
-// 곱셈 순서(수량 × 단가 × 일수) 뒤 반올림 한 번 — 중간 반올림이 없다. 음수 단가도 같은 Math.round(−x.5 → −x)라
-// grossFromSignedTotal의 절댓값 대칭 규칙이 아니다(기존 규칙 그대로).
-function quoteAmountFromKrw(quantity: number | null | undefined, unitPriceKrw: number, days: number | null | undefined): number {
+// 곱셈 순서(수량 × 단가 × 일수) 뒤 반올림 한 번 — 중간 반올림이 없다. 수량 · 일수는 소수 2자리라 100배 정수로 곱하고 10000으로
+// 한 번 나눈다. 음수 단가도 같은 반올림(−x.5 → −x)이라 grossFromSignedTotal의 절댓값 대칭 규칙이 아니다(기존 규칙 그대로).
+function quoteAmountFromKrw(quantity: number | null | undefined, unitPriceKrw: number, days: number | null | undefined): bigint {
   const qty = quantity && quantity > 0 ? quantity : 1;
   const dayCount = days && days > 0 ? days : 1;
-  return round(qty * unitPriceKrw * dayCount, 1, "round");
+  return roundFraction(toScaledInt(qty, 2) * BigInt(unitPriceKrw) * toScaledInt(dayCount, 2), BigInt(10_000), 1, "round");
 }
 
 // 04-40(DR-9) — 수량 × 단가 × 일수로 계산한 견적가(quoteAmount와 같은 계산)가 quote_amount_krw 컬럼 범위 안인가. 서버 전용
-// import가 없어 화면도 같은 함수를 부른다.
+// import가 없어 화면도 같은 함수를 부른다. 자리 오류(원화 소수 · 외화 · 환율 자리)는 toKrw의 MoneyInputError 그대로 던지고,
+// 자리가 맞을 때 범위 초과만 false다.
 export function quoteAmountWithinBound(quantity: number | null | undefined, unitPrice: MoneyInput, days: number | null | undefined = 1): boolean {
-  return withinKrwColumn(quoteAmountFromKrw(quantity, toKrw(unitPrice), days));
+  const amount = quoteAmountFromKrw(quantity, toKrw(unitPrice), days);
+  return amount >= BigInt(KRW_COLUMN_MIN) && amount <= BigInt(KRW_COLUMN_MAX);
 }
 
-// 07.2 PU3(D-7223) — 수수료 = 기준 합 × 율(%). 율을 bp 정수(Math.round(율 × 100))로 바꿔 기준 × bp / 10000을 원 미만에서 한 번만
-// 반올림한다 — 율의 부동소수 오차(0.07 × 100 = 7.000…01)가 금액에 번지지 않는다. 기준 합은 견적 줄 견적가 합이라 0 이상을
+// 07.2 PU3(D-7223) — 수수료 = 기준 합 × 율(%). 율을 bp 정수(소수 2자리 배율)로 바꿔 기준 × bp / 10000을 원 미만에서 한 번만
+// 반올림한다 — 율의 부동소수 오차(0.07 × 100 = 7.000…01)가 금액에 번지지 않는다. 결과가 금액 범위 밖이면 던진다. 기준 합은 견적 줄 견적가 합이라 0 이상을
 // 전제한다(음수 수수료 줄은 기준에 들지 않는다). 율은 0 이상 100 이하만.
 export function commissionAmount(baseKrw: number, ratePercent: number): number {
   if (!Number.isFinite(ratePercent) || ratePercent < 0 || ratePercent > 100) throw new RangeError("율은 0 이상 100 이하");
-  const basisPoints = Math.round(ratePercent * 100);
-  return round((baseKrw * basisPoints) / 10_000, 1, "round");
+  return fractionKrw(BigInt(baseKrw) * toScaledInt(ratePercent, 2), BigInt(10_000), 1, "round");
 }
 
 // 차익 = 견적가 − 실행가. 실행가가 음수면(EXP-14 회수·환불) 차익이 견적가보다
@@ -231,22 +218,25 @@ export function splitWithRemainder(totalKrw: number, count: number): number[] {
   return Array.from({ length: count }, (_, i) => (i === count - 1 ? base + remainder : base));
 }
 
-// 04-02 Task 1 ① — 합계(부가세 포함)에서 공급가액을 역산한다. `round()`를
-// 재사용해 이 모듈 안에서도 반올림 지점이 하나다. **재계산 합계가 원래
-// 입력과 어긋나도 이 함수는 조정하지 않는다** — 1원 오차가 구조적임을
-// 04-RESEARCH.md Pattern 2가 설명한다. 차이 판단·표시는 호출자(도메인
-// revenue)의 몫이다.
-export function grossFromTotal(totalKrw: number, vatRate: number, unit: RoundingUnit, method: RoundingMethod): number {
-  const raw = totalKrw / (1 + vatRate);
-  return round(raw, unit, method);
+// 04-02 Task 1 ① — 합계(부가세 포함)에서 공급가액을 역산한다: 합계 × 10000 ÷ (10000 + 세율 bp)를 정수 분수로 한 번 끝처리.
+// **재계산 합계가 원래 입력과 어긋나도 이 함수는 조정하지 않는다** — 1원 오차가 구조적임을 04-RESEARCH.md Pattern 2가 설명한다.
+// 차이 판단·표시는 호출자(도메인 revenue)의 몫이다. 두 공개 함수는 범위 검사 없는 본체를 같이 쓰고 끝 값에서만 범위를 본다.
+function grossFromTotalBigInt(totalKrw: bigint, vatRate: number, unit: RoundingUnit, method: RoundingMethod): bigint {
+  const scale = BigInt(10_000);
+  return roundFraction(totalKrw * scale, scale + BigInt(rateToBp(vatRate)), unit, method);
 }
 
-// 06.1-02 — 부호 있는 합계의 역산. 음수는 절댓값으로 셈하고 부호를 붙인다 — `round()`의 Math.round · Math.ceil은 음수에서
-// 대칭이 아니라(−x.5 → −x) 취소 줄의 공급가가 원거래와 정확히 반대가 되지 않는다(06.1-RESEARCH Pitfall 6).
+export function grossFromTotal(totalKrw: number, vatRate: number, unit: RoundingUnit, method: RoundingMethod): number {
+  return krwFromBigInt(grossFromTotalBigInt(BigInt(totalKrw), vatRate, unit, method));
+}
+
+// 06.1-02 — 부호 있는 합계의 역산. 음수는 절댓값으로 셈하고 부호를 붙인다 — 반올림 · 올림은 음수에서 대칭이 아니라(−x.5 → −x)
+// 취소 줄의 공급가가 원거래와 정확히 반대가 되지 않는다(06.1-RESEARCH Pitfall 6). 범위는 부호를 붙인 끝 값에서만 본다 — 합계가
+// −1,000,000,000,000이면 절댓값 중간값은 상한을 넘지만 끝 값은 범위 안이다. BigInt라 −0이 생기지 않는다.
 export function grossFromSignedTotal(totalKrw: number, vatRate: number, unit: RoundingUnit, method: RoundingMethod): number {
-  if (totalKrw >= 0) return grossFromTotal(totalKrw, vatRate, unit, method);
-  // diffKrw(0, …) — 0으로 끝처리된 음수 합계가 -0이 되지 않게(직렬화 · Object.is 비교가 엇갈린다).
-  return diffKrw(0, grossFromTotal(-totalKrw, vatRate, unit, method));
+  const total = BigInt(totalKrw);
+  if (total >= BigInt(0)) return krwFromBigInt(grossFromTotalBigInt(total, vatRate, unit, method));
+  return krwFromBigInt(-grossFromTotalBigInt(-total, vatRate, unit, method));
 }
 
 // 05-03(06-02와 같은 이름 · 계약) — 원 정수 합과 차이. 부호를 유지하고 빈 배열의 합은 0이다.
@@ -262,7 +252,7 @@ export function diffKrw(a: number, b: number): number {
 const MINOR_UNITS = 100;
 
 function toMinor(amount: number): number {
-  return Math.round(amount * MINOR_UNITS);
+  return Number(toScaledInt(amount, 2));
 }
 
 // 05 /review A11 — 두 금액이 같은 기준(외화 = 최소 단위, 원화 = 원화 환산액)에서 같은가. 분할 지급 「마지막 회차」 판정이 쓴다.

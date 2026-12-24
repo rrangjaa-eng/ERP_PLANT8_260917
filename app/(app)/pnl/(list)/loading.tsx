@@ -15,7 +15,7 @@ const SKELETON_COLUMNS = [
   { key: "profitRatePct", priority: "p2", foldBelow: 1024, align: "right" },
   { key: "expectedCostKrw", priority: "p3", align: "right" },
   { key: "basisKind", priority: "p3", collapseBelow: 1280 },
-  { key: "weakestTier", priority: "p1" },
+  { key: "weakestTier", priority: "p2" },
   { key: "status", priority: "p2", foldBelow: 1024 },
 ] as const;
 

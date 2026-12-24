@@ -47,7 +47,8 @@
 - 결과가 금액 칸 범위(−1조 ~ 999,999,999,999원) 밖이면 `krwFromBigInt`가 `MoneyInputError("range")`를 던진다 — 잘리거나
   다른 값으로 저장되지 않는다. 합 · 차도 정수(`BigInt`)로 센 뒤 마지막에 한 번 범위를 본다.
 - 범위 밖은 읽기 길(목록 · 상세 · 미리보기)에서 던지지 않고 그 칸 · 그 행만 막는다 — 글자는 서버 상수(`KRW_RANGE_UNAVAILABLE` · `KRW_RANGE_MESSAGE`),
-  입구는 지출결의 `computeExpenseTax` · 지급 `payableOutcome` · 매출 · 발행 요청 `computeVat` · 수수료 `commissionCalc`. 쓰기 길(제출 · 지급 확정)은 범위 문구로 거절한다.
+  입구는 지출결의 `computeExpenseTax` · 지급 `payableOutcome` · 매출 · 발행 요청 `computeVat` · 수수료 `commissionCalc` · 예산 목록 `budgetDeltaOrRange`(행 계산 불가).
+  쓰기 길(제출 · 지급 확정 · 예산 줄을 쓰는 고객 승인)은 범위 문구로 거절한다.
 - 시험: `test/unit/money-fraction.property.test.ts`(시드 고정 속성 시험 — 독립 BigInt 오라클과 2만 건씩 대조, 고정 반례 포함) ·
   `test/integration/tax-rate-bp.test.ts`(세율 저장 → 다시 읽기 → 계산). 입력 칸 → 계산 추적은 `docs/INPUT-TRACE.md`.
 

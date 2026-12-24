@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { test, expect, type Locator } from "@playwright/test";
+import { test, expect, type Locator } from "@/test/e2e/helpers/test";
 import { db } from "@/db/client";
 import { projects, quoteLines } from "@/db/schema";
 import { reopenCompletedProject } from "@/domain/settlements/reopen";

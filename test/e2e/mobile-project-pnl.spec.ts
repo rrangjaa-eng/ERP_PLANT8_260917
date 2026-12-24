@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { measureAll, measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { hitBox, login, makeViewer, pnlBlock, pnlProject, tapReach } from "./project-pnl-helpers";
 import { makeEvidenceViewer } from "./pnl-evidence-helpers";

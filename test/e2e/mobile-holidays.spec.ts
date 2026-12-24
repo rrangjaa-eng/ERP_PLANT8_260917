@@ -1,5 +1,5 @@
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@/test/e2e/helpers/test";
 import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { db } from "@/db/client";

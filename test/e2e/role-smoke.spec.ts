@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { createAccount } from "@/domain/auth/accounts";
 import { lockoutConfig } from "@/domain/auth/lockout";
 import { SYSTEM_VIEWER } from "@/domain/viewer";

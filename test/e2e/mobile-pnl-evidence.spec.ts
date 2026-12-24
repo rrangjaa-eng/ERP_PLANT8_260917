@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@/test/e2e/helpers/test";
 import { measureAll, measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { setupExpenseProject } from "@/test/integration/fixtures/expenses";
 import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence } from "@/test/integration/fixtures/payments";

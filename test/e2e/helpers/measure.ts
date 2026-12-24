@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@/test/e2e/helpers/test";
 
 export type Box = { x: number; y: number; width: number; height: number };
 

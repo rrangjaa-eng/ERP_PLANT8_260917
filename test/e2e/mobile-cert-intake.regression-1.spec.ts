@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "@/test/e2e/helpers/test";
 import { createCertEvent } from "./helpers/cert";
 
 test.use({ viewport: { width: 375, height: 800 } });

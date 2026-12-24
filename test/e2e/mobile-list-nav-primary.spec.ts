@@ -1,5 +1,5 @@
 import { inArray } from "drizzle-orm";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { db } from "@/db/client";
 import { holidays } from "@/db/schema";

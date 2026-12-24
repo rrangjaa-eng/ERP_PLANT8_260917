@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { deflateSync } from "node:zlib";
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Page } from "@/test/e2e/helpers/test";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { files, quoteLines } from "@/db/schema";

@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "@/test/e2e/helpers/test";
 import { lotteFixture } from "@/test/fixtures/evidence-import/build";
 import { addLotteCard, clearEvidence, evidenceRows, evidenceTable, isServerAction, loginIntake, lotteLines, registerFile } from "./helpers/evidence";
 

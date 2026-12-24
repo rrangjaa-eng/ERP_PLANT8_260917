@@ -44,10 +44,13 @@
 - 세율은 bp 정수(`rateToBp` — ×10,000)로 바꿔 곱한다. 저장(`addHistorizedValue`) · 읽기(`getSettingValue`) · 가져오기(`importSettings`)
   세 경계가 같은 스키마로 소수 넷째 자리까지만 받는다(허용 오차 없음). 회사 대납 세율은 0~0.9999(gross-up 분모가 0이 되지 않게).
 - 외화 → 원화는 `toKrw` 한 입구가 자리를 판정한다 — 원화 소수는 「원화는 소수점 없이」, 외화 금액 2자리 · 환율 4자리 초과는 자리 오류.
+  수가 아닌 금액은 형식 오류(`not-finite`), 정수 배율로 옮길 수 없는 크기(1e21 이상 — 금액 · 수량 · 일수 · 환율)는 `toScaledInt`가
+  `MoneyInputError("range")`로 던진다(자리 오류 · 날 `RangeError`가 아니다 — 화면 렌더 입구가 범위를 「계산 불가」로 받는다).
 - 결과가 금액 칸 범위(−1조 ~ 999,999,999,999원) 밖이면 `krwFromBigInt`가 `MoneyInputError("range")`를 던진다 — 잘리거나
   다른 값으로 저장되지 않는다. 합 · 차도 정수(`BigInt`)로 센 뒤 마지막에 한 번 범위를 본다.
 - 범위 밖은 읽기 길(목록 · 상세 · 미리보기)에서 던지지 않고 그 칸 · 그 행만 막는다 — 글자는 서버 상수(`KRW_RANGE_UNAVAILABLE` · `KRW_RANGE_MESSAGE`),
-  입구는 지출결의 `computeExpenseTax` · 지급 `payableOutcome` · 매출 · 발행 요청 `computeVat` · 수수료 `commissionCalc` · 예산 목록 `budgetDeltaOrRange`(행 계산 불가).
+  입구는 지출결의 `computeExpenseTax` · 지급 `payableOutcome` · 매출 · 발행 요청 `computeVat` · 수수료 `commissionCalc` · 예산 목록 `budgetDeltaOrRange`(행 계산 불가) ·
+  리저브 대장 편집 금액 `reserveAmountKrw`(값 — · 금액 칸 오류 자리에 이유).
   쓰기 길(제출 · 지급 확정 · 예산 줄을 쓰는 고객 승인)은 범위 문구로 거절한다.
 - 시험: `test/unit/money-fraction.property.test.ts`(시드 고정 속성 시험 — 독립 BigInt 오라클과 2만 건씩 대조, 고정 반례 포함) ·
   `test/integration/tax-rate-bp.test.ts`(세율 저장 → 다시 읽기 → 계산). 입력 칸 → 계산 추적은 `docs/INPUT-TRACE.md`.

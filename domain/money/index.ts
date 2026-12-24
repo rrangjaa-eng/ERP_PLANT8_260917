@@ -1,10 +1,11 @@
 import type { Currency } from "@/domain/money/currency";
-import { UserFacingError } from "@/lib/actions/user-facing-error";
-import { formatKrw, numberInputRejectionReason } from "@/lib/format-number";
+import { numberInputRejectionReason } from "@/lib/format-number";
 import { rateToBp, roundFraction, toScaledInt } from "@/domain/money/fraction";
+import { KRW_COLUMN_MAX, KRW_COLUMN_MIN, KRW_RANGE_MESSAGE, MoneyInputError } from "@/domain/money/errors";
 
 export type { Currency } from "@/domain/money/currency";
 export { roundFraction, toScaledInt, rateToBp } from "@/domain/money/fraction";
+export { KRW_COLUMN_MAX, KRW_COLUMN_MIN, KRW_RANGE_MESSAGE, MoneyInputError, type MoneyInputErrorReason } from "@/domain/money/errors";
 
 // Phase 4 — 금액 모델 단일 지점. `plant8/money-boundary` 린트가 이 모듈
 // 밖에서 `Money` 타입 산술을 막는다(eslint/rules/money-boundary.mjs). 문자열
@@ -39,14 +40,15 @@ export type RoundingMethod = "truncate" | "round" | "ceil";
 
 // 통화·외화 금액·환율에서 원화 환산액(정수 원)을 계산한다 — KRW도 환율 1인 같은 길이다. 원화는 정수만 받는다 — 소수는 화면과
 // 같은 글자로 거절한다(반올림해 저장하지 않는다). 외화 소수 2자리 · 환율 소수 4자리를 넘는 값도 이 입구에서 칸 오류로 거절한다.
-// 두 수를 정수 배율로 올려 곱한 뒤 한 번만 반올림해 부동소수점 오차(0.35×1350=472.49999999999994 등)가 없다. 범위는 보지 않는다(호출부 몫).
+// 두 수를 정수 배율로 올려 곱한 뒤 한 번만 반올림해 부동소수점 오차(0.35×1350=472.49999999999994 등)가 없다. 범위는 보지 않는다(호출부 몫)
+// — 단 정수 배율로 옮길 수 없는 크기(1e21 이상)는 toScaledInt가 range로 던진다. 수가 아닌 금액은 not-finite, 환율은 fx-rate(정규화와 같은 분류).
 export function toKrw(input: MoneyInput): number {
+  if (!Number.isFinite(input.amount)) throw new MoneyInputError("not-finite", NOT_FINITE_MESSAGE);
+  if (!Number.isFinite(input.fxRate)) throw new MoneyInputError("fx-rate", FX_RATE_MESSAGE, "fxRate");
   if (input.currency === "KRW" && !Number.isInteger(input.amount)) {
     throw new MoneyInputError("krw-fraction", numberInputRejectionReason("krw", "krw-fraction"));
   }
   if (!hasAtMostDecimals(input.amount, 2)) {
-    // 원화 정수가 여기 걸리면 toFixed가 다루지 못하는 크기(1e21 이상)다 — 금액 범위 밖이다.
-    if (input.currency === "KRW") throw new MoneyInputError("range", KRW_RANGE_MESSAGE);
     throw new MoneyInputError("precision", numberInputRejectionReason("foreign", "precision"));
   }
   if (!hasAtMostDecimals(input.fxRate, 4)) {
@@ -55,31 +57,13 @@ export function toKrw(input: MoneyInput): number {
   return Number(roundFraction(toScaledInt(input.amount, 2) * toScaledInt(input.fxRate, 4), BigInt(1_000_000), 1, "round"));
 }
 
-// 04-40(엔지니어링 리뷰 B §2 · DR-9) — 원화 금액 범위. 금액 입력 범위와 계산 견적가 상한이 같은 두 상수를 쓴다.
-// 원화 금액 컬럼은 bigint(0016)라 열 한계가 아니라 업무 상한이다 — 1조 원 미만(사용자 결정). 이 범위면 여러 줄을
-// 더한 목록 합계도 bigint·2^53 안에 머문다. 하한은 옛 integer 범위처럼 한 칸 넓어 차익 상한 판정이 살아 있다.
-export const KRW_COLUMN_MIN = -1_000_000_000_000;
-export const KRW_COLUMN_MAX = 999_999_999_999;
-// 금액 칸 범위 밖 문구 하나 — 입력 정규화 · 조정 쌍 · 계산 결과 범위 검사가 같은 글자를 쓴다.
-export const KRW_RANGE_MESSAGE = `금액 상한 초과 · ${formatKrw(KRW_COLUMN_MAX)}원 이하`;
 // 계산 결과가 범위를 넘어 세금 · 합계를 보일 수 없는 자리의 한 줄 — 지출결의 세금 줄과 매출 · 발행 요청의 부가세 · 합계 자리가 같은 글자.
 export const KRW_RANGE_UNAVAILABLE = `계산 불가 · ${KRW_RANGE_MESSAGE}`;
 // 04-40 검토 SF-1 — 외화 금액 numeric(14,2) · 환율 numeric(12,4)의 정수부 한계(db/schema/money-columns.ts).
 const FOREIGN_AMOUNT_COLUMN_LIMIT = 1e12;
 const FX_RATE_COLUMN_LIMIT = 1e8;
-
-// UI-SPEC rev 5 Copywriting `Error — 셀(금액 범위)` · `Error — 셀(숫자 자리)` · `Error — 셀(형식)`.
-export type MoneyInputErrorReason = "fx-rate" | "range" | "not-finite" | "precision" | "krw-fraction";
-
-export class MoneyInputError extends UserFacingError {
-  constructor(
-    readonly reason: MoneyInputErrorReason,
-    message: string,
-    readonly field: "amount" | "fxRate" = "amount",
-  ) {
-    super(message);
-  }
-}
+const NOT_FINITE_MESSAGE = "숫자 형식 오류 · 12,400,000처럼";
+const FX_RATE_MESSAGE = "환율 0 이하 · 환율 수정";
 
 // 계산한 금액(BigInt)을 Number로 바꾸는 한 입구 — 금액 칸 범위 밖이면 조용히 자르지 않고 던진다. 세액 · 지급액 · 합계가 모두 지난다.
 export function krwFromBigInt(value: bigint, field: "amount" | "fxRate" = "amount"): number {
@@ -103,6 +87,7 @@ export function withinKrwColumn(value: number): boolean {
 }
 
 // 자리 검사 = 「정수 배율 변환(toScaledInt)이 성공하는가」 — 검사를 통과한 값은 곧 계산이 쓰는 정수라 둘이 어긋날 수 없다.
+// 1e21 이상은 자리가 아니라 범위라 toScaledInt의 MoneyInputError("range")가 그대로 나간다.
 function hasAtMostDecimals(value: number, digits: number): boolean {
   try {
     toScaledInt(value, digits);
@@ -116,17 +101,18 @@ function hasAtMostDecimals(value: number, digits: number): boolean {
 // 04-40 — 금액 입력 한 규칙: KRW는 요청 환율을 버리고 1, USD는 환율 > 0 · 외화 소수 2자리 · 환율 소수 4자리, 원화 환산은
 // 정수 컬럼 범위 안. 부호는 보지 않는다(각 쓰기 경로의 몫). 조용히 반올림하지 않고 거부한다.
 export function normalizeMoneyInput(input: MoneyInput): MoneyInput {
-  if (!Number.isFinite(input.amount)) throw new MoneyInputError("not-finite", "숫자 형식 오류 · 12,400,000처럼");
+  if (!Number.isFinite(input.amount)) throw new MoneyInputError("not-finite", NOT_FINITE_MESSAGE);
   const normalized: MoneyInput =
     input.currency === "KRW" ? { currency: "KRW", amount: input.amount, fxRate: 1 } : { currency: input.currency, amount: input.amount, fxRate: input.fxRate };
   if (normalized.currency !== "KRW") {
     if (!Number.isFinite(normalized.fxRate) || normalized.fxRate <= 0) {
-      throw new MoneyInputError("fx-rate", "환율 0 이하 · 환율 수정", "fxRate");
+      throw new MoneyInputError("fx-rate", FX_RATE_MESSAGE, "fxRate");
     }
-    if (!hasAtMostDecimals(normalized.amount, 2)) throw new MoneyInputError("precision", "외화는 소수 2자리까지");
-    if (!hasAtMostDecimals(normalized.fxRate, 4)) throw new MoneyInputError("precision", "환율은 소수 4자리까지", "fxRate");
+    // 칸 상한을 자리보다 먼저 본다 — 1e21 이상은 자리 검사(toScaledInt)가 원화 범위 글자로 던져 외화 · 환율 칸 글자를 가린다.
     if (normalized.fxRate >= FX_RATE_COLUMN_LIMIT) throw new MoneyInputError("range", "환율 상한 초과 · 환율 수정", "fxRate");
     if (Math.abs(normalized.amount) >= FOREIGN_AMOUNT_COLUMN_LIMIT) throw new MoneyInputError("range", "외화 금액 상한 초과 · 금액 수정");
+    if (!hasAtMostDecimals(normalized.amount, 2)) throw new MoneyInputError("precision", "외화는 소수 2자리까지");
+    if (!hasAtMostDecimals(normalized.fxRate, 4)) throw new MoneyInputError("precision", "환율은 소수 4자리까지", "fxRate");
   }
   if (!withinKrwColumn(toKrw(normalized))) {
     throw new MoneyInputError("range", KRW_RANGE_MESSAGE);

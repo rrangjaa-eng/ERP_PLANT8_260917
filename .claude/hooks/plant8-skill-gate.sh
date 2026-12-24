@@ -171,7 +171,7 @@ case "$event" in
                            git -C "$cwd" -c core.quotePath=false diff --name-only --diff-filter=d 2>/dev/null || true
                          fi
                          printf '%s' "$cmd" | grep -oE -- '(--files|[[:space:]]--)[[:space:]].*' | tr ' ' '\n' | grep -vE -- '^(--files|--)?$' || true; } | sort -u )"
-      if printf '%s\n' "$design_files" | is_ui_code_path; then
+      if is_ui_code_path <<<"$design_files"; then
         # 이번 커밋의 점검표 + 이 브랜치에서 이미 커밋한 점검표(origin/main 이후) — 같은 작업의 화면 커밋이 여러 번이어도 된다
         branch_base="$(git -C "$cwd" merge-base origin/main HEAD 2>/dev/null || true)"
         checks="$( { printf '%s\n' "$design_files";
@@ -214,7 +214,7 @@ $(printf '%s\n' "$body" | sed -n 's/^[[:space:]]*화면:[[:space:]]*//p' | tr ',
         done < <(printf '%s\n' "$design_files" | grep -E '^(app|ui)/.*\.(tsx|css)$' || true)
         [ -n "$e2e_specs" ] || [ -z "$uncovered" ] || deny "점검표 「화면:」 줄에 없는 화면을 커밋한다:${uncovered} — 이 화면을 점검표 「화면:」 줄에 더하고(파일이나 그 폴더, app/·ui/처럼 넓게 적기는 안 됨) 항목을 이 화면 기준으로 다시 확인하라."
       fi
-      if printf '%s\n' "$files" | is_code_path; then
+      if is_code_path <<<"$files"; then
         has_skill "$skills_file" "test-driven-development" && has_skill "$skills_file" "verification-before-completion" \
           || deny "코드 커밋 전에 superpowers 스킬을 이 에이전트에서 호출하라: 구현 전 test-driven-development, 완료·커밋 전 verification-before-completion (Skill 도구). 호출 뒤 커밋을 다시 시도하라."
       else
@@ -235,11 +235,11 @@ $(printf '%s\n' "$body" | sed -n 's/^[[:space:]]*화면:[[:space:]]*//p' | tr ',
   edit)
     path="$(printf '%s' "$payload" | jq -r '.tool_input.file_path // empty')"
     rel="${path#"${CLAUDE_PROJECT_DIR:-}"/}"
-    if printf '%s\n' "$rel" | is_ui_path; then
+    if is_ui_path <<<"$rel"; then
       has_skill "$skills_file" "design-gate" \
         || deny "화면 파일(app/의 .tsx·.css, ui/, docs/design/)을 고치기 전에 Skill 도구로 design-gate를 호출하라 — 브리프·화면 사용성 원칙·사용자 디자인 결정을 읽고 점검표를 준비한다. 호출 뒤 다시 시도하라."
     fi
-    printf '%s\n' "$rel" | is_code_path || exit 0
+    is_code_path <<<"$rel" || exit 0
     has_skill "$skills_file" "test-driven-development" \
       || deny "코드를 쓰기 전에 Skill 도구로 test-driven-development를 호출하라(실패 테스트 → 최소 구현 → 리팩터). 호출 뒤 다시 시도하라."
     [ -f "$debug_flag" ] || exit 0

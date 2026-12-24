@@ -7,11 +7,13 @@ import { assignTeam, createOrgUnit, createTeam } from "@/domain/org";
 import { createProject } from "@/domain/projects";
 import { getCurrentQuoteRevision, saveQuoteLines } from "@/domain/quotes/lines";
 import { db } from "@/db/client";
-import { codeItems, projects, quoteLines, revenueEntries } from "@/db/schema";
+import { codeItems, projects, quoteLines, quoteRevisions, revenueEntries } from "@/db/schema";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { addDays, kstToday } from "@/lib/kst-date";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { insertVendor } from "@/repositories/vendors";
+import { insertIssueRequest } from "@/repositories/revenue-issue-requests";
+import { KRW_RANGE_UNAVAILABLE } from "@/domain/money";
 import { listPermissions, listVisibility, upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { insertTempRole } from "./temp-roles";
 import { saveRevenue, type MoneyInputDto } from "@/domain/revenue";
@@ -1371,5 +1373,56 @@ test.describe("매출 줄 삭제 · 되돌리기 (07.6-01)", () => {
     await expect(dateCell).toContainText("미래 입금일 · 오늘까지 날짜 고르기");
     await expect(paid.locator("tfoot").getByText("오류 1칸 · 전부 거부", { exact: true })).toBeVisible();
     expect(await db.select().from(revenueEntries).where(eq(revenueEntries.projectId, projectIdOf(seeded.projectUrl)))).toHaveLength(3);
+  });
+});
+
+// 13.1-01 감사 D1 — 「계산 불가 · 금액 상한 초과 · …」는 숫자가 아니라 이유 글이다. 숫자 묶음(nowrap)에 넣으면 폰에서 한 덩어리(275px)가
+// 꺾이지 않아 문서가 가로로 넘쳤다(320 · 375에서 scrollWidth 387). 이유 글은 줄바꿈되고, 어느 폭에서도 문서가 넘치지 않는다.
+test.describe("금액 범위 밖 계약 · 발행 요청 — 이유 글은 줄바꿈 (13.1-01 D1)", () => {
+  test("승인 합계 1.2조 · 요청 9,500억 — 320 · 375 · 768에서 이유 글이 nowrap이 아니고 문서 가로 넘침 0", async ({ browser }) => {
+    const seeded = await seedRevenueProject({ quoteAmounts: [600_000_000_000, 600_000_000_000] });
+    const projectId = seeded.projectUrl.split("/").at(-1) ?? "";
+    const [project] = await db.select({ pmUserId: projects.pmUserId }).from(projects).where(eq(projects.id, projectId));
+    if (!project) throw new Error("프로젝트 없음");
+    await db.update(quoteRevisions).set({ customerApprovedAt: new Date(`${addDays(kstToday(new Date()), -1)}T03:00:00Z`) }).where(eq(quoteRevisions.projectId, projectId));
+    await insertIssueRequest(
+      SYSTEM_VIEWER,
+      { id: randomUUID(), projectId, requestedBy: project.pmUserId, desiredIssueDate: kstToday(new Date()), amountCurrency: "KRW", amountForeignAmount: null, amountFxRate: "1.0000", amountAmountKrw: 950_000_000_000, memo: null },
+      db,
+    );
+    await grantFinanceRole();
+    await upsertVisibility(SYSTEM_VIEWER, { roleId: "role-ceo", infoItem: "quote.amount", visible: true });
+    const finance = await createFixtureUser({ roleId: "role-ceo" });
+
+    for (const width of [320, 375, 768]) {
+      const context = await browser.newContext({ viewport: { width, height: 900 } });
+      const page = await context.newPage();
+      await login(page, finance.email, finance.password);
+      await page.goto(seeded.projectUrl);
+      await expect(contractValue(page)).toContainText(KRW_RANGE_UNAVAILABLE);
+      await page.evaluate(() => document.fonts.ready);
+      const measured = await measurePage(
+        page,
+        (text) => {
+          // 이유 글을 품은 가장 안쪽 요소(보이는 것만) — 그 요소의 white-space가 글이 꺾일 수 있는지를 정한다.
+          const holders = Array.from(document.querySelectorAll<HTMLElement>("body *")).filter(
+            (element) =>
+              (element.textContent ?? "").includes(text) &&
+              element.getBoundingClientRect().width > 0 &&
+              !Array.from(element.children).some((child) => (child.textContent ?? "").includes(text)),
+          );
+          return {
+            scrollWidth: document.documentElement.scrollWidth,
+            clientWidth: document.documentElement.clientWidth,
+            whiteSpaces: holders.map((element) => getComputedStyle(element).whiteSpace),
+          };
+        },
+        KRW_RANGE_UNAVAILABLE,
+      );
+      expect(measured.whiteSpaces.length, `${width}`).toBeGreaterThan(0);
+      expect(measured.whiteSpaces.filter((value) => value === "nowrap"), `${width}`).toEqual([]);
+      expect(measured.scrollWidth, `${width}`).toBeLessThanOrEqual(measured.clientWidth);
+      await context.close();
+    }
   });
 });

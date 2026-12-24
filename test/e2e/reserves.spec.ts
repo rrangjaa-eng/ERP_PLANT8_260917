@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { measureLocator, visibleBox } from "./helpers/measure";
+import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { isStrict } from "./design-principles";
 import { checkPrinciples } from "./principles-check";
@@ -14,6 +14,7 @@ import { setRoleArchived } from "@/repositories/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { recentFxRate } from "@/domain/money/currency";
+import { KRW_RANGE_MESSAGE } from "@/domain/money";
 import { createProject } from "@/domain/projects";
 import { createAccount } from "@/domain/auth/accounts";
 import { createOrgUnit, createTeam } from "@/domain/org";
@@ -458,6 +459,28 @@ test.describe("리저브 대장 — 쪽 · 오류 · 삭제 · 입력", () => {
     await focusGridCell(cell(page, 0, COL.evidence));
     await page.keyboard.press("Enter");
     await expect(cell(page, 0, COL.evidence)).toContainText("과세 거래 · 부가세가 붙는 세금계산서");
+  });
+});
+
+// 13.1-01 감사 D2 — 칸 오류 이유 글(`issueReason`)은 숫자 칸의 nowrap을 물려받으면 안 된다. 1e21 붙여넣기 뒤 폭을 줄이면
+// 이유 글 한 줄만큼 표가 넓어져 문서가 넘쳤다(375 · 320에서 402). 이유 글은 줄바꿈되고 문서는 넘치지 않는다.
+test.describe("리저브 대장 — 금액 칸 이유 글 줄바꿈 (13.1-01 D2)", () => {
+  test("금액 칸에 1e21 붙여넣기 → 같은 칸 이유 글 · 375 · 320으로 줄여도 이유 글이 nowrap이 아니고 문서 가로 넘침 0", async ({ page }) => {
+    const roles = await createRoles();
+    const client = await createClient("E2E리저브범위");
+    await seedEntries(client.id, [{ date: "2026-10-01", direction: "deposit", amount: 1_000_000 }]);
+    await openLedger(page, roles.finance);
+    await expect(ledger(page)).toBeVisible();
+    await pasteText(page, cell(page, 0, COL.amount), "1000000000000000000000");
+    await expect(cell(page, 0, COL.amount)).toContainText(KRW_RANGE_MESSAGE);
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      const reason = page.getByText(KRW_RANGE_MESSAGE, { exact: true });
+      await expect(reason).toBeVisible();
+      expect(await reason.evaluate((element) => getComputedStyle(element).whiteSpace), `${width}`).not.toBe("nowrap");
+      const { scrollWidth, clientWidth } = await measurePage(page, () => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
+      expect(scrollWidth, `${width}`).toBeLessThanOrEqual(clientWidth);
+    }
   });
 });
 

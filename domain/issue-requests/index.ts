@@ -291,14 +291,15 @@ type IssueRequestProjectable = {
   issuedEntryId: string | null;
   issuedEntryDate: string | null;
   amountKrw: number;
-  vatKrw: number;
-  totalKrw: number;
+  vatKrw: number | null;
+  totalKrw: number | null;
+  vatBlockedReason: string | null;
   issuedAmountKrw: number | null;
 };
 
 export type IssueRequestDto = Partial<IssueRequestProjectable>;
 
-const AMOUNT_KEYS = ["amountKrw", "vatKrw", "totalKrw"] as const;
+const AMOUNT_KEYS = ["amountKrw", "vatKrw", "totalKrw", "vatBlockedReason"] as const;
 
 export const ISSUE_REQUEST_DTO_SPEC: DtoSpec<IssueRequestProjectable, IssueRequestDto> = {
   fields: [
@@ -313,6 +314,8 @@ export const ISSUE_REQUEST_DTO_SPEC: DtoSpec<IssueRequestProjectable, IssueReque
     { key: "amountKrw", from: "amountKrw", infoItem: "revenue.issued_amount" },
     { key: "vatKrw", from: "vatKrw", infoItem: "revenue.issued_amount" },
     { key: "totalKrw", from: "totalKrw", infoItem: "revenue.issued_amount" },
+    // 부가세 · 합계를 셈할 수 없을 때의 막힘 글자 — 금액과 같은 정보 항목(금액을 못 보는 사람에게 범위 밖이라는 사실도 나가지 않는다).
+    { key: "vatBlockedReason", from: "vatBlockedReason", infoItem: "revenue.issued_amount" },
     // 상태 2행의 발행액(이어진 발행 줄의 금액)은 발행액을 볼 수 있는 사람에게만(A-605 — 요청 상태를 통한 우회 노출 없음).
     { key: "issuedAmountKrw", from: "issuedAmountKrw", infoItem: "revenue.issued_amount" },
   ],
@@ -336,6 +339,7 @@ async function toProjectable(row: IssueRequestListRow, deps?: Partial<RevenueDep
     amountKrw: row.amountAmountKrw,
     vatKrw: vat.vatKrw,
     totalKrw: vat.totalKrw,
+    vatBlockedReason: vat.vatBlockedReason,
     issuedAmountKrw: row.issuedAmountKrw,
   };
 }

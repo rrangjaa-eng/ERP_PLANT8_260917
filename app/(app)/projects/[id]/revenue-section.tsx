@@ -107,6 +107,7 @@ function entryCellIssue(row: EntryDraft, columnKey: string): CellIssue | undefin
 
 // 04-16(D-84) — 계약 금액은 입력이 아니라 서버가 파생한 값이다. 2행은 ` · ` 묶음 사이에서만 줄바꿈한다.
 function contractNoteGroups(contract: ContractInfo): string[] {
+  if (contract.vatBlockedReason) return [contract.vatBlockedReason, contract.sourceLabel ?? ""];
   if (contract.amountKrw === null || contract.vatKrw === null || contract.totalKrw === null) {
     return contract.pendingLabel ? [contract.pendingLabel] : [];
   }

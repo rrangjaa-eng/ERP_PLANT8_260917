@@ -13,6 +13,7 @@ import {
   rateToBp,
   roundingUnitOf,
   grossFromTotal,
+  KRW_RANGE_UNAVAILABLE,
   type Money,
   type Currency,
 } from "@/domain/money";
@@ -78,18 +79,25 @@ export type RevenueDeps = {
   getSettingValue: typeof defaultGetSettingValue;
 };
 
+// 부가세 포함 합계가 금액 칸 범위를 넘으면 던지지 않고 부가세 · 합계 없이 막힘 글자를 돌려준다 — 매출 표 · 발행 요청 목록 전체가
+// 한 줄 때문에 죽지 않고 그 칸 · 그 행만 막힌다. 범위 밖이 아닌 오류는 그대로 올린다.
 export async function computeVat(
   supplyKrw: number,
   evidenceDate: Date,
   deps?: Partial<RevenueDeps>,
-): Promise<{ vatKrw: number; totalKrw: number }> {
-  const result = await applyTaxRule(
-    supplyKrw,
-    VAT_SURCHARGE_RULE,
-    { paymentDate: evidenceDate, evidenceDate },
-    deps?.getSettingValue ? { getSettingValue: deps.getSettingValue } : undefined,
-  );
-  return { vatKrw: result.vatKrw, totalKrw: result.payableKrw };
+): Promise<{ vatKrw: number; totalKrw: number; vatBlockedReason: null } | { vatKrw: null; totalKrw: null; vatBlockedReason: string }> {
+  try {
+    const result = await applyTaxRule(
+      supplyKrw,
+      VAT_SURCHARGE_RULE,
+      { paymentDate: evidenceDate, evidenceDate },
+      deps?.getSettingValue ? { getSettingValue: deps.getSettingValue } : undefined,
+    );
+    return { vatKrw: result.vatKrw, totalKrw: result.payableKrw, vatBlockedReason: null };
+  } catch (error) {
+    if (error instanceof MoneyInputError && error.reason === "range") return { vatKrw: null, totalKrw: null, vatBlockedReason: KRW_RANGE_UNAVAILABLE };
+    throw error;
+  }
 }
 
 // 입금 줄 전용 — 통장 합계(부가세 포함)에서 공급가액을 역산한다. **재계산
@@ -122,6 +130,8 @@ export type RevenueEntryDto = {
   version: number;
   /** 07.6-01(Q1) — 이 줄을 지울 수 없는 이유(서버가 글자를 정한다). 발행 요청이 이어진 발행 줄만, 그 밖은 null. */
   deleteBlockedReason: string | null;
+  /** 부가세 · 합계를 셈할 수 없을 때 그 자리에 보일 글자(서버가 정한다). 발행 줄만, 셈했으면 null. */
+  vatBlockedReason: string | null;
 };
 
 // 07.6-01(Q1 · D-7610 — 사용자 카드 확정 11/4 22:24 KST 「그대로 막기」): 발행 요청이 이어진 발행 줄은 지우지 않는다.
@@ -136,6 +146,7 @@ export type ContractInfo = {
   vatRateLabel: string | null;
   sourceLabel: string | null;
   pendingLabel: string | null;
+  vatBlockedReason: string | null;
 };
 
 // project()가 필드 단위로 투영하는 대상. 배열 필드(issuedEntries·
@@ -176,7 +187,7 @@ registerDto({
 
 function toEntryDto(
   row: RevenueEntryRow,
-  computed: { vatKrw: number | null; totalKrw: number | null; computedGrossKrw: number | null; recomputeDeltaKrw: number | null },
+  computed: { vatKrw: number | null; totalKrw: number | null; vatBlockedReason: string | null; computedGrossKrw: number | null; recomputeDeltaKrw: number | null },
   deleteBlockedReason: string | null = null,
 ): RevenueEntryDto {
   const money = moneyFromRow({
@@ -192,6 +203,7 @@ function toEntryDto(
     amount: moneyToDto(money),
     vatKrw: computed.vatKrw,
     totalKrw: computed.totalKrw,
+    vatBlockedReason: computed.vatBlockedReason,
     computedGrossKrw: computed.computedGrossKrw,
     recomputeDeltaKrw: computed.recomputeDeltaKrw,
     note: row.note,
@@ -207,7 +219,7 @@ async function deriveContract(viewer: Viewer, projectId: string, deps?: Partial<
   const current = await repoFindLatestQuoteRevision(viewer, projectId);
   if (!current) throw new ProjectNotFoundError("존재하지 않는 프로젝트");
   if (current.customerApprovedAt === null) {
-    return { amountKrw: null, vatKrw: null, totalKrw: null, vatRateLabel: null, sourceLabel: null, pendingLabel: `${current.seq}차 고객 승인 전` };
+    return { amountKrw: null, vatKrw: null, totalKrw: null, vatRateLabel: null, sourceLabel: null, pendingLabel: `${current.seq}차 고객 승인 전`, vatBlockedReason: null };
   }
   const amountKrw = await repoSumQuoteAmountByRevision(viewer, current.id);
   const asOf = new Date(kstDateOf(current.customerApprovedAt));
@@ -220,6 +232,7 @@ async function deriveContract(viewer: Viewer, projectId: string, deps?: Partial<
     vatRateLabel: `${Number((vatRate * 100).toFixed(2))}%`,
     sourceLabel: `${current.seq}차 고객 승인 합계`,
     pendingLabel: null,
+    vatBlockedReason: vat.vatBlockedReason,
   };
 }
 
@@ -250,7 +263,7 @@ export async function listRevenue(viewer: Viewer, projectId: string, deps?: Part
       const vat = await computeVat(row.amountAmountKrw, new Date(row.entryDate), deps);
       return toEntryDto(
         row,
-        { vatKrw: vat.vatKrw, totalKrw: vat.totalKrw, computedGrossKrw: null, recomputeDeltaKrw: null },
+        { vatKrw: vat.vatKrw, totalKrw: vat.totalKrw, vatBlockedReason: vat.vatBlockedReason, computedGrossKrw: null, recomputeDeltaKrw: null },
         linkedEntryIds.has(row.id) ? LINKED_REQUEST_BLOCK : null,
       );
     }),
@@ -261,6 +274,7 @@ export async function listRevenue(viewer: Viewer, projectId: string, deps?: Part
       return toEntryDto(row, {
         vatKrw: null,
         totalKrw: null,
+        vatBlockedReason: null,
         computedGrossKrw: gross.grossKrw,
         recomputeDeltaKrw: gross.recomputeDeltaKrw,
       });

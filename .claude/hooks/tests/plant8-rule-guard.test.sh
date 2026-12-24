@@ -34,7 +34,7 @@ expect_rc() {
 
 expect_contains() {
   local desc="$1" haystack="$2" needle="$3"
-  if printf '%s' "$haystack" | grep -qF "$needle"; then
+  if grep -qF "$needle" <<<"$haystack"; then
     PASS=$((PASS + 1))
   else
     FAIL=$((FAIL + 1))
@@ -861,7 +861,7 @@ echo "== 연결: 스크립트가 검사하는 hearthbot 도구는 settings.json 
 SETTINGS="$HOOKS/../settings.json"
 matcher="$(jq -r '.hooks.PreToolUse[] | select(any(.hooks[]; .command | test("plant8-rule-guard"))) | .matcher' "$SETTINGS")"
 for t in $(grep -oE '^  mcp__hearthbot__[a-z_|]+\)' "$SCRIPT" | tr -d ' )' | tr '|' '\n'); do
-  if printf '%s' "$matcher" | tr '|' '\n' | grep -qx "$t"; then PASS=$((PASS + 1)); else FAIL=$((FAIL + 1)); echo "FAIL: wiring: $t 가 settings.json 매처에 없다"; fi
+  if grep -qx "$t" <<<"$(tr '|' '\n' <<<"$matcher")"; then PASS=$((PASS + 1)); else FAIL=$((FAIL + 1)); echo "FAIL: wiring: $t 가 settings.json 매처에 없다"; fi
 done
 
 echo "== P2: GNU 도구가 없으면 경고 후 통과 =="

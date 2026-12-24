@@ -32,7 +32,7 @@ expect_rc() {
 
 expect_contains() {
   local desc="$1" haystack="$2" needle="$3"
-  if printf '%s' "$haystack" | grep -qF "$needle"; then
+  if grep -qF "$needle" <<<"$haystack"; then
     PASS=$((PASS + 1))
   else
     FAIL=$((FAIL + 1))
@@ -272,7 +272,7 @@ echo "review" > "$projEnv/docs/designs/x-eng-review-test.md"
 git -C "$projEnv" add docs/designs && git -C "$projEnv" commit -q -m "docs: eng review report"
 HOOK_STDOUT_OTHER="$(printf '%s' "$(payload_tool "$SEnv" Read)" | PLANT8_ENV_ID=env_01OtherAccountPlant8 CLAUDE_PROJECT_DIR="$projEnv" bash "$HOOKS/plant8-session-boundary.sh" post-tool 2>/dev/null)"
 expect_contains "env: PLANT8_ENV_ID set -> announcement uses that id" "$HOOK_STDOUT_OTHER" "env_01OtherAccountPlant8"
-expect_true "env: PLANT8_ENV_ID set -> this account's id must not appear" "$(printf '%s' "$HOOK_STDOUT_OTHER" | grep -qF env_01BjvDha7fqn18V6L1UywqDh && echo false || echo true)"
+expect_true "env: PLANT8_ENV_ID set -> this account's id must not appear" "$(grep -qF env_01BjvDha7fqn18V6L1UywqDh <<<"$HOOK_STDOUT_OTHER" && echo false || echo true)"
 
 # ---------------------------------------------------------------------------
 # 사용자 결정(2026-10-01): 플랜·웨이브·quick 종료는 세션 경계가 아니다 — 같은 세션에서 다음 웨이브를 이어 간다.

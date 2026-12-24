@@ -10,7 +10,11 @@ export function sanitizeUrl(raw: string): string {
   if (url.protocol !== "http:" && url.protocol !== "https:") return "(invalid)";
 
   const segments = url.pathname.split("/");
-  const path = segments.map((segment, i) => (segments[i - 1] === "c" && segment ? ":token" : segment)).join("/");
+  // API 주소는 첫 칸 뒤에 재설정 토큰 · 저장 파일 이름이 실린다.
+  const path =
+    segments[1] === "api" && segments.length > 3
+      ? `/api/${segments[2]}/:rest`
+      : segments.map((segment, i) => (segments[i - 1] === "c" && segment ? ":token" : segment)).join("/");
   const keys = [...new Set(url.searchParams.keys())].map(encodeURIComponent);
   return keys.length ? `${path}?${keys.join("&")}` : path;
 }

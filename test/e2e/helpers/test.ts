@@ -5,6 +5,7 @@ import { sanitizeUrl } from "./failure-evidence";
 export * from "@playwright/test";
 
 const KEPT = 20;
+const EVIDENCE_TIMEOUT_MS = 5_000;
 
 function keep(list: string[], url: string): void {
   list.push(sanitizeUrl(url));
@@ -28,7 +29,9 @@ export const test = base.extend({
 
     if (testInfo.status === testInfo.expectedStatus || page.isClosed()) return;
     try {
-      const state = await page.evaluate(() => ({
+      // 멈춘 페이지에서 정리가 테스트 시간 끝까지 늘어나지 않게 기다림을 자른다.
+      const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), EVIDENCE_TIMEOUT_MS).unref());
+      const state = await Promise.race([timeout, page.evaluate(() => ({
         readyState: document.readyState,
         navigationType: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type ?? null,
         hydrated: [...document.querySelectorAll("body *")].some((el) =>
@@ -43,7 +46,7 @@ export const test = base.extend({
         activeElement: document.activeElement
           ? { tag: document.activeElement.tagName.toLowerCase(), ui: document.activeElement.getAttribute("data-ui") }
           : null,
-      }));
+      }))]);
       const evidence = { url: sanitizeUrl(page.url()), ...state, navigations, documentRequests };
       const path = testInfo.outputPath("failure-evidence.json");
       await writeFile(path, JSON.stringify(evidence, null, 2));

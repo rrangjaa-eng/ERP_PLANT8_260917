@@ -21,7 +21,7 @@ import { listCodeItems } from "@/repositories/code-tables";
 import { seoulDateToUtcDate, seoulToday } from "@/lib/dates";
 import { kstDateOf } from "@/lib/kst-date";
 import { formatKrw } from "@/lib/format-number";
-import { formatRatePercent, type Money } from "@/domain/money";
+import { formatRatePercent, KRW_RANGE_UNAVAILABLE, MoneyInputError, type Money } from "@/domain/money";
 
 // 05-03(Pattern 2) — 지출결의의 세금 호출자. 계산은 domain/money/tax.ts의 applyTaxRule 하나이고, 이 파일은 그 함수에
 // 넘길 날짜 · 세율 행을 고른다. 06-03이 같은 파일 · 같은 이름을 확장한다.
@@ -126,10 +126,11 @@ export type ExpenseTaxResult =
       companyBorneKrw: number;
       payableKrw: number;
     }
-  | { unavailable: true };
+  | { unavailable: true; reason?: "range" };
 
 // 증빙 종류 코드 항목의 세금 규칙 → 기준일 · 세율 행 → 세금 계산 한 번. 증빙 종류 · 공급가액이 비었거나
-// 규칙이 없거나 세율이 없으면 unavailable.
+// 규칙이 없거나 세율이 없으면 unavailable. 지급 총액 · 세액이 금액 칸 범위 밖이면 unavailable(reason "range") — 화면 · 목록이
+// 던지지 않고 그 문서만 「계산 불가」로 보인다(제출 · 지급 확정은 같은 원인을 거절 문구로 받는다).
 export async function computeExpenseTax(
   viewer: Viewer,
   doc: ExpenseTaxSource,
@@ -174,6 +175,7 @@ export async function computeExpenseTax(
     };
   } catch (error) {
     if (error instanceof SettingNotFoundError) return { unavailable: true };
+    if (error instanceof MoneyInputError && error.reason === "range") return { unavailable: true, reason: "range" };
     throw error;
   }
 }
@@ -184,6 +186,10 @@ export async function computeExpenseTax(
 
 export type TaxLinePart = { text: string; emphasis: boolean };
 
+function unavailableText(result: { unavailable: true; reason?: "range" }): string {
+  return result.reason === "range" ? KRW_RANGE_UNAVAILABLE : "계산 불가 · 세율 없음";
+}
+
 const SEP: TaxLinePart = { text: " · ", emphasis: false };
 
 export function taxLineText(result: ExpenseTaxResult, supply: Money, ruleLabel: string): { text: string; parts: TaxLinePart[] } {
@@ -193,7 +199,7 @@ export function taxLineText(result: ExpenseTaxResult, supply: Money, ruleLabel: 
   ];
   const segments: TaxLinePart[][] = [];
   if (result.unavailable) {
-    segments.push([{ text: "계산 불가 · 세율 없음", emphasis: false }]);
+    segments.push([{ text: unavailableText(result), emphasis: false }]);
   } else {
     if (supply.currency !== "KRW") segments.push(label("원화", formatKrw(supply.amountKrw)));
     const rate = result.rate === null ? null : formatRatePercent(result.rate);
@@ -249,6 +255,11 @@ export function snapshotSupplyDiffers(stored: ExpenseTaxResult, supplyKrw: numbe
 }
 
 export function taxDriftText(stored: ExpenseTaxResult, recomputed: ExpenseTaxResult): { text: string; parts: TaxLinePart[] } | null {
+  // 승인 뒤 세율이 바뀌어 지금 계산이 금액 칸 범위를 넘으면 비교할 값은 없지만 사라지면 안 된다 — 세금 한 줄과 같은 글자 한 줄.
+  if (!stored.unavailable && recomputed.unavailable && recomputed.reason === "range") {
+    const text = unavailableText(recomputed);
+    return { text, parts: [{ text, emphasis: false }] };
+  }
   if (stored.unavailable || recomputed.unavailable) return null;
   // 저장 세율은 소수 6자리(numeric(7,6))라 같은 자리로 맞춰 비교한다(05-06 돈 검토 m2).
   const sameRate = stored.rate?.toFixed(6) === recomputed.rate?.toFixed(6);

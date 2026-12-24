@@ -62,6 +62,8 @@ export const KRW_COLUMN_MIN = -1_000_000_000_000;
 export const KRW_COLUMN_MAX = 999_999_999_999;
 // 금액 칸 범위 밖 문구 하나 — 입력 정규화 · 조정 쌍 · 계산 결과 범위 검사가 같은 글자를 쓴다.
 export const KRW_RANGE_MESSAGE = `금액 상한 초과 · ${formatKrw(KRW_COLUMN_MAX)}원 이하`;
+// 계산 결과가 범위를 넘어 세금 · 합계를 보일 수 없는 자리의 한 줄 — 지출결의 세금 줄과 매출 · 발행 요청의 부가세 · 합계 자리가 같은 글자.
+export const KRW_RANGE_UNAVAILABLE = `계산 불가 · ${KRW_RANGE_MESSAGE}`;
 // 04-40 검토 SF-1 — 외화 금액 numeric(14,2) · 환율 numeric(12,4)의 정수부 한계(db/schema/money-columns.ts).
 const FOREIGN_AMOUNT_COLUMN_LIMIT = 1e12;
 const FX_RATE_COLUMN_LIMIT = 1e8;

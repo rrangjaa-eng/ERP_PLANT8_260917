@@ -1647,7 +1647,7 @@ async function loadSubmitFacts(
     prepaid: row.prepaid,
     prepaidReason: row.prepaidReason,
     evidenceCount,
-    taxUnavailable: tax.unavailable === true,
+    taxUnavailable: tax.unavailable ? (tax.reason === "range" ? "range" : "rules") : false,
   };
   return { facts, line, numbered, door, closedInstallments };
 }

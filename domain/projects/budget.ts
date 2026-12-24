@@ -55,7 +55,7 @@ export function budgetDelta(input: { newBasisKrw: number; prevBasisKrw: number; 
 
 // 읽기 길 판정 — 기준 금액이 승인 견적 합(줄 합)이면 금액 칸 상한이 없어 증감이 범위 밖일 수 있다. 그때는 던지지 않고 "range"를 돌려
 // 그 행만 계산 불가로 둔다(지출결의 computeExpenseTax · 매출 computeVat와 같은 방식). 쓰기 길(recordBudgetEvent)은 budgetDelta가 그대로
-// 던져 범위 문구로 거절한다.
+// 던져 범위 문구로 거절한다. 처음 원가율(seedInitialBudgets)은 쓰기 전에 이 판정으로 그 프로젝트만 건너뛴다.
 function budgetDeltaOrRange(input: Parameters<typeof budgetDelta>[0]): number | null | "range" {
   try {
     return budgetDelta(input);
@@ -115,7 +115,8 @@ async function insertEntry(viewer: Viewer, input: BudgetEntryInput, tx: DbOrTx):
 
 // 원가율 저장 tx 안에서 부른다(화면 저장 saveCostRateSetting · 가져오기 afterApply). 예산 줄이 하나도 없는 진행 프로젝트마다
 // 그때 기준 × 원가율 「처음」 한 줄. 프로젝트 id 오름으로 잠근 뒤 줄 없음을 다시 본다(그 사이 사건 훅이 줄을 썼으면 건너뛴다).
-// 만든 줄 수를 돌려준다.
+// 처음 증감이 금액 칸 범위 밖인 프로젝트(승인 견적 합은 상한이 없다)는 줄 없이 건너뛴다 — 그 하나가 원가율 저장 전체를 막지 않는다.
+// 줄이 없으니 예산 현황에서 그 행은 계산 불가로 남는다. 만든 줄 수를 돌려준다.
 export async function seedInitialBudgets(viewer: Viewer, tx: DbOrTx): Promise<number> {
   const costRatePct = await readCostRatePct(tx);
   if (costRatePct === null) return 0;
@@ -124,7 +125,9 @@ export async function seedInitialBudgets(viewer: Viewer, tx: DbOrTx): Promise<nu
   for (const projectId of ids) {
     await lockProjectForWrite(viewer, projectId, tx);
     if ((await sumBudgetKrw(viewer, projectId, tx)).count > 0) continue;
-    created += await recordBudgetEvent(viewer, projectId, { reason: "initial", prevBasisKrw: 0, newBasisKrw: await budgetBasisKrw(projectId, tx) }, tx);
+    const newBasisKrw = await budgetBasisKrw(projectId, tx);
+    if (budgetDeltaOrRange({ newBasisKrw, prevBasisKrw: 0, costRatePct }) === "range") continue;
+    created += await recordBudgetEvent(viewer, projectId, { reason: "initial", prevBasisKrw: 0, newBasisKrw }, tx);
   }
   return created;
 }

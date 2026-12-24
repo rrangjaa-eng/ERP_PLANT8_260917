@@ -33,7 +33,7 @@ stop_reminded="$state_dir/${session}.stop-reminded"
 
 gate_reviews="plan-ceo-review|plan-eng-review|plan-design-review"
 
-normalize() { sed -e 's/^\///' -e 's/^[^:]*://' -e 's/[[:space:]].*$//'; }
+normalize() { sed -e 's/^\///' -e 's/[[:space:]].*$//' -e 's/^.*://'; }
 
 # 이 세션에서 시작된 게이트 리뷰의 로그 줄(스킬 이름 · 시각 · session=)을 모두 출력한다.
 gate_review_lines() {
@@ -112,7 +112,7 @@ case "$event" in
 
   pre-tool)
     [ -z "$agent" ] || exit 0
-    subagent="$(printf '%s' "$payload" | jq -r '.tool_input.subagent_type // empty')"
+    subagent="$(printf '%s' "$payload" | jq -r '.tool_input.subagent_type // empty' | normalize)"
     skill="$(printf '%s' "$payload" | jq -r '.tool_input.skill // empty' | normalize)"
 
     started="$(gate_reviews_started)"

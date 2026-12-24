@@ -1181,7 +1181,7 @@ describe("금액 칸 범위 밖 지출결의", () => {
       expect(supplyRows).toEqual(expect.arrayContaining([doc?.taxLine?.text, RANGE_BLOCKED]));
 
       expect(await getPaymentView(payer, expenseId)).toMatchObject({ payableKrw: null, payableBlockedReason: KRW_RANGE_MESSAGE });
-      expect(await previewPayable(payer, { expenseId, payDate: seoulToday() })).toMatchObject({ payableKrw: null, blockedReason: KRW_RANGE_MESSAGE });
+      expect(await previewPayable(payer, { expenseId, payDate: seoulToday(NOW_2026) }, { now: NOW_2026 })).toMatchObject({ payableKrw: null, blockedReason: KRW_RANGE_MESSAGE });
       const target = (await listAllPaymentTargets(payer, {})).find((entry) => entry.row.id === expenseId);
       expect(target).toMatchObject({ payableKrw: null, reason: KRW_RANGE_MESSAGE, selectable: false });
       await expect(listPaymentTargets(payer, {})).resolves.toBeDefined();

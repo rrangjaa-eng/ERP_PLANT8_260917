@@ -3,6 +3,7 @@ import { gate } from "@/domain/rules/gate";
 import "@/domain/rules/register";
 import { buildExpenseSubmitContext, firstExpenseSubmitBlock, methodEvidencePairsOf, nextActionTarget, type ExpenseSubmitFacts } from "@/domain/expenses/gate";
 import type { PairGateInput } from "@/domain/payments/action-row";
+import { KRW_RANGE_MESSAGE } from "@/domain/money";
 
 // 05-06 Task 2(UI-SPEC S6 · Copywriting 「막힘 — 제출」) — 규칙 `expense.submit`은 ①~⑨를 순서대로 보고 첫 막힘 하나만 돌려준다.
 // 다음 한 수 대상(`nextActionTarget`)은 같은 순서 표를 읽는다. ① · ⑤ 글자는 기존 규칙(quote.customer-approval · quote.vendor-required) 결과다.
@@ -39,7 +40,7 @@ const BLOCKS = {
   6: { evidenceType: null },
   7: { supplyAmountKrw: 0 },
   8: { evidenceCount: 0 },
-  9: { taxUnavailable: true },
+  9: { taxUnavailable: "rules" },
 } satisfies Record<number, Partial<ExpenseSubmitFacts>>;
 
 function facts(...overrides: Partial<ExpenseSubmitFacts>[]): ExpenseSubmitFacts {
@@ -85,6 +86,10 @@ describe("expense.submit — 첫 이유 하나 · 순서 고정", () => {
 
   it("③과 ⑤를 함께 켜도 ③ — 막힘 칸 ⑥ · ⑦도 줄 막힘 뒤다", async () => {
     expect(await reasonOf(facts(BLOCKS[3], BLOCKS[5], { supplyAmountKrw: null, evidenceType: null }))).toBe(REASONS[3]);
+  });
+
+  it("⑨ 세금 범위 밖이면 범위 문구", async () => {
+    expect(await reasonOf(facts({ taxUnavailable: "range" }))).toBe(KRW_RANGE_MESSAGE);
   });
 });
 

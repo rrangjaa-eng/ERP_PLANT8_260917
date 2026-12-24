@@ -13,6 +13,7 @@
 | 화면 칸 | `quote_line.unitPrice` | `/projects/[id]` · 프로젝트 쓰기 권한(`projects` write) | `domain/quotes/lines.ts:703 computeQuoteLineAmounts` | `test/integration/quote-lines.test.ts` 「견적 원화 단가 값 바꾸면 결과 바뀜」 |
 | 화면 칸 | `quote_line.foreignAmount` | `/projects/[id]` · 프로젝트 쓰기 권한(`projects` write) | `domain/quotes/lines.ts:703 computeQuoteLineAmounts` | `test/integration/quote-lines.test.ts` 「견적 외화 금액 값 바꾸면 결과 바뀜」 |
 | 화면 칸 | `quote_line.fxRate` | `/projects/[id]` · 프로젝트 쓰기 권한(`projects` write) | `domain/quotes/lines.ts:703 computeQuoteLineAmounts` | `test/integration/quote-lines.test.ts` 「견적 환율 값 바꾸면 결과 바뀜」 |
+| 화면 칸 | `quote.commissionRate`(수수료 계산 패널 율) | `/projects/[id]` · 프로젝트 쓰기 권한(`projects` write) | `domain/quotes/commission.ts:46 commissionCalc` | `test/unit/domain/quotes/commission.test.ts` 「수수료 율 값 바꾸면 결과 바뀜」 · `test/e2e/quote-line-kinds.spec.ts` 「수수료 율 값 바꾸면 결과 바뀜」 |
 
 ## 분류 밖
 

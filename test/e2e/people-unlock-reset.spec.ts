@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Browser, type Page, type Request } from "@playwright/test";
+import { test, expect, type Browser, type Page, type Request } from "@/test/e2e/helpers/test";
 import { createAccount } from "@/domain/auth/accounts";
 import { lockoutConfig, windowStart } from "@/domain/auth/lockout";
 import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";

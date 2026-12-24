@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page, type Route } from "@playwright/test";
+import { test, expect, type Locator, type Page, type Route } from "@/test/e2e/helpers/test";
 import { visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
@@ -28,7 +28,7 @@ function memberRow(page: Page, person: Person): Locator {
 }
 
 async function openDetail(
-  browser: import("@playwright/test").Browser,
+  browser: import("@/test/e2e/helpers/test").Browser,
   baseURL: string | undefined,
   fx: { projectId: string },
   viewer: Person,

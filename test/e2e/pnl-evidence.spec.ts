@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { db } from "@/db/client";
 import { expenseEvidenceReviews, projects } from "@/db/schema";
 import { setupExpenseProject } from "@/test/integration/fixtures/expenses";

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { createFixtureUser, uniqueBusinessNo, waitForCardUsageSection } from "./fixtures";
 import { loginPage, waitForHydration } from "./leave-org";
 import { setupExpenseE2E } from "./expense-fixture";
@@ -244,7 +244,7 @@ test.describe("폭 320 — 어느 화면도 가로로 넘치지 않는다", () =
 
     // 행(주 행 + 접힌 줄)이 두 줄을 넘지 않는다 — 이름 span은 한 줄 말줄임이고 title이 전체 이름이다.
     // 한계 = 주 행 한 줄(줄 높이와 터치 목표 44 중 큰 쪽 + 위아래 여백) + 접힌 줄 한 줄(접힌 줄 줄 높이 + 아래 여백) — 이름이 두 줄로 꺾이면 줄 높이만큼 넘는다.
-    const lines = async (row: import("@playwright/test").Locator) =>
+    const lines = async (row: import("@/test/e2e/helpers/test").Locator) =>
       measureLocator(row, (main) => {
         const fold = main.nextElementSibling;
         const mainCell = main.querySelector("td");
@@ -276,7 +276,7 @@ test.describe("폭 320 — 어느 화면도 가로로 넘치지 않는다", () =
     expect.soft(await measureLocator(tag, (element) => element.scrollWidth <= element.clientWidth), "퇴직 태그 잘림 없음").toBe(true);
 
     // `떼기` 연결 실패 뒤에도 그 행이 두 줄을 넘지 않는다.
-    const failActions = (route: import("@playwright/test").Route) =>
+    const failActions = (route: import("@/test/e2e/helpers/test").Route) =>
       route.request().method() === "POST" && route.request().headers()["next-action"] ? route.abort() : route.fallback();
     await detail.route("**/*", failActions);
     const failingRow = section.getByRole("row").filter({ hasText: long.long.name.slice(0, 8) }).first();

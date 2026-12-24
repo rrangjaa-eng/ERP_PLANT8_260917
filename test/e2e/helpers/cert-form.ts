@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page } from "@/test/e2e/helpers/test";
 import { measurePage, visibleBox } from "./measure";
 
 // 04.3-15 Task 1 ①(eng-review newflow E14) — E′4 폼 채우기 · 서명 공용 도우미. 04.3-13 · 04.3-14 · 04.3-16 감사

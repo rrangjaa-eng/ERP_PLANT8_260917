@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { loginPage } from "./leave-org";
 import { loginAsAdmin } from "./people-list-helpers";
 import { setupExpenseE2E, archiveTempRoles } from "./expense-fixture";

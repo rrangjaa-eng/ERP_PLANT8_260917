@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Page } from "@/test/e2e/helpers/test";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { corpCardUsages, corpCards, evidenceRecordLinks, evidenceRecords } from "@/db/schema";

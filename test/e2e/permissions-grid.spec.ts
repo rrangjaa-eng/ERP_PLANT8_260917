@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@/test/e2e/helpers/test";
 import { measureAll, measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
@@ -247,7 +247,7 @@ test.describe("권한표 격자 (ADMN-01, D-40, 성공 기준 2)", () => {
     }
   }
   // DOM 감사 D1·D2·D4(PR #166): 계급 열 같은 폭 · 셀 전체 클릭 · 전체 선택 체크박스 32×32 영역.
-  async function loginAdmin(page: import("@playwright/test").Page) {
+  async function loginAdmin(page: import("@/test/e2e/helpers/test").Page) {
     const admin = await createFixtureUser({ roleId: SYSADMIN_ROLE_ID });
     await page.goto("/login");
     await page.getByLabel("이메일").fill(admin.email);

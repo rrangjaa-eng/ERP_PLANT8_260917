@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { loginAsAdmin } from "./people-list-helpers";
 import { SETTING_DEFS } from "@/domain/settings/keys";
 

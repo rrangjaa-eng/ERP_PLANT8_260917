@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { insertVendor } from "@/repositories/vendors";
 import { VIEWPORTS } from "../../scripts/codex-design-review/lib";

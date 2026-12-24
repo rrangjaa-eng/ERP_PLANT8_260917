@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { db } from "@/db/client";
 import { notificationRules, roles } from "@/db/schema";
 import { CONDITION_KINDS } from "@/domain/notify/condition-kinds";

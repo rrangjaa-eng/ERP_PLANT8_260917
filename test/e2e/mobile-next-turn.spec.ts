@@ -3,7 +3,7 @@ import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { measureAll, measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { db } from "@/db/client";
 import { purchaseRequests } from "@/db/schema";
@@ -256,7 +256,7 @@ for (const width of [375, 320]) {
       await openPhoneDocument(page, PHASE6_ITEMS);
     });
 
-    async function probe(page: import("@playwright/test").Page): Promise<LineProbe[]> {
+    async function probe(page: import("@/test/e2e/helpers/test").Page): Promise<LineProbe[]> {
       return measureAll(page.locator(".item"), (rows) =>
         rows.map((row) => {
           const lines = (el: Element) => new Set(Array.from((() => { const r = document.createRange(); r.selectNodeContents(el); return r.getClientRects(); })()).map((rect) => Math.round(rect.top))).size;

@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@/test/e2e/helpers/test";
 import { AxeBuilder } from "@axe-core/playwright";
 import { createExpenseFromLines } from "@/domain/expenses";
 import { loginPage, waitForHydration } from "./leave-org";

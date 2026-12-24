@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { test } from "@/test/e2e/helpers/test";
 import { insertRole, setRoleArchived } from "@/repositories/roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 

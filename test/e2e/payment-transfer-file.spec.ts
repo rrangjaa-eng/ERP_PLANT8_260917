@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
 import { readFile } from "node:fs/promises";
-import { test, expect, type Locator, type Page, type Request } from "@playwright/test";
+import { test, expect, type Locator, type Page, type Request } from "@/test/e2e/helpers/test";
 import { measureLocator, visibleBox } from "./helpers/measure";
 import { eq } from "drizzle-orm";
 import * as XLSX from "xlsx";

@@ -1,5 +1,5 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { createExpenseFromLines } from "@/domain/expenses";
 import { createIntakeManager, insertRecordFixture, setRecordVisibilityFixture } from "@/test/integration/fixtures/evidence";
 import { setupExpenseE2E } from "./expense-fixture";

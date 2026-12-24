@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "@/test/e2e/helpers/test";
 import { payWeekGroupLabel, resolvePaySchedule } from "@/domain/payments/pay-schedule";
 import { getSettingValue, setSettingValue } from "@/domain/settings/registry";
 import { PAYMENT_WEEKDAY } from "@/domain/settings/keys";

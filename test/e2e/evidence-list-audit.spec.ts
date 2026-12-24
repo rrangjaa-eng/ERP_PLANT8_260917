@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@/test/e2e/helpers/test";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { corpCards, corpCardUsages, evidenceImportBatches, evidenceRecords, orgUnits, teams } from "@/db/schema";

@@ -119,6 +119,10 @@ const eslintConfig = defineConfig([
             "CallExpression[callee.property.name=/^(evaluate|evaluateAll|evaluateHandle)$/] MemberExpression[property.name=/^(getBoundingClientRect|getClientRects|offsetWidth|offsetHeight|offsetTop|offsetLeft|clientWidth|clientHeight|scrollWidth|scrollHeight)$/]",
           message: "evaluate 안 크기·위치 재기 금지 — measure.ts measurePage/measureLocator/measureAll을 쓴다(스트리밍 숨은 조각에서 0 방지)",
         },
+        {
+          selector: "CallExpression[callee.property.name='finished']",
+          message: "Response.finished() 금지 — Next가 본문을 읽고 요청을 끊으면(net::ERR_ABORTED) requestfailed로 끝나 영영 안 풀린다. 화면에 반영된 결과를 expect로 기다린다",
+        },
       ],
     },
   },

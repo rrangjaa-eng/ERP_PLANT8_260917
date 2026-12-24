@@ -36,7 +36,6 @@ export const CARD_USAGE_AMOUNT_LOCKED = "카드 사용에 붙음 · 금액 잠�
 
 const AMOUNT_TOO_LARGE = "공급가가 합계보다 큼";
 const AMOUNT_SIGN_MISMATCH = "공급가 부호 다름";
-const AMOUNT_NOT_INTEGER = "숫자 형식 오류 · 12,400,000처럼";
 
 /** version 충돌 · 사전 판독 뒤 붙임이 바뀜 — 글자 `다른 사람이 {HH:mm}에 바꿈 · 새로 고침`(06 EvidenceReviewConflictError 꼴, DA-23). */
 export class EvidenceAmountConflictError extends UserFacingError {}
@@ -51,7 +50,6 @@ export type AmountResolution = { ok: true; amounts: EditedAmounts } | { ok: fals
 // 크기 · 부호는 비교만 하고 셈은 diffKrw 하나다(money 경계).
 export function resolveEditedAmounts(input: { totalKrw: number; supplyKrw: number }): AmountResolution {
   const { totalKrw, supplyKrw } = input;
-  if (!Number.isInteger(supplyKrw)) return { ok: false, reason: AMOUNT_NOT_INTEGER };
   try {
     normalizeMoneyInput({ currency: "KRW", amount: supplyKrw, fxRate: 1 });
   } catch (error) {

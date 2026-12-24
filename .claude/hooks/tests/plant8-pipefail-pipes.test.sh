@@ -9,6 +9,7 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOOKS="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO="$(cd "$HOOKS/../.." && pwd)"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -186,21 +187,23 @@ expect_scan "다 읽는 함수" "" 'norm() { sed "s/a/b/"; }
 cmd | norm'
 expect_scan "안 닫힌 따옴표는 알린다" UNBALANCED "echo 'abc"
 
-echo "== 실제 훅과 훅 시험 =="
-hooks=0 tests=0
-for f in "$HOOKS"/plant8-*.sh "$SCRIPT_DIR"/plant8-*.test.sh; do
+echo "== 실제 훅·훅 시험·scripts =="
+hooks=0 tests=0 scripts=0
+for f in "$HOOKS"/plant8-*.sh "$SCRIPT_DIR"/plant8-*.test.sh "$REPO"/scripts/*.sh; do
   [ -f "$f" ] || continue
-  case "$f" in *.test.sh) tests=$((tests + 1)) ;; *) hooks=$((hooks + 1)) ;; esac
+  # scripts/는 pipefail을 켠 파일만 — 켜지 않으면 앞 명령의 Broken pipe가 결과를 바꾸지 않는다.
+  case "$f" in "$REPO"/scripts/*) grep -Eq '^[[:space:]]*set -.*pipefail' "$f" || continue ;; esac
+  case "$f" in *.test.sh) tests=$((tests + 1)) ;; "$REPO"/scripts/*) scripts=$((scripts + 1)) ;; *) hooks=$((hooks + 1)) ;; esac
   found="$(scan "$f")"
   if [ -z "$found" ]; then
     PASS=$((PASS + 1))
   else
     FAIL=$((FAIL + 1))
-    while IFS= read -r line; do echo "FAIL: ${f#"$HOOKS"/}:$line"; done <<<"$found"
+    while IFS= read -r line; do echo "FAIL: ${f#"$REPO"/}:$line"; done <<<"$found"
   fi
 done
 # 경로가 어긋나 아무것도 훑지 않은 채 통과하지 않게 한다.
-if [ "$hooks" -gt 0 ] && [ "$tests" -gt 0 ]; then PASS=$((PASS + 1)); else FAIL=$((FAIL + 1)); echo "FAIL: 훑은 파일이 없다(훅 ${hooks}, 시험 ${tests})"; fi
+if [ "$hooks" -gt 0 ] && [ "$tests" -gt 0 ] && [ "$scripts" -gt 0 ]; then PASS=$((PASS + 1)); else FAIL=$((FAIL + 1)); echo "FAIL: 훑은 파일이 없다(훅 ${hooks}, 시험 ${tests}, scripts ${scripts})"; fi
 
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ] || exit 1

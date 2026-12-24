@@ -66,7 +66,7 @@ fi
 SVC="$(svc_name "$ENV")"
 
 SERVING="$(gcloud run services describe "$SVC" --region="$REGION" --project="$PROJECT" --format=json \
-  | jq -r '.status.traffic[]? | select(.percent == 100) | .revisionName' | head -n1)"
+  | jq -r '.status.traffic[]? | select(.percent == 100) | .revisionName' | awk 'NR<=1')"
 
 if [ -z "$SERVING" ]; then
   echo "no serving revision" >&2
@@ -87,7 +87,7 @@ REVISIONS="$(gcloud run revisions list --service="$SVC" --region="$REGION" --pro
 # 되돌릴 단위는 리비전이 아니라 **배포**(APP_GIT_SHA)다.
 rev_git_sha() {
   gcloud run revisions describe "$1" --region="$REGION" --project="$PROJECT" --format=json 2>/dev/null \
-    | jq -r '.spec.containers[0].env[]? | select(.name == "APP_GIT_SHA") | .value' | head -n1
+    | jq -r '.spec.containers[0].env[]? | select(.name == "APP_GIT_SHA") | .value' | awk 'NR<=1'
 }
 
 SERVING_SHA="$(rev_git_sha "$SERVING")"

@@ -189,7 +189,7 @@ ensure_network() {
   if [ "$DRY_RUN" = "1" ]; then
     return 0
   fi
-  if ! printf '%s\n' "$peering" | grep -qF "$VPC_RANGE"; then
+  if ! grep -qF "$VPC_RANGE" <<<"$peering"; then
     echo "private services access missing — run scripts/bootstrap-gcp.sh first" >&2
     exit 1
   fi
@@ -242,7 +242,7 @@ ensure_sql_db_users() {
   iam_user="$(runtime_sa "$ENV")@${PROJECT}.iam"
   local existing_users
   existing_users="$(run gcloud sql users list --instance="$instance" --project="$PROJECT" --format='value(name)')"
-  if ! printf '%s\n' "$existing_users" | grep -qF "$iam_user"; then
+  if ! grep -qF "$iam_user" <<<"$existing_users"; then
     run gcloud sql users create "$iam_user" --instance="$instance" --project="$PROJECT" --type=cloud_iam_service_account
   fi
 
@@ -312,7 +312,7 @@ _ensure_data_key_secret() {
         return 1
       fi
     fi
-  elif printf '%s' "$err" | grep -q 'NOT_FOUND'; then
+  elif grep -q 'NOT_FOUND' <<<"$err"; then
     run gcloud secrets create "$name" --replication-policy=user-managed --locations="$REGION" --project="$PROJECT"
     versions=""
   else
@@ -530,7 +530,7 @@ resolve_purge_auto_mode() {
   STAGE=resolve_purge_auto_mode
   local raw
   raw="$(git -C "$ROOT_DIR" show "${SHA}:infra/purge-certs-auto.mode" 2>/dev/null || true)"
-  PURGE_AUTO_MODE="$(printf '%s\n' "$raw" | awk '{ sub(/#.*/, ""); gsub(/[[:space:]]/, ""); if ($0 != "") { print; exit } }')"
+  PURGE_AUTO_MODE="$(awk '{ sub(/#.*/, ""); gsub(/[[:space:]]/, ""); if ($0 != "") { print; exit } }' <<<"$raw")"
   case "$PURGE_AUTO_MODE" in
     dry-run | apply) ;;
     *)
@@ -559,7 +559,7 @@ run_migrate() {
   if ! run gcloud run jobs execute "$(job_name "$ENV" migrate)" --region="$REGION" --project="$PROJECT" --wait; then
     local logs
     logs="$(run gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$(job_name "$ENV" migrate)\" AND jsonPayload.event=\"deploy.pool_rule_violation\"" --project="$PROJECT" --freshness=10m --limit=5 || true)"
-    if printf '%s' "$logs" | grep -q 'deploy.pool_rule_violation'; then
+    if grep -q 'deploy.pool_rule_violation' <<<"$logs"; then
       echo "PoolRuleViolation: max_instances × pool exceeds max_connections − 5" >&2
     else
       echo "migration failed" >&2
@@ -818,7 +818,9 @@ smoke() {
   # 바로 구분할 수 있게.
   echo "quick probe (no retry): / -> $(curl -s -o /dev/null -w '%{http_code}' "${target}/" 2>/dev/null || echo ERR), /login -> $(curl -s -o /dev/null -w '%{http_code}' "${target}/login" 2>/dev/null || echo ERR), /api/health -> $(curl -s -o /dev/null -w '%{http_code}' "${target}/api/health" 2>/dev/null || echo ERR)" >&2
 
-  if ! run curl -fsS --retry 20 --retry-delay 15 --retry-all-errors "${target}/api/health" | grep -q '"ok":true'; then
+  local health
+  if ! health="$(run curl -fsS --retry 20 --retry-delay 15 --retry-all-errors "${target}/api/health")" \
+    || ! grep -q '"ok":true' <<<"$health"; then
     _dump_service_diagnostics
     smoke_failed "/api/health did not return ok:true"
   fi
@@ -869,10 +871,10 @@ ensure_alerts() {
   # 중복되면(콘솔에서 수동 생성 등) 여러 줄이 섞여 그다음 sed 치환에
   # 줄바꿈이 끼어 정책 JSON이 깨진다. 하나만 쓴다(Fable 코드 리뷰,
   # 2026-09-18).
-  channel_name="$(run gcloud beta monitoring channels list --project="$PROJECT" --filter="displayName=\"${channel_display}\"" --format='value(name)' | head -n1)"
+  channel_name="$(run gcloud beta monitoring channels list --project="$PROJECT" --filter="displayName=\"${channel_display}\"" --format='value(name)' | awk 'NR<=1')"
   if [ -z "$channel_name" ]; then
     run gcloud beta monitoring channels create --project="$PROJECT" --display-name="$channel_display" --type=email --channel-labels="email_address=${ALERT_EMAIL}"
-    channel_name="$(run gcloud beta monitoring channels list --project="$PROJECT" --filter="displayName=\"${channel_display}\"" --format='value(name)' | head -n1)"
+    channel_name="$(run gcloud beta monitoring channels list --project="$PROJECT" --filter="displayName=\"${channel_display}\"" --format='value(name)' | awk 'NR<=1')"
   fi
 
   local metric
@@ -896,7 +898,7 @@ _upsert_policy() {
   local existing
   # 같은 이유(위 ensure_alerts 참고)로 큰따옴표를 쓰고, 중복 매치 대비로
   # 한 줄만 쓴다(Fable 코드 리뷰, 2026-09-18).
-  existing="$(run gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName=\"${display_name}\"" --format='value(name)' | head -n1)"
+  existing="$(run gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName=\"${display_name}\"" --format='value(name)' | awk 'NR<=1')"
   local tmpfile
   tmpfile="$(mktemp)"
   sed \

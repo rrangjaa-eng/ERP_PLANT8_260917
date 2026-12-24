@@ -24,6 +24,7 @@ import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { PROJECT_COST_RATE_PCT } from "@/domain/settings/keys";
 import type { ProjectStatus } from "@/domain/projects/status-transitions";
 import { addDays, kstToday } from "@/lib/kst-date";
+import { KRW_RANGE_MESSAGE } from "@/domain/money";
 
 // 07-24 (W4 · W5 · B-P1-5 · D-730 · D-733) — 예산 = 줄 합(한 번 잡으면 고정). 기준 금액이 늘 때만 늘어난 금액 × 그때 원가율 한 줄을
 // 사건과 같은 트랜잭션에 남기고, 예산 현황은 `projects.budget` 보기 + 정보 항목 `budget.amount`로만 금액을 싣는다.
@@ -314,6 +315,17 @@ describe("예산 증감 범위 밖 (13.1-01 B1)", () => {
     expect(result.rows.find((row) => row.projectId === ok.projectId)).toMatchObject({ computable: true, budgetKrw: 1_000_000, usedKrw: 0, remainingKrw: 1_000_000 });
     expect(result.uncomputableCount).toBe(1);
     expect(result.totals).toEqual({ budgetKrw: 1_000_000, usedKrw: 0, remainingKrw: 1_000_000 });
+  });
+
+  it("쓰기 길은 그대로 거절 — 원가율 100% · 승인 견적 합 1.2조면 고객 승인이 범위 문구로 거절되고 승인 · 예산 줄 모두 없다", async () => {
+    await setCostRate(100);
+    const s = await setupApproval();
+    await addExecutionLine(s.revisionId, 600_000_000_000);
+    await addExecutionLine(s.revisionId, 600_000_000_000);
+    await expect(approve(s.pm, s.revisionId)).rejects.toThrow(KRW_RANGE_MESSAGE);
+    expect(await entriesOf(s.projectId)).toEqual([]);
+    const [revision] = await db.select().from(quoteRevisions).where(eq(quoteRevisions.id, s.revisionId));
+    expect(revision?.customerApprovedAt).toBeNull();
   });
 });
 

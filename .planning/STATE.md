@@ -6,16 +6,16 @@ current_phase: 12
 current_phase_name: 기준 정리
 status: planning
 stopped_at: Phase 13 complete, ready to plan Phase 12
-last_updated: "2026-12-11T02:13:28.035Z"
+last_updated: "2026-12-16T07:16:58.627Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 13 complete, transitioned to Phase 12
-state_head: 97aa0a66af9b9745735d8a3dde12058890e79d04
+state_head: 2380537da6081284fae2e538e3fb953714e826d5
 progress:
-  total_phases: 7
+  total_phases: 8
   completed_phases: 1
   total_plans: 12
   completed_plans: 12
-  percent: 14
+  percent: 13
 ---
 
 # Project State
@@ -541,6 +541,7 @@ Recent decisions affecting current work:
 - Phase 07.6 edited: edited fields: goal, requirements, depends_on
 - Phase 07.4 inserted after Phase 7: 서류 출력: 일반 지출결의·구매 요청·연차 신청서 인쇄물, 8 전환 전(10/27 카드)
 - Phase 07.5 inserted after Phase 07: 화면 항목 추가 — Phase 10 기준 4(ADMN-07)에서 떼어 냄, 전환 전(사용자 카드 11/4, Phase 8 계획 스레드)
+- Phase 13.1 inserted after Phase 13: 돈·화면 결함 정리 (슬롭 수정 S0, 사용자 카드 2026-12-16 16:15 KST 안 C) (URGENT)
 
 ## Deferred Items
 

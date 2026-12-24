@@ -589,13 +589,13 @@ describe("공급가액 고침 — 팀 비용 · 외화 (06.5 D-6520)", () => {
     expect(await reviewOf(team.expenseId)).toMatchObject({ amountBeforeKrw: 1_350_000, amountAfterKrw: expected.amountKrw });
   });
 
-  it("원화 소수 고침 → 고침 칸 오류 `원화 소수점 · 소수점 없이`(반올림 저장 없음) · 문서 · 확인 기록 · version 그대로(PR-B /review)", async () => {
+  it("원화 소수 고침 → 고침 칸 오류 `원화는 소수점 없이`(반올림 저장 없음) · 문서 · 확인 기록 · version 그대로(PR-B /review)", async () => {
     const payer = await makePayer();
     session.viewer = payer;
     const krw = await approvedTeamExpense(await setupExpenseProject(), { currency: "KRW", amount: 440_000, fxRate: 1 });
     const fraction = await confirmEvidenceAction({ expenseId: krw.expenseId, version: krw.version, correctedSupplyAmount: 440_000.4 });
     expect(fraction?.serverError).toBeUndefined();
-    expect(fraction?.validationErrors).toMatchObject({ correctedSupplyAmount: { _errors: ["원화 소수점 · 소수점 없이"] } });
+    expect(fraction?.validationErrors).toMatchObject({ correctedSupplyAmount: { _errors: ["원화는 소수점 없이"] } });
     expect(await docRow(krw.expenseId)).toMatchObject({ supplyAmountKrw: 440_000, version: krw.version });
     expect(await reviewOf(krw.expenseId)).toBeNull();
   });

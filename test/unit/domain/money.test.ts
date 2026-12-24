@@ -481,3 +481,43 @@ describe("negateMoneyColumns", () => {
     expect(negateMoneyColumns({ currency: "KRW", foreignAmount: null, fxRate: "1.0000", amountKrw: -KRW_COLUMN_MAX }).amountKrw).toBe(KRW_COLUMN_MAX);
   });
 });
+
+describe("원화 소수 거부 — 자리 판정 한 입구 `toKrw`", () => {
+  function rejection(run: () => unknown): MoneyInputError {
+    try {
+      run();
+    } catch (error) {
+      if (error instanceof MoneyInputError) return error;
+      throw error;
+    }
+    throw new Error("거부되지 않았다");
+  }
+
+  it("원화 1000.5 · 1000.123 → toKrw · normalizeMoneyInput · moneyToColumns · quoteAmountWithinBound 모두 krw-fraction 「원화는 소수점 없이」", () => {
+    for (const amount of [1000.5, 1000.123]) {
+      const input: MoneyInput = { currency: "KRW", amount, fxRate: 1 };
+      for (const run of [() => toKrw(input), () => normalizeMoneyInput(input), () => moneyToColumns(input), () => quoteAmountWithinBound(1, input)]) {
+        const error = rejection(run);
+        expect(error.reason).toBe("krw-fraction");
+        expect(error.message).toBe("원화는 소수점 없이");
+      }
+    }
+  });
+
+  it("원화 정수 1000 · −1000 · 0은 통과한다", () => {
+    for (const amount of [1000, -1000, 0]) {
+      expect(toKrw({ currency: "KRW", amount, fxRate: 1 })).toBe(amount);
+      expect(normalizeMoneyInput({ currency: "KRW", amount, fxRate: 1 }).amount).toBe(amount);
+    }
+  });
+
+  it("toKrw에 바로 넘긴 외화 1.234 USD는 precision 「외화는 소수 2자리까지」 · 환율 1,350.12345는 「환율은 소수 4자리까지」(field fxRate)", () => {
+    const amount = rejection(() => toKrw({ currency: "USD", amount: 1.234, fxRate: 1350 }));
+    expect(amount.reason).toBe("precision");
+    expect(amount.message).toBe("외화는 소수 2자리까지");
+    const fx = rejection(() => toKrw({ currency: "USD", amount: 1.23, fxRate: 1350.12345 }));
+    expect(fx.reason).toBe("precision");
+    expect(fx.message).toBe("환율은 소수 4자리까지");
+    expect(fx.field).toBe("fxRate");
+  });
+});

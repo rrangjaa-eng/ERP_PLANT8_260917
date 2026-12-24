@@ -41,8 +41,8 @@ describe("resolveEditedAmounts", () => {
     if (!result.ok) expect(result.reason).toMatch(/^금액 상한 초과 · /);
   });
 
-  it("정수가 아닌 공급가 → 숫자 형식 오류", () => {
-    expect(resolveEditedAmounts({ totalKrw: 1_100_000, supplyKrw: 1.5 })).toEqual({ ok: false, reason: "숫자 형식 오류 · 12,400,000처럼" });
+  it("정수가 아닌 공급가 → 원화는 소수점 없이", () => {
+    expect(resolveEditedAmounts({ totalKrw: 1_100_000, supplyKrw: 1.5 })).toEqual({ ok: false, reason: "원화는 소수점 없이" });
     expect(resolveEditedAmounts({ totalKrw: 1_100_000, supplyKrw: Number.NaN }).ok).toBe(false);
   });
 });

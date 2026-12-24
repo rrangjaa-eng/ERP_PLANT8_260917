@@ -7,7 +7,7 @@ import { recordAction } from "@/domain/action-log/record";
 import { gate, GateBlockedError } from "@/domain/rules/gate";
 import "@/domain/rules/register";
 import { applyTaxRule, loadTaxRates as defaultLoadTaxRates, taxRatesReader, type TaxRates } from "@/domain/money/tax";
-import { diffKrw, grossFromTotal, KRW_RANGE_MESSAGE, MoneyInputError, moneyFromRow, remainingForInstallments, type Money } from "@/domain/money";
+import { diffKrw, grossFromTotal, KRW_RANGE_MESSAGE, MoneyInputError, moneyFromRow, remainingForInstallments, withinKrwColumn, type Money } from "@/domain/money";
 import { taxRuleSchema, type TaxRule } from "@/domain/code-tables/tax-rule";
 import { getSettingValue as defaultGetSettingValue } from "@/domain/settings/registry";
 import { EVIDENCE_REQUIRED, PAYMENT_METHOD_EVIDENCE_PAIRS, TAX_BASIS_DATE_VAT, TAX_BASIS_DATE_WITHHOLDING, type TaxBasisDate } from "@/domain/settings/keys";
@@ -485,6 +485,8 @@ function transferKrwProblem(value: number): string | null {
   if (!Number.isInteger(value)) return TRANSFER_FRACTION;
   if (!Number.isSafeInteger(value)) return TRANSFER_NOT_NUMBER;
   if (value <= 0) return TRANSFER_NOT_POSITIVE;
+  // 이체액도 금액 칸 범위 입구를 지난다 — 세금 규칙 종류(부가세 역산 여부)와 관계없이 같은 문구로 막는다.
+  if (!withinKrwColumn(value)) return KRW_RANGE_MESSAGE;
   return null;
 }
 

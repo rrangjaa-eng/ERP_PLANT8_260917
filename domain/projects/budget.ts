@@ -3,7 +3,7 @@ import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { can as defaultCan } from "@/domain/permissions/can";
 import { visible as defaultVisible } from "@/domain/permissions/visible";
 import { registerDto } from "@/domain/permissions/dto-registry";
-import { fractionKrw, toScaledInt } from "@/domain/money";
+import { fractionKrw, MoneyInputError, toScaledInt } from "@/domain/money";
 import { PROJECT_COST_RATE_PCT } from "@/domain/settings/keys";
 import { PROJECT_STATUS_WORD } from "@/domain/projects/status-word";
 import type { ProjectStatus } from "@/domain/projects/status-transitions";
@@ -51,6 +51,18 @@ export function budgetDelta(input: { newBasisKrw: number; prevBasisKrw: number; 
   if (increase <= 0) return null;
   const delta = fractionKrw(BigInt(increase) * toScaledInt(input.costRatePct, 1), BigInt(1000), 1, "round");
   return delta > 0 ? delta : null;
+}
+
+// 읽기 길 판정 — 기준 금액이 승인 견적 합(줄 합)이면 금액 칸 상한이 없어 증감이 범위 밖일 수 있다. 그때는 던지지 않고 "range"를 돌려
+// 그 행만 계산 불가로 둔다(지출결의 computeExpenseTax · 매출 computeVat와 같은 방식). 쓰기 길(recordBudgetEvent)은 budgetDelta가 그대로
+// 던져 범위 문구로 거절한다.
+function budgetDeltaOrRange(input: Parameters<typeof budgetDelta>[0]): number | null | "range" {
+  try {
+    return budgetDelta(input);
+  } catch (error) {
+    if (error instanceof MoneyInputError && error.reason === "range") return "range";
+    throw error;
+  }
 }
 
 // 원가율(설정 07-08) — 같은 tx에서 읽는다. 행이 없으면 기본값 null(D-734 — 0과 구분).
@@ -267,7 +279,7 @@ export async function listBudgetRows(
     // 줄이 없으면 기준 금액을 본다 — 0이면 예산이 없는 프로젝트라 행이 없다. 원가율 0이면 줄 없이 예산 0이 계산된 값이다(D-734).
     const basis = hasEntries ? null : fact.poAmountKrw > 0 ? fact.poAmountKrw : await budgetBasisKrw(fact.projectId);
     if (!hasEntries && basis === 0) continue;
-    const computable = hasEntries || budgetDelta({ newBasisKrw: basis ?? 0, prevBasisKrw: 0, costRatePct }) === null;
+    const computable = hasEntries || budgetDeltaOrRange({ newBasisKrw: basis ?? 0, prevBasisKrw: 0, costRatePct }) === null;
     const budgetKrw = hasEntries ? fact.budgetSumKrw : 0;
     const remainingKrw = budgetKrw - fact.usedKrw;
     const overrun = seeAmount && computable && remainingKrw < 0;

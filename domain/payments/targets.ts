@@ -136,6 +136,7 @@ function reasonOf(row: PaymentTargetRow, bar: ExpenseActionBar, payable: Payable
   }
   if (bar.row === "P5" || bar.row === "P6") return "지급 완료";
   if (bar.row === "P2") return EVIDENCE_UNCONFIRMED;
+  // 순서가 가림이다 — 지급 총액을 못 보는 사람은 bar가 AMOUNT_HIDDEN을 먼저 내므로 금액 범위 이유(금액 정보)가 나가지 않는다.
   if (bar.blockReason) return bar.blockReason;
   if (payable.blockedReason !== null) return payable.blockedReason;
   // 2026-10-24 사용자 결정(G13 일부 변경): 지급처 거래처가 확인 전이면 고를 수 없다 — 이체 파일 · 일괄 지급이 이 판정을 다시 읽는다.

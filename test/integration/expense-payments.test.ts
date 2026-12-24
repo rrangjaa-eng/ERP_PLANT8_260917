@@ -1185,6 +1185,17 @@ describe("금액 칸 범위 밖 지출결의", () => {
       const target = (await listAllPaymentTargets(payer, {})).find((entry) => entry.row.id === expenseId);
       expect(target).toMatchObject({ payableKrw: null, reason: KRW_RANGE_MESSAGE, selectable: false });
       await expect(listPaymentTargets(payer, {})).resolves.toBeDefined();
+      // 13.1-01(cso-alt F3) — 범위 밖이라는 사실도 금액 정보다(발행 요청 vatBlockedReason과 같은 원칙): 지급 총액을 못 보는 사람의 행 이유에는 범위 문구가 없다.
+      const hiddenPayer = await makePaymentManager();
+      if (!hiddenPayer.roleId) throw new Error("계급 없음");
+      await upsertVisibility(SYSTEM_VIEWER, { roleId: hiddenPayer.roleId, infoItem: "expense.value", visible: true });
+      const hiddenTarget = (await listAllPaymentTargets(hiddenPayer, {})).find((entry) => entry.row.id === expenseId);
+      expect(hiddenTarget?.selectable).toBe(false);
+      expect(hiddenTarget?.reason).not.toContain("금액 상한");
+      const hiddenRow = (await listPaymentTargets(hiddenPayer, {})).groups.flatMap((group) => group.rows).find((row) => row.id === expenseId);
+      expect(hiddenRow).toBeDefined();
+      expect(hiddenRow?.reason ?? "").not.toContain("금액 상한");
+      expect(hiddenRow).not.toHaveProperty("payableKrw");
       await expect(completeExpensePayment(payer, { expenseId, expectedPayableKrw: 990_000_000_000, version: await versionOf(expenseId) })).rejects.toThrow(KRW_RANGE_MESSAGE);
       expect(await livePayments(expenseId)).toHaveLength(0);
     } finally {

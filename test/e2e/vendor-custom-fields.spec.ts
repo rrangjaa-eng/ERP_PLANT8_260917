@@ -33,7 +33,7 @@ test.afterAll(async () => {
 });
 
 function label(kind: string): string {
-  return `${PREFIX}${kind}${randomUUID().slice(0, 4)}`;
+  return `${PREFIX}${kind}${randomUUID().slice(0, 8)}`;
 }
 
 function vendorName(): string {

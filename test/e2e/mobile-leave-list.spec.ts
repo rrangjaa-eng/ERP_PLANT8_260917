@@ -133,7 +133,7 @@ test.describe("폰 사람별 연차 잔여 (07.2-08 · S20)", () => {
     test(`${width}: 팀장 「전체」 — P1 두 열 · 접힌 줄 · 시트 라벨 6 · 넘침 0`, async ({ browser, baseURL }) => {
       await onStableSeoulDay(async (today) => {
         const org = await setupLeaveOrg(today);
-        const longName = await makePerson("가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아", "role-pm", org.teamId, `${today.slice(0, 4)}-01-01`);
+        const longName = await makePerson("가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라", "role-pm", org.teamId, `${today.slice(0, 4)}-01-01`);
         expect(longName.name.length).toBe(40);
         const context = await browser.newContext({ baseURL, viewport: { width, height: 800 } });
         const page = await context.newPage();

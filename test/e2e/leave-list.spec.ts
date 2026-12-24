@@ -340,7 +340,7 @@ async function namedOrg(today: string, drafterRoleId: string) {
   const team = await createTeam(SYSTEM_VIEWER, { orgUnitId: orgUnit.id, name: `E2E이름팀-${suffix}` });
   const effectiveFrom = `${today.slice(0, 4)}-01-01`;
   const make = async (prefix: string, roleId: string) => {
-    const name = `${prefix}${randomUUID().slice(0, 5)}`;
+    const name = `${prefix}${randomUUID().slice(0, 8)}`;
     const email = `e2e-route-${randomUUID()}@example.test`;
     const { userId, tempPassword } = await registerPerson(SYSTEM_VIEWER, { name, email, roleId, teamId: team.id, effectiveFrom });
     return { name, email, password: tempPassword, viewer: { id: userId, roleId } as Viewer };

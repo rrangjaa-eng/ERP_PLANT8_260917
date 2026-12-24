@@ -140,10 +140,10 @@ async function measureInfo(page: Page, width: number) {
 test("프로젝트 추가 칸 상태 — 등록 패널 N칸 · 필수 오류 · 정보 면 읽기 · 고치기 dirty (4폭)", async ({ browser, baseURL }) => {
   test.setTimeout(300_000);
   const editor = await createE2EProjectEditor();
-  const tag = randomUUID().slice(0, 4);
+  const tag = randomUUID().slice(0, 6);
   const place = await createE2EFieldDefinition({ entity: "project", label: `${PREFIX}장소${tag}`, type: "text", required: false, sortOrder: 1, onlyRoleId: editor.roleId });
-  const contact = await createE2EFieldDefinition({ entity: "project", label: `${PREFIX}담당자 연락처 메모${tag}`, type: "text", required: false, sortOrder: 2, onlyRoleId: editor.roleId });
-  const count = await createE2EFieldDefinition({ entity: "project", label: `${PREFIX}참석 인원 합계 수${tag}`, type: "number", required: false, sortOrder: 3, onlyRoleId: editor.roleId });
+  const contact = await createE2EFieldDefinition({ entity: "project", label: `${PREFIX}담당자 연락처${tag}`, type: "text", required: false, sortOrder: 2, onlyRoleId: editor.roleId });
+  const count = await createE2EFieldDefinition({ entity: "project", label: `${PREFIX}참석 인원 수${tag}`, type: "number", required: false, sortOrder: 3, onlyRoleId: editor.roleId });
   await createE2EFieldDefinition({ entity: "project", label: `${PREFIX}행사일${tag}`, type: "date", required: false, sortOrder: 4, onlyRoleId: editor.roleId });
   const kind = await createE2EFieldDefinition({ entity: "project", label: `${PREFIX}행사 구분${tag}`, type: "select", required: false, options: ["팝업", "전시"], sortOrder: 5, onlyRoleId: editor.roleId });
   const client = await insertVendor(SYSTEM_VIEWER, { name: `캡처프칸고객-${tag}`, normalizedName: `캡처프칸고객-${tag}-${randomUUID()}` });

@@ -48,7 +48,7 @@ function rowOf(page: Page, expenseId: string) {
 test.describe("팀장 목록 · 프로젝트 미연결 (EXP-08)", () => {
   test("팀장이 /expenses를 열면 팀원의 팀 관리비 문서가 2행 `프로젝트 미연결 · 팀 관리비` · 기안 열 이름 · `… 결재 중` 상태로 보인다", async ({ browser, baseURL }) => {
     const fx = await setupExpenseE2E();
-    const content = `팀 회식-${randomUUID().slice(0, 4)}`;
+    const content = `팀 회식-${randomUUID().slice(0, 8)}`;
     const expenseId = await submittedTeamCost(fx.pm.viewer, content);
 
     const page = await loginPage(browser, baseURL, fx.lead);
@@ -67,7 +67,7 @@ test.describe("팀장 목록 · 프로젝트 미연결 (EXP-08)", () => {
 test.describe("결재 당사자가 아닌 보는 사람의 문서 화면 (05-08 검토 #1)", () => {
   test("대표(전사 범위 · 지금 단계 아님)가 목록 행을 열면 문서 화면에 상태 배지 `결재 중`과 결재선이 보이고 행동 버튼이 없다", async ({ browser, baseURL }) => {
     const fx = await setupExpenseE2E();
-    const expenseId = await submittedTeamCost(fx.pm.viewer, `읽기 전용-${randomUUID().slice(0, 4)}`);
+    const expenseId = await submittedTeamCost(fx.pm.viewer, `읽기 전용-${randomUUID().slice(0, 8)}`);
 
     const page = await loginPage(browser, baseURL, fx.ceo);
     await page.goto(`/expenses/${expenseId}`);
@@ -83,7 +83,7 @@ test.describe("결재 당사자가 아닌 보는 사람의 문서 화면 (05-08 
 test.describe("보기 · 빈 상태 · 폭", () => {
   test("보기 0건은 표 자리에서 보기를 넓히고 머리 1차가 남는다 — 승인 0건 · 진행 중 0건 · 합계 줄", async ({ browser, baseURL }) => {
     const fx = await setupExpenseE2E();
-    const content = `해외 렌탈-${randomUUID().slice(0, 4)}`;
+    const content = `해외 렌탈-${randomUUID().slice(0, 8)}`;
     const doc = await submitTeamCost(fx.pm.viewer, content);
 
     const page = await loginPage(browser, baseURL, fx.pm);
@@ -152,7 +152,7 @@ test.describe("보기 · 빈 상태 · 폭", () => {
 
   test("느리게 불러오면 진짜 열 이름의 뼈대만 보이고 합계 줄 · 필터 · 1차가 없다", async ({ browser, baseURL }) => {
     const fx = await setupExpenseE2E();
-    await submittedTeamCost(fx.pm.viewer, `뼈대-${randomUUID().slice(0, 4)}`);
+    await submittedTeamCost(fx.pm.viewer, `뼈대-${randomUUID().slice(0, 8)}`);
     const page = await loginPage(browser, baseURL, fx.pm);
     await page.goto("/expenses");
     // 스트리밍이 끝나 진짜 표(행 링크)가 보인 뒤에 머리글을 읽는다 — 그 전에는 뼈대 표가 같은 자리에 있다.
@@ -186,7 +186,7 @@ test.describe("보기 · 빈 상태 · 폭", () => {
 
   test("폭 1100에서 번호 · 기안 열이 없고, 폭 800에서 P1 + P2만 — 가로 스크롤 0", async ({ browser, baseURL }) => {
     const fx = await setupExpenseE2E();
-    await submittedTeamCost(fx.pm.viewer, `폭-${randomUUID().slice(0, 4)}`);
+    await submittedTeamCost(fx.pm.viewer, `폭-${randomUUID().slice(0, 8)}`);
     const page = await loginPage(browser, baseURL, fx.lead);
     const visibleHeaders = () => page.locator("main table thead th:visible").allInnerTexts();
     const noOverflow = () => measurePage(page, () => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
@@ -297,8 +297,8 @@ test.describe("여러 줄 Ctrl+E · 두 번 눌러도 하나", () => {
 test.describe("목록 검색 (06.5 D-6508)", () => {
   async function twoDocs() {
     const fx = await setupExpenseE2E();
-    const a = await submitTeamCost(fx.pm.viewer, `검색대상-${randomUUID().slice(0, 4)}`);
-    const b = await submitTeamCost(fx.pm.viewer, `다른문서-${randomUUID().slice(0, 4)}`);
+    const a = await submitTeamCost(fx.pm.viewer, `검색대상-${randomUUID().slice(0, 8)}`);
+    const b = await submitTeamCost(fx.pm.viewer, `다른문서-${randomUUID().slice(0, 8)}`);
     return { fx, a, b };
   }
 
@@ -400,7 +400,7 @@ test.describe("목록 팀 · 월 · 내 것만 (07.1-09 W11)", () => {
     const fx = await setupExpenseE2E();
     const archived = await createTeam(SYSTEM_VIEWER, { orgUnitId: await orgUnitIdByName("기획본부"), name: `보관거름-${randomUUID().slice(0, 6)}` });
     await db.update(teams).set({ archivedAt: new Date() }).where(eq(teams.id, archived.id));
-    const doc = await submitTeamCost(fx.pm.viewer, `거름대상-${randomUUID().slice(0, 4)}`);
+    const doc = await submitTeamCost(fx.pm.viewer, `거름대상-${randomUUID().slice(0, 8)}`);
     const page = await loginPage(browser, baseURL, fx.ceo, DESKTOP);
     await page.goto("/expenses?page=2");
     const form = filterForm(page);
@@ -432,7 +432,7 @@ test.describe("목록 팀 · 월 · 내 것만 (07.1-09 W11)", () => {
 
   test("옵션에 없는 ?month= — 월 select는 월 전체로 보이고 결과도 거르지 않는다(#320 P2)", async ({ browser, baseURL }) => {
     const fx = await setupExpenseE2E();
-    const doc = await submitTeamCost(fx.pm.viewer, `옵션밖월-${randomUUID().slice(0, 4)}`);
+    const doc = await submitTeamCost(fx.pm.viewer, `옵션밖월-${randomUUID().slice(0, 8)}`);
     const page = await loginPage(browser, baseURL, fx.ceo, DESKTOP);
     await page.goto("/expenses?status=전체&month=2020-01");
     const monthSelect = filterForm(page).getByRole("combobox", { name: "월" });
@@ -444,7 +444,7 @@ test.describe("목록 팀 · 월 · 내 것만 (07.1-09 W11)", () => {
 
   test("옵션에 없는 ?month=에 0건 — 걸린 필터가 없으니 `필터 지우기`가 아니라 기본 빈 상태가 나온다(#320 P2)", async ({ browser, baseURL }) => {
     const fx = await setupExpenseE2E();
-    await submitTeamCost(fx.pm.viewer, `옵션밖월빈-${randomUUID().slice(0, 4)}`);
+    await submitTeamCost(fx.pm.viewer, `옵션밖월빈-${randomUUID().slice(0, 8)}`);
     const page = await loginPage(browser, baseURL, fx.pm, DESKTOP);
     await page.goto(`/expenses?status=${encodeURIComponent("승인")}&month=2020-01`);
     await waitForHydration(filterForm(page).getByRole("combobox", { name: "상태" }));
@@ -457,8 +457,8 @@ test.describe("목록 팀 · 월 · 내 것만 (07.1-09 W11)", () => {
 
   test("내 것만 — 기안자가 나인 행만 남는다(팀장은 자기 문서만, 팀원 문서는 빠진다)", async ({ browser, baseURL }) => {
     const fx = await setupExpenseE2E();
-    const pmDoc = await submitTeamCost(fx.pm.viewer, `팀원문서-${randomUUID().slice(0, 4)}`);
-    const leadDoc = await submitTeamCost(fx.lead.viewer, `팀장문서-${randomUUID().slice(0, 4)}`);
+    const pmDoc = await submitTeamCost(fx.pm.viewer, `팀원문서-${randomUUID().slice(0, 8)}`);
+    const leadDoc = await submitTeamCost(fx.lead.viewer, `팀장문서-${randomUUID().slice(0, 8)}`);
     const page = await loginPage(browser, baseURL, fx.lead, DESKTOP);
     await page.goto("/expenses?status=전체");
     await expect(rowOf(page, pmDoc.expenseId)).toHaveCount(1);
@@ -472,7 +472,7 @@ test.describe("목록 팀 · 월 · 내 것만 (07.1-09 W11)", () => {
 
   test("팀장(범위가 팀 하나) — 팀 select는 DOM 0, 월 · 내 것만은 있다", async ({ browser, baseURL }) => {
     const fx = await setupExpenseE2E();
-    await submitTeamCost(fx.pm.viewer, `팀장범위-${randomUUID().slice(0, 4)}`);
+    await submitTeamCost(fx.pm.viewer, `팀장범위-${randomUUID().slice(0, 8)}`);
     const page = await loginPage(browser, baseURL, fx.lead, DESKTOP);
     await page.goto("/expenses");
     const form = filterForm(page);
@@ -485,7 +485,7 @@ test.describe("목록 팀 · 월 · 내 것만 (07.1-09 W11)", () => {
   for (const width of [1280, 1024]) {
     test(`${width} — 필터 칸 여섯(검색 · 상태 · 팀 · 월 · 내 것만 · 종결 보기)이 한 줄이다`, async ({ browser, baseURL }) => {
       const fx = await setupExpenseE2E();
-      await submitTeamCost(fx.pm.viewer, `한줄-${randomUUID().slice(0, 4)}`);
+      await submitTeamCost(fx.pm.viewer, `한줄-${randomUUID().slice(0, 8)}`);
       const page = await loginPage(browser, baseURL, fx.ceo, { width, height: 800 });
       await page.goto("/expenses");
       await waitForHydration(filterForm(page).getByRole("combobox", { name: "상태" }));
@@ -511,8 +511,8 @@ test.describe("목록 종결 숨김 (07.2-11 S22)", () => {
   async function closedWorld() {
     const fx = await setupExpenseE2E();
     const open = [];
-    for (const name of ["하나", "둘", "셋"]) open.push((await submitTeamCost(fx.pm.viewer, `종결목록열림-${name}-${randomUUID().slice(0, 4)}`)).expenseId);
-    const closed = [await closedDoc(fx.pm.viewer, `종결목록닫힘-하나-${randomUUID().slice(0, 4)}`), await closedDoc(fx.pm.viewer, `종결목록닫힘-둘-${randomUUID().slice(0, 4)}`)];
+    for (const name of ["하나", "둘", "셋"]) open.push((await submitTeamCost(fx.pm.viewer, `종결목록열림-${name}-${randomUUID().slice(0, 8)}`)).expenseId);
+    const closed = [await closedDoc(fx.pm.viewer, `종결목록닫힘-하나-${randomUUID().slice(0, 8)}`), await closedDoc(fx.pm.viewer, `종결목록닫힘-둘-${randomUUID().slice(0, 8)}`)];
     return { fx, open, closed };
   }
 
@@ -543,7 +543,7 @@ test.describe("목록 종결 숨김 (07.2-11 S22)", () => {
   // 07.2-11 /review P2: 보기 안 문서가 전부 종결이면 행 0 — 합계 줄의 제외 조각은 남고, 빈 자리 행동은 같은 화면으로 도는 `전체 보기`가 아니라 `종결 보기`(closed=1)다.
   test("보기 안 문서가 전부 종결 — 합계 줄 `종결 2건 제외` · 빈 자리 `종결 보기` → closed=1 · 행 2", async ({ browser, baseURL }) => {
     const fx = await setupExpenseE2E();
-    const closed = [await closedDoc(fx.pm.viewer, `종결만-하나-${randomUUID().slice(0, 4)}`), await closedDoc(fx.pm.viewer, `종결만-둘-${randomUUID().slice(0, 4)}`)];
+    const closed = [await closedDoc(fx.pm.viewer, `종결만-하나-${randomUUID().slice(0, 8)}`), await closedDoc(fx.pm.viewer, `종결만-둘-${randomUUID().slice(0, 8)}`)];
     const page = await loginPage(browser, baseURL, fx.pm, DESKTOP);
     await page.goto(`/expenses?status=${encodeURIComponent("전체")}`);
     const totals = page.getByRole("region", { name: "합계" });

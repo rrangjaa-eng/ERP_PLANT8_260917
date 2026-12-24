@@ -174,7 +174,7 @@ describe("accountChangedSinceLastPayment (AQ-36)", () => {
 async function employeePayeeDoc(fx: ExpenseFixture): Promise<ApprovedExpense> {
   const person = await makePerson("직원지급처", DEFAULT_ROLE_ID, "기획1팀");
   await db.update(users).set(testVendorAccount()).where(eq(users.id, person.id));
-  const itemName = `직원 줄-${randomUUID().slice(0, 4)}`;
+  const itemName = `직원 줄-${randomUUID().slice(0, 8)}`;
   const { lineIds } = await addApprovedRevision(fx, [{ itemName, vendorId: fx.stageOneId, execution: { currency: "KRW" as const, amount: 1_000_000, fxRate: 1 } }]);
   const lineId = lineIds.get(itemName);
   if (!lineId) throw new Error("줄 없음");

@@ -41,7 +41,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
   for (const menu of ["projects", "expenses"]) await upsertPermission(SYSTEM_VIEWER, { roleId: role.id, menu, action: "view", allowed: true });
   for (const item of INFO_ITEMS) await upsertVisibility(SYSTEM_VIEWER, { roleId: role.id, infoItem: item.key, visible: true });
   const email = `capture-${randomUUID()}@example.test`;
-  const { tempPassword } = await createAccount(SYSTEM_VIEWER, { email, name: `금액${randomUUID().slice(0, 4)}`, roleId: role.id });
+  const { tempPassword } = await createAccount(SYSTEM_VIEWER, { email, name: `금액${randomUUID().slice(0, 8)}`, roleId: role.id });
   plainViewer = { email, password: tempPassword };
   // F-X: 팀 하나만 있는 사원 — 기안자 · 결재 관련자가 아니고 프로젝트 행 범위 밖이다.
   const orgUnit = await createOrgUnit(SYSTEM_VIEWER, { name: `캡처무관본부-${randomUUID().slice(0, 8)}` });

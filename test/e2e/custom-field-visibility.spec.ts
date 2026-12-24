@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { archiveE2EFieldDefinitions, createFixtureUser } from "./fixtures";
 import { SEED_ROLES, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
@@ -86,7 +86,7 @@ test("시스템 관리자 행에서 칸을 끄면 거래처 목록 · 편집 화
 
   try {
     // 01의 거래처 폼으로 값을 저장한다.
-    const name = `V노${Date.now() % 100000}`;
+    const name = `V노${randomUUID().slice(0, 8)}`;
     await page.goto("/admin/vendors?new=1");
     await page.getByLabel("이름").fill(name);
     await page.getByLabel(label, { exact: true }).fill(value);

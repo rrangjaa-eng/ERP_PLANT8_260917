@@ -324,14 +324,14 @@ describe("cancelRequest — 「신청 취소」(경품 0일 때만 · 행 삭제
     const pm = await makeViewer(PM, "기획 PM");
     const manager = await makeViewer(MANAGER, "경영관리");
     for (const actor of [pm, manager]) {
-      const requested = await requestQr(pm, { name: `취소 ${actor.id.slice(0, 4)}`, wonOn: "2099-01-01", requestId: randomUUID() });
+      const requested = await requestQr(pm, { name: `취소 ${actor.id.slice(0, 8)}`, wonOn: "2099-01-01", requestId: randomUUID() });
       if (requested.kind !== "ok") throw new Error(requested.kind);
       const notified = await db.select().from(notificationLog).where(eq(notificationLog.entityId, requested.eventId));
       const result = await cancelRequest(actor, requested.eventId);
-      expect(result).toEqual({ kind: "cancelled", name: `취소 ${actor.id.slice(0, 4)}` });
+      expect(result).toEqual({ kind: "cancelled", name: `취소 ${actor.id.slice(0, 8)}` });
       expect(await eventRow(requested.eventId)).toBeNull();
       const logs = await logsOf(requested.eventId, "document_delete");
-      expect(logs.map((l) => l.detail)).toEqual([{ name: `취소 ${actor.id.slice(0, 4)}` }]);
+      expect(logs.map((l) => l.detail)).toEqual([{ name: `취소 ${actor.id.slice(0, 8)}` }]);
       expect(await db.select().from(notificationLog).where(eq(notificationLog.entityId, requested.eventId))).toHaveLength(notified.length);
     }
   });

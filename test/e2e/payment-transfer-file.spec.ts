@@ -403,7 +403,7 @@ async function payeeTargets(fx: ExpenseE2E, confirmer: Person, vendorIds: readon
   if (!current) throw new Error("차수 없음");
   const next = await createRevisionFromCurrent(fx.pm.viewer, { projectId: fx.projectId, fromRevisionId: current.id });
   const subcategory = (await firstSelectableSubcategory()).value;
-  const names = vendorIds.map((_, index) => `지급처 줄 ${index + 1}-${randomUUID().slice(0, 4)}`);
+  const names = vendorIds.map((_, index) => `지급처 줄 ${index + 1}-${randomUUID().slice(0, 8)}`);
   await saveQuoteLines(SYSTEM_VIEWER, next.revisionId, {
     rows: names.map((itemName, index) => ({
       id: randomUUID(),

@@ -22,7 +22,7 @@ type Person = { name: string; email: string; password: string };
 
 // 발령일 = 그해 1월 1일(날짜는 3월 이후라 발령 뒤다 — 날짜 리터럴 없음).
 async function makePerson(prefix: string, roleId: string, teamId: string, effectiveFrom: string): Promise<Person> {
-  const name = `${prefix}${randomUUID().slice(0, 4)}`;
+  const name = `${prefix}${randomUUID().slice(0, 8)}`;
   const email = `e2e-leave-${randomUUID()}@example.test`;
   const { userId, tempPassword } = await createAccount(SYSTEM_VIEWER, { email, name, roleId });
   await assignTeam(SYSTEM_VIEWER, { userId, teamId, effectiveFrom });

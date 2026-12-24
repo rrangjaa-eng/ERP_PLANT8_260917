@@ -55,7 +55,7 @@ gate_review_done() {
   local start end names
   names="$(gate_reviews_started)"
   [ -n "$names" ] || return 0
-  start="$(gate_review_lines | awk '{print $2}' | sort | head -n1)"
+  start="$(gate_review_lines | awk '{print $2}' | sort | awk 'NR<=1')"
   [ -n "$start" ] || return 0
   end="$(TZ=UTC git -C "$project" log -1 --date=format-local:%Y-%m-%dT%H:%MZ --format=%cd -- 'docs/designs/*review*' 2>/dev/null || true)"
   [ -n "$end" ] || return 0
@@ -95,7 +95,7 @@ case "$event" in
   post-tool)
     [ -z "$agent" ] || exit 0
     tool="$(printf '%s' "$payload" | jq -r '.tool_name // empty')"
-    if [ "$tool" = "Bash" ] && printf '%s' "$payload" | jq -r '.tool_input.command // empty' | grep -Eq 'gsd-tools\.cjs[^;&|]*state\.planned-phase'; then
+    if [ "$tool" = "Bash" ] && grep -Eq 'gsd-tools\.cjs[^;&|]*state\.planned-phase' <<<"$(printf '%s' "$payload" | jq -r '.tool_input.command // empty')"; then
       touch "$flag_plan_phase"
     fi
     what=""
@@ -124,8 +124,8 @@ case "$event" in
       case "$skill" in
         gsd-plan-phase|gsd-execute-phase|gsd-quick|gsd-quick-batch|gsd-autonomous) is_new_unit=1 ;;
       esac
-      if [ -n "$skill" ] && printf '%s\n' "$skill" | grep -Eq "^(${gate_reviews})\$"; then
-        printf '%s\n' "$started" | grep -Fqx "$skill" || is_new_unit=1
+      if [ -n "$skill" ] && grep -Eq "^(${gate_reviews})\$" <<<"$skill"; then
+        grep -Fqx "$skill" <<<"$started" || is_new_unit=1
       fi
       if [ "$is_new_unit" = "1" ]; then
         started_fmt="$(printf '%s\n' "$started" | sed 's#^#/#' | tr '\n' ' ' | sed 's/ *$//')"
@@ -144,7 +144,7 @@ case "$event" in
     case "$skill" in
       gsd-plan-phase|gsd-execute-phase|gsd-quick|gsd-quick-batch|gsd-autonomous) is_new_unit=1 ;;
     esac
-    if [ -n "$skill" ] && printf '%s\n' "$skill" | grep -Eq "^(${gate_reviews})\$"; then is_new_unit=1; fi
+    if [ -n "$skill" ] && grep -Eq "^(${gate_reviews})\$" <<<"$skill"; then is_new_unit=1; fi
     [ "$is_new_unit" = 1 ] || exit 0
     echo "차단됨: 이 세션에서 계획이 끝났다(계획 완료). 게이트 리뷰·실행은 계획과 다른 눈으로 보도록 새 세션에서 한다 — 커밋·푸시 → /gsd-pause-work → 새 세션(/gsd-progress)." >&2
     exit 2

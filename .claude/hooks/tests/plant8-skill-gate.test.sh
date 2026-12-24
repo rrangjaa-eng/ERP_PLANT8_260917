@@ -32,7 +32,7 @@ expect_rc() {
 
 expect_contains() {
   local desc="$1" haystack="$2" needle="$3"
-  if printf '%s' "$haystack" | grep -qF "$needle"; then
+  if grep -qF "$needle" <<<"$haystack"; then
     PASS=$((PASS + 1))
   else
     FAIL=$((FAIL + 1))
@@ -42,7 +42,7 @@ expect_contains() {
 
 expect_not_contains() {
   local desc="$1" haystack="$2" needle="$3"
-  if printf '%s' "$haystack" | grep -qF "$needle"; then
+  if grep -qF "$needle" <<<"$haystack"; then
     FAIL=$((FAIL + 1))
     echo "FAIL: $desc (expected NOT to contain '$needle', got: $haystack)"
   else

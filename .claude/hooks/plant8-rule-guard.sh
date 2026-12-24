@@ -347,12 +347,12 @@ check_commit() {
   [ "$skip" -eq 0 ] && [ "$have" -eq 1 ] || return 0
   msg="${msg//$'\036'/$'\n'}"
   local title delim re_hd
-  title="$(printf '%s\n' "$msg" | awk 'NF { print; exit }')"
+  title="$(awk 'NF { print; exit }' <<<"$msg")"
   title="${title#"${title%%[![:space:]]*}"}"
   re_hd='^\$\(cat[[:space:]]*<<-?[[:space:]]*["'"'"']?([A-Za-z_][A-Za-z0-9_]*)'
   if [[ "$title" =~ $re_hd ]]; then
     delim="${BASH_REMATCH[1]}"
-    title="$(printf '%s\n' "$msg" | awk -v d="$delim" 'NR == 1 { next } NF { if ($0 == d) exit; print; exit }')"
+    title="$(awk -v d="$delim" 'NR == 1 { next } NF { if ($0 == d) exit; print; exit }' <<<"$msg")"
     title="${title#"${title%%[![:space:]]*}"}"
   elif [[ "$title" == \$* ]]; then
     return 0   # 변수·명령 치환 메시지: 판정 불가
@@ -361,7 +361,7 @@ check_commit() {
   case "$title" in
     Merge\ *|Revert\ *) return 0 ;;
   esac
-  if ! printf '%s' "$title" | grep -Eq '^[A-Za-z]+(\([^)]*\))?!?: .+' 2>/dev/null; then
+  if ! grep -Eq '^[A-Za-z]+(\([^)]*\))?!?: .+' <<<"$title" 2>/dev/null; then
     block "커밋 제목은 영어 접두어 + 짧은 요약(docs:/feat:/fix:/chore:), 본문은 한국어(CLAUDE.md §5)."
   else
     case "$(printf '%s' "$title" | grep -oE '^[A-Za-z]+' 2>/dev/null)" in
@@ -669,14 +669,14 @@ r4_check() {  # $1=필드들(줄마다 base64로 인코딩된 값), $2=목록 �
     partly="$(printf '%s' "$f" | sed -E ':a;N;$!ba;s/```[^`]*```//g; s/`[^`]*`//g')"
     raw_all="$raw_all $partly"
   done <<< "$fields"
-  if printf '%s' "$raw_all" | grep -Eq '\b([01]?[0-9]|2[0-3]):[0-5][0-9] ?(UTC|Z)\b|T[0-9]{2}:[0-9]{2}(:[0-9]{2})?Z' 2>/dev/null; then
+  if grep -Eq '\b([01]?[0-9]|2[0-3]):[0-5][0-9] ?(UTC|Z)\b|T[0-9]{2}:[0-9]{2}(:[0-9]{2})?Z' <<<"$raw_all" 2>/dev/null; then
     warn "사용자에게 보이는 시각은 KST로(지침 §1)."
   fi
 
   if [ -n "$list_text" ]; then
     local list_lines
     list_lines="$(printf '%s\n' "$list_text" | grep -Ec '^[[:space:]]*(\(?[a-dA-D]\)|[a-dA-D][.:]|①|②|③|④|\(?[1-4]\))[[:space:]]' 2>/dev/null || true)"
-    if [ "$list_lines" -ge 2 ] && printf '%s' "$list_text" | grep -q '?'; then
+    if [ "$list_lines" -ge 2 ] && grep -q '?' <<<"$list_text"; then
       warn "결정은 ask_decision 카드로 한 질문씩(지침 §6)."
     fi
   fi
@@ -696,14 +696,14 @@ case "$tool" in
     fi
     lower_model="$(printf '%s' "$model" | tr 'A-Z' 'a-z')"
     if [ "$lower_model" = "fable" ]; then
-      if ! printf '%s' "$prompt" | grep -Eqi '최종 전체 검토|최종 검토|전체 검토|final( full)? review|되돌리기 어려운|irreversible|아키텍처|architecture|보안 결정|반복 불일치|판단이 갈|명시 요청|사용자가 요청|user (explicitly )?requested' 2>/dev/null; then
+      if ! grep -Eqi '최종 전체 검토|최종 검토|전체 검토|final( full)? review|되돌리기 어려운|irreversible|아키텍처|architecture|보안 결정|반복 불일치|판단이 갈|명시 요청|사용자가 요청|user (explicitly )?requested' <<<"$prompt" 2>/dev/null; then
         warn "Fable은 페이즈 최종 전체 검토·되돌리기 어려운 결정·Opus 반복 불일치·명시 요청에만(한도 소모 큼). 해당하지 않으면 opus로."
       fi
     fi
-    if [ "$lower_model" = "haiku" ] && printf '%s' "$prompt" | grep -Eqi '검토|리뷰|review|계획|plan|보안|security|판단|결론|감사|audit' 2>/dev/null; then
+    if [ "$lower_model" = "haiku" ] && grep -Eqi '검토|리뷰|review|계획|plan|보안|security|판단|결론|감사|audit' <<<"$prompt" 2>/dev/null; then
       warn "판단·검토·보안·디자인 리뷰는 opus(지침 §4)."
     fi
-    if [ "$lower_model" = "sonnet" ] && printf '%s' "$prompt" | grep -Eqi '코드 리뷰|보안|security|/cso|plan-(ceo|eng|design)-review|/review|디자인 리뷰|design-review|계획 검토|결론' 2>/dev/null; then
+    if [ "$lower_model" = "sonnet" ] && grep -Eqi '코드 리뷰|보안|security|/cso|plan-(ceo|eng|design)-review|/review|디자인 리뷰|design-review|계획 검토|결론' <<<"$prompt" 2>/dev/null; then
       warn "판단·검토·보안·디자인 리뷰는 opus(지침 §4)."
     fi
     ;;
@@ -716,12 +716,12 @@ case "$tool" in
     analyze_bash "$cmd" 0
 
     # R10: 프로덕션 DB · 출력 저장
-    if printf '%s' "$cmd" | grep -Eq 'gcloud[[:space:]]+sql[[:space:]]+(connect|import|export|databases|users|instances[[:space:]]+(patch|delete|restart))' 2>/dev/null \
-      || printf '%s' "$cmd" | grep -Eq '(^|[[:space:]])(psql|pg_dump|pg_restore)([[:space:]]|$)' 2>/dev/null \
-      || printf '%s' "$cmd" | grep -Eq 'drizzle-kit[[:space:]]+(push|migrate)' 2>/dev/null \
-      || printf '%s' "$cmd" | grep -Eq 'pnpm[[:space:]]+db:(migrate|push)' 2>/dev/null; then
+    if grep -Eq 'gcloud[[:space:]]+sql[[:space:]]+(connect|import|export|databases|users|instances[[:space:]]+(patch|delete|restart))' <<<"$cmd" 2>/dev/null \
+      || grep -Eq '(^|[[:space:]])(psql|pg_dump|pg_restore)([[:space:]]|$)' <<<"$cmd" 2>/dev/null \
+      || grep -Eq 'drizzle-kit[[:space:]]+(push|migrate)' <<<"$cmd" 2>/dev/null \
+      || grep -Eq 'pnpm[[:space:]]+db:(migrate|push)' <<<"$cmd" 2>/dev/null; then
       is_prod=0
-      printf '%s' "$cmd" | grep -Eq '/cloudsql/|prod' 2>/dev/null && is_prod=1
+      grep -Eq '/cloudsql/|prod' <<<"$cmd" 2>/dev/null && is_prod=1
       dburl="$(printf '%s' "$cmd" | grep -oE 'DATABASE_URL=[^ ]+' 2>/dev/null)"
       if [ -n "$dburl" ]; then
         host="$(printf '%s' "$dburl" | sed -E 's#.*://[^@]*@##; s#[/:].*##')"
@@ -729,8 +729,8 @@ case "$tool" in
       fi
       [ "$is_prod" -eq 1 ] && warn "프로덕션 DB 직접 명령 금지(CLAUDE.md §2). 운영이면 멈추고 사용자에게 말하라."
     fi
-    if printf '%s' "$cmd" | grep -Eq 'pnpm[[:space:]]+(-s[[:space:]]+)?(test(:[a-z:]+)?|lint(:sql)?|typecheck|build)([[:space:]]|$)' 2>/dev/null; then
-      if ! printf '%s' "$cmd" | grep -Eq '>|\||tee' 2>/dev/null; then
+    if grep -Eq 'pnpm[[:space:]]+(-s[[:space:]]+)?(test(:[a-z:]+)?|lint(:sql)?|typecheck|build)([[:space:]]|$)' <<<"$cmd" 2>/dev/null; then
+      if ! grep -Eq '>|\||tee' <<<"$cmd" 2>/dev/null; then
         warn "출력은 파일로 저장하고 요약·실패만 읽어라(지침 §5)."
       fi
     fi
@@ -739,11 +739,11 @@ case "$tool" in
 
   Write|Edit|NotebookEdit)
     fp="$(printf '%s' "$payload" | jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' 2>/dev/null)"
-    if printf '%s' "$fp" | grep -Eq '(^|/)\.claude/(hooks/|settings(\.local)?\.json$)' 2>/dev/null; then
+    if grep -Eq '(^|/)\.claude/(hooks/|settings(\.local)?\.json$)' <<<"$fp" 2>/dev/null; then
       transcript="$(printf '%s' "$payload" | jq -r '.transcript_path // empty' 2>/dev/null)"
       hook_approved "$transcript" || block "훅 스크립트·settings.json 수정은 사용자가 채팅에 직접 친 승인이 필요하다(지침 §3, 카드 선택 불인정). 무엇을 왜 바꾸는지 말하고 「훅 고쳐」 같은 승인을 받아라."
     fi
-    if printf '%s' "$fp" | grep -Eq '(^|/)\.planning/' 2>/dev/null; then
+    if grep -Eq '(^|/)\.planning/' <<<"$fp" 2>/dev/null; then
       session="$(printf '%s' "$payload" | jq -r '.session_id // empty' 2>/dev/null)"
       state_dir="${TMPDIR:-/tmp}/plant8-skill-gate"
       skills_file="$state_dir/${session}.skills"

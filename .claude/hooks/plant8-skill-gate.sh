@@ -48,7 +48,7 @@ record() {
   echo "$name" >> "$skills_file"
   echo "$name" >> "$session_skills"
   if [ "$name" = "systematic-debugging" ]; then rm -f "$debug_flag"; fi
-  if printf '%s' "$name" | grep -Eqx "$gate_skills"; then
+  if grep -Eqx "$gate_skills" <<<"$name"; then
     mkdir -p "$(dirname "$gate_log")"
     echo "$name $(date -u +%Y-%m-%dT%H:%MZ) session=$session" >> "$gate_log"
   fi
@@ -71,14 +71,14 @@ project="${CLAUDE_PROJECT_DIR:-.}"
 session_phase_file="$state_dir/${session}.phase"
 case "$event" in
   record-skill) invocation="$(printf '%s' "$payload" | jq -r '"\(.tool_input.skill // "") \(.tool_input.args // "")"')" ;;
-  record-prompt) invocation="$(printf '%s' "$payload" | jq -r '.prompt // empty' | head -n1 | grep '^/' || true)" ;;
+  record-prompt) invocation="$(printf '%s' "$payload" | jq -r '.prompt // empty' | awk 'NR<=1' | grep '^/' || true)" ;;
   *) invocation="" ;;
 esac
 arg_phase="$(printf '%s\n' "$invocation" \
   | grep -oE '^/?([^:[:space:]]+:)?gsd-([a-z-]+-phase|verify-work|code-review|ui-review|add-tests)[[:space:]]+[0-9]+(\.[0-9]+)*([[:space:]]|$)' \
-  | awk '{print $2}' | head -n1 || true)"
+  | awk 'NR<=1 {print $2}' || true)"
 [ -z "$arg_phase" ] || { echo "$arg_phase" > "$session_phase_file.$$" && mv "$session_phase_file.$$" "$session_phase_file"; }
-phase="$( { [ -s "$session_phase_file" ] && cat "$session_phase_file"; } || sed -n 's/^current_phase: *"\{0,1\}\([0-9.]*\)"\{0,1\}$/\1/p' "$project/.planning/STATE.md" 2>/dev/null | head -n1)"
+phase="$( { [ -s "$session_phase_file" ] && cat "$session_phase_file"; } || sed -n 's/^current_phase: *"\{0,1\}\([0-9.]*\)"\{0,1\}$/\1/p' "$project/.planning/STATE.md" 2>/dev/null | awk 'NR<=1')"
 phase_int="${phase%%.*}"
 phase_pad="$(printf '%02d' "$((10#${phase_int:-0}))")${phase#"$phase_int"}"  # 4 → 04, 4.1 · 04.1 → 04.1
 gate_log="$project/.claude/gates/phase-${phase_pad}.log"
@@ -87,7 +87,7 @@ phase_has_ui() { ls "$project"/.planning/phases/${phase_pad}-*/*-UI-SPEC.md >/de
 pr_gates=0 pr_gate_added=""  # merge: PR이 게이트 로그를 건드렸으면 1 — 그 PR이 더한 줄(pr_gate_added)로만 판정
 gate_has() {
   if [ "$pr_gates" = 1 ]; then grep -Eq "^$1( |\$)" <<<"$pr_gate_added"; return; fi
-  [ -f "$gate_log" ] && awk '{print $1}' "$gate_log" | grep -qx "$1"
+  [ -f "$gate_log" ] && grep -qx "$1" <<<"$(awk '{print $1}' "$gate_log")"
 }
 
 is_ui_path() {  # 화면 경로 — 디자인 관문(사용자 결정 2026-09-28): 브리프·원칙을 확인하지 않고 화면을 만들지 않는다
@@ -108,7 +108,7 @@ case "$event" in
 
   record-prompt)
     prompt="$(printf '%s' "$payload" | jq -r '.prompt // empty')"
-    first="$(printf '%s' "$prompt" | head -n1)"
+    first="$(printf '%s' "$prompt" | awk 'NR<=1')"
     case "$first" in
       /*) record "$(printf '%s' "$first" | normalize)" ;;
     esac
@@ -134,7 +134,7 @@ case "$event" in
     # 페이즈 계획 게이트는 페이즈 실행에만 — quick(/gsd-quick·/gsd-quick-batch) 실행자는 페이즈 계획이 없다(2026-10-02)
     # quick로 불러도 페이즈 PLAN(.planning/phases/)을 실행하면 게이트를 본다(/review 2026-10-02)
     sub_prompt="$(printf '%s' "$payload" | jq -r '.tool_input.prompt // empty')"
-    if [ "$sub" = "gsd-executor" ] && { has_skill "$session_skills" "gsd-execute-phase|gsd-autonomous" || printf '%s' "$sub_prompt" | grep -q '\.planning/phases/'; }; then
+    if [ "$sub" = "gsd-executor" ] && { has_skill "$session_skills" "gsd-execute-phase|gsd-autonomous" || grep -q '\.planning/phases/' <<<"$sub_prompt"; }; then
       missing=""
       # 소수점 페이즈(04.1 …)는 /plan-ceo-review 생략(사용자 결정 2026-09-24 22:04 KST)
       [[ "$phase" =~ ^[0-9]+\.0*[1-9][0-9]*$ ]] || gate_has plan-ceo-review || missing="$missing /plan-ceo-review"
@@ -148,7 +148,7 @@ case "$event" in
   bash)
     cmd="$(printf '%s' "$payload" | jq -r '.tool_input.command // empty')"
     # 페이즈 완료 처리 — gstack Post-build 먼저
-    if printf '%s' "$cmd" | grep -Eq 'gsd-tools\.cjs.*(phase complete|phase\.complete|milestone complete)'; then
+    if grep -Eq 'gsd-tools\.cjs.*(phase complete|phase\.complete|milestone complete)' <<<"$cmd"; then
       missing=""
       for g in gsd-verify-work review; do gate_has "$g" || missing="$missing /$g"; done
       if phase_has_ui; then
@@ -157,7 +157,7 @@ case "$event" in
       [ -z "$missing" ] || deny "Phase ${phase_pad} 완료 전에 실제로 호출하라(없음:${missing}) — /gsd-verify-work, Post-build /review(화면 페이즈는 /qa·/design-review도) → (해당 시)/cso → /ship."
     fi
     # 커밋 — 문서·계획 포함 전부 verification-before-completion 먼저, 코드 경로는 TDD도 더해서
-    if printf '%s' "$cmd" | grep -Eq '(^|[;&|[:space:]])git[[:space:]]+commit|gsd-tools\.cjs[^;&|]*[[:space:]]commit[[:space:]]'; then
+    if grep -Eq '(^|[;&|[:space:]])git[[:space:]]+commit|gsd-tools\.cjs[^;&|]*[[:space:]]commit[[:space:]]' <<<"$cmd"; then
       cwd="$(printf '%s' "$payload" | jq -r '.cwd // empty')"
       [ -n "$cwd" ] || cwd="${CLAUDE_PROJECT_DIR:-.}"
       # 스테이징된 파일 + gsd-tools `--files` 인자 + git commit `--` 뒤 경로
@@ -167,11 +167,11 @@ case "$event" in
       # 한글 파일 이름을 그대로 받으려고 core.quotePath=false, 지운 파일은 빼고(--diff-filter=d),
       # `git commit -a/--all`이면 스테이징 안 된 추적 파일도 본다.
       design_files="$( { git -C "$cwd" -c core.quotePath=false diff --cached --name-only --diff-filter=d 2>/dev/null || true;
-                         if printf '%s' "$cmd" | grep -Eq 'git[[:space:]]+commit([[:space:]]+[^;&|]*)?[[:space:]](-[a-zA-Z]*a[a-zA-Z]*|--all)([[:space:]]|$)'; then
+                         if grep -Eq 'git[[:space:]]+commit([[:space:]]+[^;&|]*)?[[:space:]](-[a-zA-Z]*a[a-zA-Z]*|--all)([[:space:]]|$)' <<<"$cmd"; then
                            git -C "$cwd" -c core.quotePath=false diff --name-only --diff-filter=d 2>/dev/null || true
                          fi
                          printf '%s' "$cmd" | grep -oE -- '(--files|[[:space:]]--)[[:space:]].*' | tr ' ' '\n' | grep -vE -- '^(--files|--)?$' || true; } | sort -u )"
-      if printf '%s\n' "$design_files" | is_ui_code_path; then
+      if is_ui_code_path <<<"$design_files"; then
         # 이번 커밋의 점검표 + 이 브랜치에서 이미 커밋한 점검표(origin/main 이후) — 같은 작업의 화면 커밋이 여러 번이어도 된다
         branch_base="$(git -C "$cwd" merge-base origin/main HEAD 2>/dev/null || true)"
         checks="$( { printf '%s\n' "$design_files";
@@ -192,11 +192,11 @@ case "$event" in
           [ -n "$c" ] || continue
           git -C "$cwd" cat-file -e ":$c" 2>/dev/null || continue   # 이번 커밋에서 지우는 점검표
           body="$(git -C "$cwd" show ":$c" 2>/dev/null || true)"
-          printf '%s\n' "$body" | grep -Eq '^[[:space:]]*([-*+]|[0-9]+\.) \[[xX]\]' || deny "점검표 ${c}에 확인한 항목(- [x])이 없다."
-          if printf '%s\n' "$body" | grep -Eq '^[[:space:]]*([-*+]|[0-9]+\.) \[ \]'; then
+          grep -Eq '^[[:space:]]*([-*+]|[0-9]+\.) \[[xX]\]' <<<"$body" || deny "점검표 ${c}에 확인한 항목(- [x])이 없다."
+          if grep -Eq '^[[:space:]]*([-*+]|[0-9]+\.) \[ \]' <<<"$body"; then
             deny "점검표 ${c}에 빈칸(- [ ])이 남았다 — 항목마다 확인하고 근거를 한 줄 적어라. 지킬 수 없는 항목은 사용자 승인을 받고 이유를 적는다."
           fi
-          if printf '%s\n' "$body" | grep -Eq '근거:[[:space:]]*$'; then
+          if grep -Eq '근거:[[:space:]]*$' <<<"$body"; then
             deny "점검표 ${c}에 빈 근거(「근거:」 뒤가 비었다)가 있다 — 무엇을 보고 확인했는지 한 줄 적어라."
           fi
           # 엄격 모드(사용자 결정 2026-09-28): 「화면:」 줄에 적은 파일·폴더만 이 점검표가 덮는다
@@ -214,7 +214,7 @@ $(printf '%s\n' "$body" | sed -n 's/^[[:space:]]*화면:[[:space:]]*//p' | tr ',
         done < <(printf '%s\n' "$design_files" | grep -E '^(app|ui)/.*\.(tsx|css)$' || true)
         [ -n "$e2e_specs" ] || [ -z "$uncovered" ] || deny "점검표 「화면:」 줄에 없는 화면을 커밋한다:${uncovered} — 이 화면을 점검표 「화면:」 줄에 더하고(파일이나 그 폴더, app/·ui/처럼 넓게 적기는 안 됨) 항목을 이 화면 기준으로 다시 확인하라."
       fi
-      if printf '%s\n' "$files" | is_code_path; then
+      if is_code_path <<<"$files"; then
         has_skill "$skills_file" "test-driven-development" && has_skill "$skills_file" "verification-before-completion" \
           || deny "코드 커밋 전에 superpowers 스킬을 이 에이전트에서 호출하라: 구현 전 test-driven-development, 완료·커밋 전 verification-before-completion (Skill 도구). 호출 뒤 커밋을 다시 시도하라."
       else
@@ -226,7 +226,7 @@ $(printf '%s\n' "$body" | sed -n 's/^[[:space:]]*화면:[[:space:]]*//p' | tr ',
 
   failure)
     cmd="$(printf '%s' "$payload" | jq -r '.tool_input.command // empty')"
-    if printf '%s' "$cmd" | grep -Eq '(pnpm|npx|npm)[[:space:]]+(-s[[:space:]]+)?(test|lint|typecheck|build|vitest|playwright|exec[[:space:]]+(vitest|playwright|tsc))|vitest|playwright[[:space:]]+test|tsc([[:space:]]|$)'; then
+    if grep -Eq '(pnpm|npx|npm)[[:space:]]+(-s[[:space:]]+)?(test|lint|typecheck|build|vitest|playwright|exec[[:space:]]+(vitest|playwright|tsc))|vitest|playwright[[:space:]]+test|tsc([[:space:]]|$)' <<<"$cmd"; then
       touch "$debug_flag"
       jq -nc '{hookSpecificOutput:{hookEventName:"PostToolUseFailure", additionalContext:"[스킬 관문] 테스트·빌드·린트가 실패했다. 원인을 쫓거나 코드를 고치기 전에 Skill 도구로 systematic-debugging을 호출하라(CLAUDE.md). 호출 전 코드 수정은 hook이 막는다."}}'
     fi
@@ -235,11 +235,11 @@ $(printf '%s\n' "$body" | sed -n 's/^[[:space:]]*화면:[[:space:]]*//p' | tr ',
   edit)
     path="$(printf '%s' "$payload" | jq -r '.tool_input.file_path // empty')"
     rel="${path#"${CLAUDE_PROJECT_DIR:-}"/}"
-    if printf '%s\n' "$rel" | is_ui_path; then
+    if is_ui_path <<<"$rel"; then
       has_skill "$skills_file" "design-gate" \
         || deny "화면 파일(app/의 .tsx·.css, ui/, docs/design/)을 고치기 전에 Skill 도구로 design-gate를 호출하라 — 브리프·화면 사용성 원칙·사용자 디자인 결정을 읽고 점검표를 준비한다. 호출 뒤 다시 시도하라."
     fi
-    printf '%s\n' "$rel" | is_code_path || exit 0
+    is_code_path <<<"$rel" || exit 0
     has_skill "$skills_file" "test-driven-development" \
       || deny "코드를 쓰기 전에 Skill 도구로 test-driven-development를 호출하라(실패 테스트 → 최소 구현 → 리팩터). 호출 뒤 다시 시도하라."
     [ -f "$debug_flag" ] || exit 0
@@ -319,10 +319,10 @@ $(printf '%s\n' "$body" | sed -n 's/^[[:space:]]*화면:[[:space:]]*//p' | tr ',
       # 이름 바꾸기의 옛 경로(탭 뒤)도 본다. .claude/gates/ 로그는 모든 PR이 건드리므로 제외.
       risky="$(printf '%s\n' "$pr_files" | tr '\t' '\n' \
         | { grep -E '^(db/migrations/|db/schema/|domain/auth/|domain/permissions/|lib/crypto|scripts/(deploy|rollback|bootstrap-gcp|promote-guard)\.sh$|\.github/workflows/|infra/|\.claude/|CLAUDE\.md$)' || true; } \
-        | { grep -vE '^\.claude/gates/' || true; } | head -n 3 | tr '\n' ' ')"
+        | { grep -vE '^\.claude/gates/' || true; } | awk 'NR<=3' | tr '\n' ' ')"
       [ -z "$risky" ] || deny "위험 경로가 바뀐 PR(${risky% })은 세션이 머지하지 않는다 — 마이그레이션·스키마·인증·권한·암호화·배포·훅·규칙·CLAUDE.md는 사용자가 GitHub에서 직접 머지한다."
-      if printf '%s\n' "$pr_files" | tr '\t' '\n' | grep -Eq '^(app/.*\.(tsx|css)$|ui/|docs/design/tokens\.css$)'; then ui_changed=1; fi
-      if printf '%s\n' "$pr_files" | tr '\t' '\n' | grep -Eq '^(domain/(money|corp-cards|reserves|revenue|approvals)/|repositories/(corp-cards|approvals|reserve-entries|revenue-entries)\.ts$)'; then money_changed=1; fi
+      if grep -Eq '^(app/.*\.(tsx|css)$|ui/|docs/design/tokens\.css$)' <<<"$(tr '\t' '\n' <<<"$pr_files")"; then ui_changed=1; fi
+      if grep -Eq '^(domain/(money|corp-cards|reserves|revenue|approvals)/|repositories/(corp-cards|approvals|reserve-entries|revenue-entries)\.ts$)' <<<"$(tr '\t' '\n' <<<"$pr_files")"; then money_changed=1; fi
     fi
     # 최신 커밋 CI 점검(2026-10-02, CLAUDE.md §4): PR 헤드의 check-runs가 전부 completed이고 success·skipped·neutral이어야 한다.
     # 헤드 SHA·체크런 조회 실패나 체크런 0개는 판정하지 않고 막는다. 판정은 파이프 없이.

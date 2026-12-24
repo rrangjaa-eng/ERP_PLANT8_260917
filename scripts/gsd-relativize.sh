@@ -22,6 +22,7 @@ fi
 
 echo "gsd-relativize: stripping prefix '$PREFIX'"
 grep -rlF "$PREFIX" $DIRS | xargs -r sed -i "s#${PREFIX}##g"
-LEFT="$(grep -rF "$PREFIX" $DIRS | wc -l)"
+# grep exits 1 when nothing is left, which is success here; 2 is a real error.
+LEFT="$({ grep -rF "$PREFIX" $DIRS || [ $? -eq 1 ]; } | wc -l)"
 echo "gsd-relativize: done, remaining occurrences: $LEFT"
 [ "$LEFT" -eq 0 ]

@@ -116,6 +116,12 @@ describe("commissionCalc — 패널 렌더 계산", () => {
     expect(calc.fee).toBeNull();
   });
 
+  it("(13.1-01 A1) 붙여넣은 수량 1e21 · 일수 1e22 → 던지지 않고 같은 범위 오류 글자", () => {
+    for (const edited of [row({ quantity: 1e21, unitPriceAmountKrw: 1000 }), row({ days: 1e22, unitPriceAmountKrw: 1000 })]) {
+      expect(commissionCalc([edited], { kind: "all" }, 5, label)).toEqual({ base: null, fee: null, error: KRW_RANGE_MESSAGE });
+    }
+  });
+
   it("수수료 율 값 바꾸면 결과 바뀜", () => {
     const five = commissionCalc(SAMPLE, { kind: "all" }, 5, label);
     const ten = commissionCalc(SAMPLE, { kind: "all" }, 10, label);

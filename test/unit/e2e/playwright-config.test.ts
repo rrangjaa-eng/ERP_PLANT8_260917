@@ -54,6 +54,8 @@ describe("playwright.config.ts — 규약 C4 확인증 프로젝트 격리(백�
       "settings-company-logo.spec.ts",
       // 07.5-05 — 관리 화면에서 만든 프로젝트 · 견적 줄 칸은 전 계급 보임이라 병렬 desktop 스펙의 폼 칸 · 표 열 · Tab 순서를 흔든다.
       "custom-fields-rollout-journey.spec.ts",
+      // 부가세율 이력(전역 설정)을 더하고 지우는 스펙 — 세율 화면 행 수 · 세금 계산이 병렬 스펙과 겹치지 않게 한 워커로 돈다.
+      "tax-settings-trace.spec.ts",
     ];
     expect(byName("desktop")?.testIgnore).toEqual(expect.arrayContaining(shared));
     expect(byName("desktop-settings")?.testMatch).toEqual(shared);

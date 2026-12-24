@@ -79,6 +79,8 @@ const DESKTOP_SETTINGS_SPECS = [
   "settings-company-logo.spec.ts",
   // 07.5-05 — 관리 화면에서 만든 프로젝트 · 견적 줄 칸은 전 계급 보임이라 병렬 desktop 스펙의 폼 칸 · 표 열 · Tab 순서를 흔든다.
   "custom-fields-rollout-journey.spec.ts",
+  // 부가세율 이력(전역 설정)을 먼 미래 날짜로 더하고 지운다 — 병렬 desktop 스펙의 세율 화면 행 수 · 세금 계산과 겹치지 않게 한 워커로 돈다.
+  "tax-settings-trace.spec.ts",
 ];
 // 증빙 표 셋(기록 · 붙임 · 묶음)을 통째로 비우고(clearEvidence) 회사 전체 목록을 세는 스펙 — 두 워커에서 겹치면 서로의 기록을
 // 지우고 남의 기록을 센다(PR #253 CI e2e (1): 표 없음 · 11줄 대 1줄 · 묶음 FK 위반). desktop에서 빼고 desktop-evidence에서 한 워커로 돈다.

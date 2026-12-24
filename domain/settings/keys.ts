@@ -74,10 +74,10 @@ export const ACTION_LOG_OPTIONAL_TYPES: SettingDef<CoreActionType[]> = {
 
 // ── 뒤 페이즈가 읽는 키 (readBy 표시 있음) ──────────────────────────────
 
-// 세율은 소수 넷째 자리까지 — domain/money의 round()가 value / unit을 소수
-// 여섯째 자리로 정규화하는 전제다. multipleOf(0.0001)는 부동소수 오차로 0.088 같은
-// 값을 거부하므로 1e4배 뒤 정수와의 차이로 판정한다.
-const atMostFourDecimals = (value: number) => Math.abs(value * 1e4 - Math.round(value * 1e4)) < 1e-9;
+// 세율은 소수 넷째 자리까지 — 계산은 rateToBp로 bp 정수(×10,000)로 바꿔 쓰므로 그 변환이 정확한 값만 받는다.
+// 넷째 자리로 적은 값을 다시 읽어 같은 double이면 통과(0.088은 통과, 0.99999999999999는 거부). 허용 오차를 두면
+// 저장은 통과하고 계산이 거부하는 값이 생긴다. multipleOf(0.0001)는 부동소수 오차로 0.088을 거부해 쓰지 않는다.
+const atMostFourDecimals = (value: number) => Number(value.toFixed(4)) === value;
 const RATE_PRECISION_MESSAGE = { message: "소수 넷째 자리까지만 가능 · 값 확인" };
 
 export const TAX_VAT_RATE: SettingDef<number> = {
@@ -846,9 +846,10 @@ export const PROJECT_PROFIT_RATE_THRESHOLD: SettingDef<number> = {
 SETTING_DEFS.push(PROJECT_PROFIT_RATE_THRESHOLD);
 
 // 07-08(D-734 · C-P2-10): 프로젝트 원가율(%) — 기본 비움(null). 비운 채 저장하면 null이고 0은 0이다(빈 입력이 0으로 저장되면
-// 예산이 0이 된다). 빈 문자열 · null을 숫자 강제 변환 전에 null로 바꾼다. 0.1 단위는 소수 자릿수 검사로 판정한다(multipleOf는 부동소수 오차).
+// 예산이 0이 된다). 빈 문자열 · null을 숫자 강제 변환 전에 null로 바꾼다. 0.1 단위는 첫째 자리로 적은 값을 다시 읽어 같은 double인지로
+// 판정한다 — 예산 계산이 원가율을 정수(×10)로 바꿔 쓰므로 허용 오차 없이 정확한 값만 받는다(multipleOf는 부동소수 오차).
 // 계산은 07-24(예산 생성)가 읽는다.
-const atMostOneDecimal = (value: number) => Math.abs(value * 10 - Math.round(value * 10)) < 1e-9;
+const atMostOneDecimal = (value: number) => Number(value.toFixed(1)) === value;
 
 export const PROJECT_COST_RATE_PCT: SettingDef<number | null> = {
   key: "project.cost_rate_pct",

@@ -1379,8 +1379,8 @@ test.describe("매출 줄 삭제 · 되돌리기 (07.6-01)", () => {
 // 13.1-01 감사 D1 — 「계산 불가 · 금액 상한 초과 · …」는 숫자가 아니라 이유 글이다. 숫자 묶음(nowrap)에 넣으면 폰에서 한 덩어리(275px)가
 // 꺾이지 않아 문서가 가로로 넘쳤다(320 · 375에서 scrollWidth 387). 이유 글은 줄바꿈되고, 어느 폭에서도 문서가 넘치지 않는다.
 test.describe("금액 범위 밖 계약 · 발행 요청 — 이유 글은 줄바꿈 (13.1-01 D1)", () => {
-  // 견적 합 1.2조(금액 칸 상한 밖)는 이 테스트에만 필요하다 — 남기면 같은 DB를 쓰는 다른 화면 스펙(mobile-320 /pnl 폰 목록)에
-  // 13자리 수익금이 서서 문서가 넘친다. 끝나면(실패해도) 그 견적 줄을 지운다.
+  // 승인 합계는 상한 안이어야 승인된다(13.1-01) — 상한 999,999,999,999의 부가세 포함 합계가 범위 밖이다. 이 큰 견적은 이 테스트에만
+  // 필요하다 — 남기면 같은 DB를 쓰는 다른 화면 스펙(mobile-320 /pnl 폰 목록)에 12자리 수익금이 서서 문서가 넘친다. 끝나면(실패해도) 그 견적 줄을 지운다.
   const overCapProjects: string[] = [];
   test.afterEach(async () => {
     for (const projectId of overCapProjects.splice(0)) {
@@ -1388,8 +1388,8 @@ test.describe("금액 범위 밖 계약 · 발행 요청 — 이유 글은 줄�
     }
   });
 
-  test("승인 합계 1.2조 · 요청 9,500억 — 320 · 375 · 768에서 이유 글이 nowrap이 아니고 문서 가로 넘침 0", async ({ browser }) => {
-    const seeded = await seedRevenueProject({ quoteAmounts: [600_000_000_000, 600_000_000_000] });
+  test("승인 합계 999,999,999,999 · 요청 9,500억 — 320 · 375 · 768에서 이유 글이 nowrap이 아니고 문서 가로 넘침 0", async ({ browser }) => {
+    const seeded = await seedRevenueProject({ quoteAmounts: [500_000_000_000, 499_999_999_999] });
     const projectId = seeded.projectUrl.split("/").at(-1) ?? "";
     overCapProjects.push(projectId);
     const [project] = await db.select({ pmUserId: projects.pmUserId }).from(projects).where(eq(projects.id, projectId));

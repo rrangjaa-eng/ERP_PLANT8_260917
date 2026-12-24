@@ -349,17 +349,18 @@ describe("파생 계약 금액 — 고객 승인된 현재 차수 합계 (04-16 
     expect(dto.contract?.sourceLabel).toBe("1차 고객 승인 합계");
   });
 
-  it("계약 합 1,200,000,000,000 — 부가세 포함 합계가 금액 칸 범위 밖이면 표는 던지지 않고 부가세 · 합계 자리만 범위 막힘", async () => {
+  // 승인 합계 자체는 상한 안이어야 승인된다(13.1-01) — 상한 999,999,999,999에 부가세 10%를 더한 합계가 범위 밖이다.
+  it("계약 합 999,999,999,999 — 부가세 포함 합계가 금액 칸 범위 밖이면 표는 던지지 않고 부가세 · 합계 자리만 범위 막힘", async () => {
     const { project, pmUserId } = await setupProject();
     const pm = pmViewer(pmUserId);
     const first = await firstRevisionId(project.id);
-    await insertLine(first, 600_000_000_000, { sortOrder: 0 });
-    await insertLine(first, 600_000_000_000, { sortOrder: 1 });
+    await insertLine(first, 500_000_000_000, { sortOrder: 0 });
+    await insertLine(first, 499_999_999_999, { sortOrder: 1 });
     await approve(pm, first);
 
     const dto = await listRevenue(pm, project.id);
 
-    expect(dto.contract?.amountKrw).toBe(1_200_000_000_000);
+    expect(dto.contract?.amountKrw).toBe(999_999_999_999);
     expect(dto.contract?.vatKrw).toBeNull();
     expect(dto.contract?.totalKrw).toBeNull();
     expect(dto.contract?.vatBlockedReason).toBe(`계산 불가 · ${KRW_RANGE_MESSAGE}`);

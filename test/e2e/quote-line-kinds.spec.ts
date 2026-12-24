@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
 import { test, expect, type Locator, type Page, type Request } from "@playwright/test";
 import { waitForCardUsageSection } from "./fixtures";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { codeItems, projects, quoteLines } from "@/db/schema";
+import { codeItems, projects, quoteLines, quoteRevisions } from "@/db/schema";
 import { createProject } from "@/domain/projects";
 import { getCurrentQuoteRevision, saveQuoteLines } from "@/domain/quotes/lines";
 import { setCustomerApproval } from "@/domain/quotes/revisions";
@@ -601,6 +601,15 @@ test.describe("수수료 줄 (07.2-06, D-7222)", () => {
 
 // 07.2-06 PU3(D-7223 · UI-SPEC S5) — 「계산」 옆 패널: 율 · 기준 → 기준 합 · 수수료 → 금액 채우기(율은 저장하지 않는다).
 test.describe("수수료 계산 패널 (07.2-06, D-7223)", () => {
+  // 견적 합 1.2조(금액 칸 상한 밖) 프로젝트는 범위 막힘 테스트에만 필요하다 — 남기면 같은 DB를 쓰는 다른 화면 스펙(mobile-320 /pnl 폰 목록)에
+  // 13자리 수익금이 서서 문서가 넘친다. 끝나면(실패해도) 그 견적 줄을 지운다.
+  const overCapProjects: string[] = [];
+  test.afterEach(async () => {
+    for (const projectId of overCapProjects.splice(0)) {
+      await db.delete(quoteLines).where(inArray(quoteLines.revisionId, db.select({ id: quoteRevisions.id }).from(quoteRevisions).where(eq(quoteRevisions.projectId, projectId))));
+    }
+  });
+
   // 샘플(시트1 H116-H118) 꼴 — Venue 합 10,000,000(2 × 1,000,000 × 3일 + 4,000,000) · Agency 5,000,000.
   const SAMPLE_LINES: SeedLine[] = [
     { itemName: "계산 Venue 대관", unitPrice: 1_000_000, execution: 0, majorCategory: "Venue", quantity: 2, days: 3 },
@@ -681,7 +690,7 @@ test.describe("수수료 계산 패널 (07.2-06, D-7223)", () => {
       { itemName: "범위 큰 줄 둘", unitPrice: 600_000_000_000, execution: 0 },
       { itemName: "Venue Commission", unitPrice: 0, execution: 0, lineKind: "commission" },
     ];
-    await openProject(page, { as: "pm", status: "in_progress", endDate: addDays(TODAY, 10), lines: savedLines });
+    overCapProjects.push((await openProject(page, { as: "pm", status: "in_progress", endDate: addDays(TODAY, 10), lines: savedLines })).id);
     await commissionRow(page).getByRole("button", { name: "계산", exact: true }).click();
     let panel = page.getByRole("dialog", { name: "수수료 계산" });
     await panel.getByRole("textbox", { name: "율(%)" }).fill("100");

@@ -13,6 +13,7 @@ import { listAllPaymentTargets } from "@/domain/payments/targets";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { AMOUNT_HIDDEN } from "@/domain/payments/action-row";
 import { FUTURE_PAY_DATE, previewPayable } from "@/domain/payments";
+import { KRW_COLUMN_MAX } from "@/domain/money";
 import { formatKrw } from "@/lib/format-number";
 import { encrypt } from "@/lib/crypto";
 import { seedCodeItem } from "@/repositories/code-tables";
@@ -1894,10 +1895,13 @@ test.describe("지급 완료 보기 마감 (06-20 Task 4)", () => {
 
 // 06-20 검토 반영(독립 DOM 감사 D-1 · D-2 · D-3 · O-3, 독립 검토 R-1).
 const LONG_VENDOR = "주식회사 대한민국무대조명음향종합기술연구소";
-const BIG_KRW = 999_999_999_999;
+// 금액 칸 상한(KRW_COLUMN_MAX 999,999,999,999) 안에서 가장 넓은 12자리 — 줄 둘의 견적 합 909,090,909,080, 문서마다 지급 총액(공급가 + 부가세 10%)
+// 499,999,999,994, 둘을 더한 묶음 · 거래처 묶음 합 999,999,999,988이 모두 상한 안이다(상한을 넘는 입력은 제출부터 막혀 그릴 수 없다).
+const BIG_KRW = 454_545_454_540;
 
-// 긴 거래처 · 12자리 실행가(지급 총액 13자리) 줄 count개를 가진 프로젝트를 같은 팀에 하나 더 만든다(manyTargets와 같은 도메인 함수 순서).
+// 긴 거래처 · 12자리 실행가(지급 총액 12자리) 줄 count개(2 이하 — 합이 상한 안)를 가진 프로젝트를 같은 팀에 하나 더 만든다(manyTargets와 같은 도메인 함수 순서).
 async function bigLines(fx: ExpenseE2E, count: number): Promise<{ id: string; itemName: string }[]> {
+  if (count * (BIG_KRW + BIG_KRW / 10) > KRW_COLUMN_MAX) throw new Error(`큰 금액 줄 ${count}개의 지급 총액 합이 금액 칸 상한을 넘는다`);
   const today = seoulToday();
   const suffix = randomUUID().slice(0, 6);
   const client = await insertVendor(SYSTEM_VIEWER, { name: `E2E큰금액클라이언트-${suffix}`, normalizedName: `e2e큰금액클라이언트-${suffix}` });
@@ -1972,7 +1976,7 @@ function textLines(locator: ReturnType<Page["locator"]>, text: string): Promise<
   }, text);
 }
 
-// D-1 · D-3 — 지급 권한자의 S3에 13자리 이체액 두 건(하나는 차이 -1,000 · 200자 사유)을 세운 페이지.
+// D-1 · D-3 — 지급 권한자의 S3에 12자리 이체액 두 건(하나는 차이 -1,000 · 200자 사유)을 세운 페이지.
 async function bigPaidPage(browser: Browser, baseURL: string | undefined): Promise<{ page: Page; lines: { id: string; itemName: string }[] }> {
   const fx = await setupExpenseE2E();
   const payer = await makeTeamPayer(fx);
@@ -1988,7 +1992,7 @@ async function bigPaidPage(browser: Browser, baseURL: string | undefined): Promi
 }
 
 test.describe("검토 반영 (06-20 독립 검토 · DOM 감사)", () => {
-  test("S3 좁은 PC(D-1) — 긴 거래처 · 13자리 이체액 · 200자 차이 사유: 1280 · 768 문서 가로 넘침 0 / 768은 번호 · 거래처를 접고 항목 · 지급일 · 이체액 · 증빙이 남는다", async ({ browser, baseURL }) => {
+  test("S3 좁은 PC(D-1) — 긴 거래처 · 12자리 이체액 · 200자 차이 사유: 1280 · 768 문서 가로 넘침 0 / 768은 번호 · 거래처를 접고 항목 · 지급일 · 이체액 · 증빙이 남는다", async ({ browser, baseURL }) => {
     test.setTimeout(180_000);
     const { page, lines } = await bigPaidPage(browser, baseURL);
     await expect(rowOf(page, lines[0]?.itemName ?? "").getByText("차이 -1,000", { exact: true })).toBeVisible();
@@ -2003,13 +2007,13 @@ test.describe("검토 반영 (06-20 독립 검토 · DOM 감사)", () => {
     await page.context().close();
   });
 
-  test("S3 폰(D-3) — 13자리 이체액 · 차이 2행: 375 · 320 문서 가로 넘침 0 · 이체액 숫자 한 줄 · P1은 항목 · 이체액(지급일은 접힌 줄)", async ({ browser, baseURL }) => {
+  test("S3 폰(D-3) — 12자리 이체액 · 차이 2행: 375 · 320 문서 가로 넘침 0 · 이체액 숫자 한 줄 · P1은 항목 · 이체액(지급일은 접힌 줄)", async ({ browser, baseURL }) => {
     test.setTimeout(180_000);
     const { page, lines } = await bigPaidPage(browser, baseURL);
     for (const width of [375, 320]) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => pageOverflow(page), { message: `${width}px 문서 가로 넘침` }).toBe(0);
-      const amount = rowOf(page, lines[1]?.itemName ?? "").locator("td").filter({ hasText: /^[\d,]{17}$/ });
+      const amount = rowOf(page, lines[1]?.itemName ?? "").locator("td").filter({ hasText: /^[\d,]{15}$/ });
       expect(await textLines(amount, ",")).toBe(1);
     }
     expect(await page.locator("main table thead th:visible").allInnerTexts()).toEqual(["프로젝트 · 항목", "이체액"]);

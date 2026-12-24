@@ -534,6 +534,23 @@ describe("처음 원가율 → 처음 줄 (07-24 Task 2 · D-747 · U3)", () => 
     expect(await entriesOf(later.projectId)).toEqual([]);
   });
 
+  // 13.1-01(사용자 결정 12/24 「그 프로젝트만 건너뛰기」) — 처음 증감이 금액 칸 범위 밖인 프로젝트 하나가 원가율 저장 전체를 막지 않는다.
+  it("승인 견적 합 1.2조 · 원가율 100% 첫 저장: 범위 밖 프로젝트만 줄 없이 건너뛰고 나머지 처음 줄과 값 저장은 그대로", async () => {
+    await setCostRate(null);
+    const admin = await makeAdmin();
+    const big = await setup("in_progress");
+    await addExecutionLine(big.revisionId, 600_000_000_000);
+    await addExecutionLine(big.revisionId, 600_000_000_000);
+    await db.update(quoteRevisions).set({ customerApprovedAt: new Date("2026-09-18T15:00:00.000Z") }).where(eq(quoteRevisions.id, big.revisionId));
+    const ok = await setup("in_progress");
+    await db.update(projects).set({ preEstimateAmountKrw: 10_000_000 }).where(eq(projects.id, ok.projectId));
+
+    expect(await saveCostRateSetting(admin, RATE_DEF, 100)).toEqual({ firstSave: true, createdCount: 1 });
+    expect(await getSettingValue(PROJECT_COST_RATE_PCT)).toBe(100);
+    expect(await entriesOf(big.projectId)).toEqual([]);
+    expect(await entriesOf(ok.projectId)).toEqual([{ reason: "initial", base: 10_000_000, rate: "100.0", delta: 10_000_000, memo: null }]);
+  });
+
   it("원가율 0 첫 저장은 firstSave · 0건", async () => {
     await setCostRate(null);
     const admin = await makeAdmin();

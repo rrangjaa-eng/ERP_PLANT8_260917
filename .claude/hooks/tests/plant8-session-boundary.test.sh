@@ -171,7 +171,7 @@ expect_rc "D-01 blocks Agent gsd-executor" 2 "$HOOK_RC"
 expect_contains "D-01 blocks Agent gsd-executor stderr" "$HOOK_STDERR" "게이트 리뷰"
 
 # 플러그인으로 실리면(프로젝트 스레드) 에이전트 이름에 plant8: 접두어가 붙는다 — 같은 경계가 걸려야 한다
-for sub in plant8:gsd-planner plant8:gsd-executor; do
+for sub in plant8:gsd-planner plant8:gsd-executor a:b:gsd-executor; do
   hook plant8-session-boundary.sh pre-tool "$(payload_agent "$S" "$sub")" "$proj"
   expect_rc "D-01 blocks Agent $sub (plugin prefix)" 2 "$HOOK_RC"
 done

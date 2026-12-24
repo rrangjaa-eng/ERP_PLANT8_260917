@@ -145,6 +145,9 @@ expect_rc "R1-3: gsd-* no model -> 0 (inherit)" 0 "$HOOK_RC"
 hook "$(payload_agent plant8:gsd-executor null '...')"
 expect_rc "R1-3b: plugin-prefixed gsd-* no model -> 0 (inherit)" 0 "$HOOK_RC"
 
+hook "$(payload_agent foo:gsd-helper null '...')"
+expect_rc "R1-3c: non-plant8 prefixed gsd-* no model -> 2" 2 "$HOOK_RC"
+
 hook "$(jq -nc '{tool_name:"Agent", tool_input:{subagent_type:"general-purpose", model:""}}')"
 expect_rc "R1-4: empty model string, non-gsd -> 2" 2 "$HOOK_RC"
 

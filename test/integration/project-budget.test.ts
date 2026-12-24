@@ -14,7 +14,15 @@ import { createProject } from "@/domain/projects";
 import { assignTeam, createOrgUnit, createTeam } from "@/domain/org";
 import { saveProjectLedger } from "@/domain/projects/ledger";
 import { getCurrentQuoteRevision } from "@/domain/quotes/lines";
-import { listBudgetHistory, listBudgetRows, saveCostRateSetting, seedInitialBudgets, setBudgetManually } from "@/domain/projects/budget";
+import {
+  budgetBasisKrw,
+  listBudgetHistory,
+  listBudgetRows,
+  recordBudgetEvent,
+  saveCostRateSetting,
+  seedInitialBudgets,
+  setBudgetManually,
+} from "@/domain/projects/budget";
 import { createRevisionFromCurrent, setCustomerApproval } from "@/domain/quotes/revisions";
 import { approvalBasis } from "@/repositories/quote-revisions";
 import { importSettings } from "@/domain/settings/export";
@@ -613,6 +621,64 @@ describe("처음 원가율 → 처음 줄 (07-24 Task 2 · D-747 · U3)", () => 
     await importSettings(admin, payload(70), { afterApply: seedInitialBudgets });
     expect(await getSettingValue(PROJECT_COST_RATE_PCT)).toBe(70);
     expect(await entriesOf(t.po.projectId)).toEqual([{ reason: "initial", base: 10_000_000, rate: "70.0", delta: 7_000_000, memo: null }]);
+  });
+
+  // 13.1-01(사용자 결정 12/24 「계속 「계산 불가」로」) — 예산 줄이 하나도 없는 프로젝트는 지금까지의 기준이 예산에 반영된 적이 없다.
+  // 그 뒤 사건은 증액분만이 아니라 기준 전체(0부터)로 판정한다 — 범위 밖이면 줄 없이 계산 불가로 남고, 범위 안이면 전체 예산 줄 하나다.
+  it("건너뛴 1.2조 프로젝트에 나중 증액 사건이 와도 줄이 없고 예산 현황 · 이력은 계산 불가 · 0 그대로", async () => {
+    await setCostRate(null);
+    const admin = await makeAdmin();
+    const big = await setup("in_progress");
+    await addExecutionLine(big.revisionId, 600_000_000_000);
+    await addExecutionLine(big.revisionId, 600_000_000_000);
+    await db.update(quoteRevisions).set({ customerApprovedAt: new Date("2026-09-18T15:00:00.000Z") }).where(eq(quoteRevisions.id, big.revisionId));
+    expect(await saveCostRateSetting(admin, RATE_DEF, 100)).toEqual({ firstSave: true, createdCount: 0 });
+
+    const prevBasisKrw = await budgetBasisKrw(big.projectId);
+    await addExecutionLine(big.revisionId, 100_000_000_000);
+    const written = await recordBudgetEvent(
+      admin,
+      big.projectId,
+      { reason: "new_approved_revision", prevBasisKrw, newBasisKrw: await budgetBasisKrw(big.projectId) },
+      db,
+    );
+    expect(written).toBe(0);
+    expect(await entriesOf(big.projectId)).toEqual([]);
+
+    const viewer = await makeBudgetViewer();
+    const result = await listBudgetRows(viewer, { status: "in_progress" });
+    const row = result.rows.find((candidate) => candidate.projectId === big.projectId);
+    expect(row).toMatchObject({ computable: false, overrun: false });
+    expect(row).not.toHaveProperty("budgetKrw");
+    expect(result.uncomputableCount).toBe(1);
+    expect((await listBudgetHistory(viewer, big.projectId, { cursor: null })).currentBudgetKrw).toBe(0);
+  });
+
+  it("처음 원가율 때 완료라 줄이 없던 프로젝트가 진행으로 돌아와 PO가 늘면 증액분이 아니라 기준 전체 × 율 한 줄", async () => {
+    await setCostRate(null);
+    const admin = await makeAdmin();
+    const back = await setup("completed");
+    await db.update(projects).set({ preEstimateAmountKrw: 10_000_000 }).where(eq(projects.id, back.projectId));
+    expect(await saveCostRateSetting(admin, RATE_DEF, 70)).toEqual({ firstSave: true, createdCount: 0 });
+
+    await db.update(projects).set({ status: "in_progress" }).where(eq(projects.id, back.projectId));
+    await savePo(back, 20_000_000, "in_progress");
+    expect(await entriesOf(back.projectId)).toEqual([{ reason: "po_amount_change", base: 20_000_000, rate: "70.0", delta: 14_000_000, memo: null }]);
+    const result = await listBudgetRows(await makeBudgetViewer(), { status: "in_progress" });
+    expect(result.rows.find((row) => row.projectId === back.projectId)).toMatchObject({ computable: true, budgetKrw: 14_000_000 });
+  });
+
+  it("직접 수정 줄만 있는 프로젝트의 증액 사건은 그대로 증액분만 더한다(직접 수정이 그때 예산을 정했다)", async () => {
+    await setCostRate(null);
+    const admin = await makeAdmin();
+    const manual = await setup("in_progress");
+    await db.update(projects).set({ preEstimateAmountKrw: 10_000_000 }).where(eq(projects.id, manual.projectId));
+    await setCostRate(70);
+    await setBudgetManually(await makeBudgetViewer(), manual.projectId, { budgetKrw: 5_000_000, expectedBudgetKrw: 0, memo: "직접 정함" });
+    expect(await saveCostRateSetting(admin, RATE_DEF, 70)).toEqual({ firstSave: false, createdCount: 0 });
+
+    await savePo(manual, 12_000_000, "in_progress");
+    expect(await budgetOf(manual.projectId)).toBe(5_000_000 + 1_400_000);
   });
 
   it("afterApply 없이 가져오면 기존 동작 그대로 — 줄 없음", async () => {

@@ -11,6 +11,9 @@ import { insertMembership } from "@/repositories/team-memberships";
 export const MEMBERSHIP_FROM = "2026-01-01";
 // 트레이서 시계 — 2026-09-18 12:00 서울.
 export const NOW_2026 = new Date("2026-09-18T03:00:00Z");
+// 픽스처 세계의 기준 시계 — 「오늘」에 기대는 판정(프로젝트 번호 연도 · 목록 기본 연도 · 미래 이력만 취소 등)에 NOW_2026을 넘긴다.
+// 실제 시각을 쓰면 날이 지나며 26001… · 2026년 기간 · 「미래」로 쓴 2027-10-10이 깨진다(날짜를 더 미래로 미루지 않는다).
+export const FIXTURE_CLOCK = { now: () => NOW_2026 };
 
 export async function teamIdByName(name: string): Promise<string> {
   const [team] = await db.select().from(teams).where(eq(teams.name, name)).limit(1);

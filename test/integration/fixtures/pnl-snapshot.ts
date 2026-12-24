@@ -23,7 +23,7 @@ import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { insertRole } from "@/repositories/roles";
 import { insertVendor } from "@/repositories/vendors";
 import { firstSelectableSubcategory } from "@/test/support/quote-subcategory";
-import { makePerson, teamIdByName } from "../approvals-fixtures";
+import { FIXTURE_CLOCK, makePerson, teamIdByName } from "../approvals-fixtures";
 import { createIntakeManager, insertLinkFixture, insertRecordFixture } from "./evidence";
 import { FIXTURE_AFTER_END, setupExpenseProject, submitReadyDraft, testVendorAccount, type ExpenseFixture } from "./expenses";
 import { placeInFundDivision } from "./fund-scope";
@@ -292,7 +292,7 @@ export async function bareSettlingWorld(mode: "cancelled_lines" | "no_revision")
     name: `스냅샷-${randomUUID().slice(0, 8)}`,
     startDate: "2026-01-05",
     endDate: "2026-03-31",
-  });
+  }, FIXTURE_CLOCK);
   const revision = await getCurrentQuoteRevision(SYSTEM_VIEWER, project.id);
   if (!revision || !project.id) throw new Error("프로젝트 · 1차 차수가 없습니다");
   if (mode === "cancelled_lines") {

@@ -31,7 +31,7 @@ import { insertRole } from "@/repositories/roles";
 import { setUserArchived } from "@/repositories/users";
 import { addDays, kstToday } from "@/lib/kst-date";
 import { ACTION_REGISTRY } from "@/lib/actions/registry";
-import { makePerson, orgUnitIdByName, teamIdByName } from "./approvals-fixtures";
+import { FIXTURE_CLOCK, makePerson, orgUnitIdByName, teamIdByName } from "./approvals-fixtures";
 import { buildViewScopeWorld, type ViewScopeWorld } from "./fixtures/view-scope";
 
 // 06.2-05(SC-5 · D-6209~D-6213 · D-6222 · D-6223): 참여자 더하기 · 떼기 · 되돌리기 · 후보 · 목록.
@@ -93,7 +93,7 @@ const LOCKED = "완료 프로젝트 · 참여자 잠김";
 const NOT_PROCESSED = "처리 실패 · 다시 시도";
 
 async function listedIds(viewer: Viewer): Promise<string[]> {
-  return (await loadProjectList(viewer, {})).rows.map((row) => row.id);
+  return (await loadProjectList(viewer, {}, FIXTURE_CLOCK)).rows.map((row) => row.id);
 }
 
 describe("더하기 트레이서", () => {

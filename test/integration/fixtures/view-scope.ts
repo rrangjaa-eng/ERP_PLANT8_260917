@@ -11,7 +11,7 @@ import { insertVendor } from "@/repositories/vendors";
 import { testVendorAccount } from "./expenses";
 import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { firstSelectableSubcategory } from "@/test/support/quote-subcategory";
-import { makePerson, orgUnitIdByName, teamIdByName } from "../approvals-fixtures";
+import { FIXTURE_CLOCK, makePerson, orgUnitIdByName, teamIdByName } from "../approvals-fixtures";
 
 // 06.2-03(D6 · SC-1 · SC-2): 다팀 · 다본부 · 다계급 세계 — 06.2-04 · 05 · 06 · 08 · 10이 재사용한다.
 // 기획본부(기획1팀 · 기획2팀) · 운영본부(운영팀). P1(기획1팀, PM 팀장) · P2(기획2팀, PM X) · P3(운영팀, PM X).
@@ -78,7 +78,7 @@ export async function buildViewScopeWorld(): Promise<ViewScopeWorld> {
 
   const make = async (key: ViewScopeProject, teamId: string, pm: Viewer) => {
     const name = `범위 ${key} ${randomUUID().slice(0, 8)}`;
-    const created = await createProject(SYSTEM_VIEWER, { clientId: client.id, teamId, pmUserId: pm.id, name, startDate: "2026-11-01", endDate: "2026-12-31" });
+    const created = await createProject(SYSTEM_VIEWER, { clientId: client.id, teamId, pmUserId: pm.id, name, startDate: "2026-11-01", endDate: "2026-12-31" }, FIXTURE_CLOCK);
     const revision = await getCurrentQuoteRevision(SYSTEM_VIEWER, created.id);
     if (!revision) throw new Error(`1차 차수 없음: ${key}`);
     const saved = await saveQuoteLines(SYSTEM_VIEWER, revision.id, {

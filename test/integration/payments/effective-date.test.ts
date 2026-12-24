@@ -26,6 +26,7 @@ import { upsertVisibility } from "@/repositories/permissions";
 import { setupExpenseProject, submitReadyDraft, type ExpenseFixture } from "../fixtures/expenses";
 import { createDraftExpenseFixture, createInReviewExpenseFixture, insertLinkFixture, insertRecordFixture } from "../fixtures/evidence";
 import { makePaymentManager } from "../fixtures/payments";
+import { NOW_2026 } from "../approvals-fixtures";
 
 // 07-06(D-715 · D-714 · D-740 · D-742): 지출결의 DTO의 지급 예정일 = 유효 예정일(수동 ?? 자동). 자동값은 어떤 저장으로도 칸에 굳지 않는다.
 // 공휴일이 없는 주로 고정: 기준(증빙 작성일) 2026-06-08 + 60 = 2026-08-07(금) · 승인 2026-08-01 10:00 → 마감 2026-08-06(목) 14:00 안 → 밀림 없음.
@@ -280,7 +281,7 @@ describe("07.1-16 Task 1 — 증빙 기준일 = 붙은 증빙 가장 이른 발�
       const targets = await listPaymentTargets(payer, {}, { pageSize: 10_000 });
       expect(targets.groups.flatMap((group) => group.rows).find((row) => row.id === expenseId)?.payableKrw).toBe(earliestBased.payableKrw);
     } finally {
-      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, "2027-10-10");
+      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, "2027-10-10", { now: NOW_2026 });
     }
   }, 60_000);
 
@@ -317,7 +318,7 @@ describe("07.1-16 Task 1 — 증빙 기준일 = 붙은 증빙 가장 이른 발�
       const [snapshot] = await db.select().from(expenses).where(eq(expenses.id, expenseId));
       expect(snapshot).toMatchObject({ taxBasisDate: "2027-10-15", taxRate: "0.170000", evidenceDate: "2027-10-01" });
     } finally {
-      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, "2027-10-10");
+      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, "2027-10-10", { now: NOW_2026 });
     }
   }, 60_000);
 
@@ -337,7 +338,7 @@ describe("07.1-16 Task 1 — 증빙 기준일 = 붙은 증빙 가장 이른 발�
       expect(snapshot).toMatchObject({ taxBasisDate: "2027-10-05", evidenceDate: "2027-10-25" });
       expect(snapshot?.taxRate).not.toBe("0.170000");
     } finally {
-      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, "2027-10-10");
+      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, "2027-10-10", { now: NOW_2026 });
     }
   }, 60_000);
 });

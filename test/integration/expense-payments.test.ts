@@ -9,7 +9,7 @@ import { upsertPermission, upsertVisibility } from "@/repositories/permissions";
 import { insertRole } from "@/repositories/roles";
 import { confirmEvidence, SupplyCorrectionCapError } from "@/domain/evidence-reviews";
 import { formatKrw } from "@/lib/format-number";
-import { makePerson } from "./approvals-fixtures";
+import { NOW_2026, makePerson } from "./approvals-fixtures";
 import {
   cancelExpensePayment,
   completeExpensePayment,
@@ -1044,7 +1044,7 @@ describe("07.1-16 — 지급 증빙 기준일 = 붙은 증빙 가장 이른 발�
       const [payment] = await db.select({ payableKrw: expensePayments.payableKrw }).from(expensePayments).where(eq(expensePayments.expenseId, expenseId));
       expect(payment?.payableKrw).toBe(snapshot?.payableKrw);
     } finally {
-      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, RATE_FROM);
+      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, RATE_FROM, { now: NOW_2026 });
     }
   }, 60_000);
 
@@ -1059,7 +1059,7 @@ describe("07.1-16 — 지급 증빙 기준일 = 붙은 증빙 가장 이른 발�
       expect(await evidenceDateOf(expenseId)).toBe(MANUAL_EVIDENCE_DATE);
       expect((await previewExpense(fx.pm, { expenseId, fields: {} })).taxLine?.text).toContain(`지급 총액 ${formatKrw(PAYABLE_AT_17)}`);
     } finally {
-      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, RATE_FROM);
+      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, RATE_FROM, { now: NOW_2026 });
     }
   }, 60_000);
 
@@ -1078,7 +1078,7 @@ describe("07.1-16 — 지급 증빙 기준일 = 붙은 증빙 가장 이른 발�
       expect(await evidenceDateOf(expenseId)).toBe(MANUAL_EVIDENCE_DATE);
       expect((await previewExpense(fx.pm, { expenseId, fields: {} })).taxLine?.text).toContain(`지급 총액 ${formatKrw(PAYABLE_AT_17)}`);
     } finally {
-      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, RATE_FROM);
+      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, RATE_FROM, { now: NOW_2026 });
     }
   }, 60_000);
 

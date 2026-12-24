@@ -16,7 +16,7 @@ import { changeProjectStatus } from "@/domain/projects/status";
 import { saveExpenseDraft, submitExpense } from "@/domain/expenses";
 import { completeEvidenceUpload, requestEvidenceUpload } from "@/domain/evidence";
 import { firstSelectableSubcategory } from "@/test/support/quote-subcategory";
-import { makePerson, teamIdByName } from "../approvals-fixtures";
+import { FIXTURE_CLOCK, makePerson, teamIdByName } from "../approvals-fixtures";
 import { createMemoryStorage, type MemoryStorage } from "../fakes/memory-storage";
 import { kstToday } from "@/lib/kst-date";
 
@@ -32,6 +32,9 @@ const FIXTURE_YEAR = Number(kstToday(new Date()).slice(0, 4));
 export const FIXTURE_PROJECT_PERIOD = { startDate: `${FIXTURE_YEAR}-01-01`, endDate: `${FIXTURE_YEAR + 1}-12-31` } as const;
 /** 픽스처 종료일 다음 날(KST 정오) — 자동 정산 사례의 시계. 전에는 종료일 2026-12-31에 맞춘 고정 `2027-01-02T03:00:00Z`였다. */
 export const FIXTURE_AFTER_END = new Date(`${FIXTURE_YEAR + 2}-01-02T03:00:00Z`);
+/** 픽스처 기간 첫날 KST 0시 — 시계를 멈추는 사례의 시계. 고객 승인일(기간 첫날)보다 앞서지 않고 실제 시각보다 늦지 않다
+ *  (기간이 실제 연도를 따르므로 고정 연도 시각을 쓰면 해가 바뀌는 날 승인일이 「오늘보다 늦음」이 된다). */
+export const FIXTURE_PERIOD_START_AT = new Date(`${FIXTURE_YEAR}-01-01T00:00:00+09:00`);
 
 export function testVendorAccount(): Pick<VendorInsertInput, "accountBank" | "accountHolder" | "accountNumberEncrypted" | "accountNumberLast4"> {
   const plan = planAccountNumberUpdate("110-123-456789");
@@ -73,7 +76,7 @@ export async function setupExpenseProject(): Promise<ExpenseFixture> {
     pmUserId: pm.id,
     name: "가을 팝업",
     ...FIXTURE_PROJECT_PERIOD,
-  });
+  }, FIXTURE_CLOCK);
   const revision = await getCurrentQuoteRevision(SYSTEM_VIEWER, project.id);
   if (!revision || !project.id || !project.number) throw new Error("프로젝트 · 1차 차수가 없습니다");
 
@@ -116,7 +119,7 @@ export async function setupExpenseProject(): Promise<ExpenseFixture> {
 // 06.2-08 — 지출결의를 결재 통과까지 낼 수 있는 프로젝트(진행 · 1차 고객 승인 · 거래처 있는 줄 하나) — 시스템 주체가 만들고(다른 팀 PM 지정) 고객 승인은 담당 PM이 한다.
 export async function setupApprovedProject(name: string, teamId: string, pm: Viewer, vendorId: string): Promise<{ id: string; lineId: string }> {
   const client = await insertVendor(SYSTEM_VIEWER, { name: `클라이언트-${randomUUID()}`, normalizedName: `클라이언트-${randomUUID()}`, ...testVendorAccount() });
-  const project = await createProject(SYSTEM_VIEWER, { clientId: client.id, teamId, pmUserId: pm.id, name, ...FIXTURE_PROJECT_PERIOD });
+  const project = await createProject(SYSTEM_VIEWER, { clientId: client.id, teamId, pmUserId: pm.id, name, ...FIXTURE_PROJECT_PERIOD }, FIXTURE_CLOCK);
   const revision = await getCurrentQuoteRevision(SYSTEM_VIEWER, project.id);
   if (!revision) throw new Error(`1차 차수 없음: ${name}`);
   const subcategory = (await firstSelectableSubcategory()).value;

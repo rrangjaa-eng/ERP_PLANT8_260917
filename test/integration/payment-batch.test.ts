@@ -35,7 +35,7 @@ import { TAX_UNAVAILABLE } from "@/domain/expenses/gate";
 import { DATE_FORMAT_ERROR } from "@/domain/expenses/draft-fields";
 import { completePaymentsBatchAction } from "@/app/(app)/expenses/actions";
 import { confirmEvidenceAction } from "@/app/(app)/expenses/[id]/actions";
-import { makePerson } from "./approvals-fixtures";
+import { NOW_2026, makePerson } from "./approvals-fixtures";
 import { addApprovedRevision, attachEvidence, ensureDetail, makeEvidenceManager, setupExpenseProject, submitReadyDraft, type ExpenseFixture, testVendorAccount } from "./fixtures/expenses";
 import { approvedExpenseWithEvidence, approvedExpenseWithoutEvidence, makePaymentManager, setEvidenceRequired, type ApprovedExpense } from "./fixtures/payments";
 
@@ -1289,7 +1289,7 @@ describe("07.1-16 — 목록 세금 = 단건 증빙 기준일 · 가장 이른 �
       expect(listed.get(manual)).toBe(14_508_000);
       expect(listed.get(early)).not.toBe(14_508_000);
     } finally {
-      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, "2027-10-10");
+      await cancelHistorizedValue(SYSTEM_VIEWER, TAX_VAT_RATE, "2027-10-10", { now: NOW_2026 });
     }
   }, 120_000);
 });

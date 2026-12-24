@@ -29,6 +29,7 @@ import { SYSTEM_VIEWER, type Viewer } from "@/domain/viewer";
 import { upsertPermission } from "@/repositories/permissions";
 import { insertRole } from "@/repositories/roles";
 import { addHolidayAction, confirmHolidayYearAction } from "@/app/(app)/admin/holidays/actions";
+import { FIXTURE_CLOCK } from "./approvals-fixtures";
 
 // 04.2-11 — 공휴일 관리 화면의 도메인(화면 데이터 · 연도 확정). 액션을 직접 부르는
 // 케이스용 세션(관리자로 바꿔 끼운다)과 revalidatePath 흉내.
@@ -114,12 +115,13 @@ describe("loadHolidayAdmin — 화면 데이터(04.2-11)", () => {
   });
 });
 
+// 확정할 수 있는 해는 올해 · 내년(KST)뿐이다 — 2027년을 확정하는 시험은 「오늘」을 2026년(FIXTURE_CLOCK)으로 고정한다.
 describe("confirmHolidayYear — 연도 확정(04.2-11 · D-4220 · D-4223)", () => {
   it("두 관리자가 동시에 확정하면 둘 다 성공하고 확정 행 1 · 로그 1이다(엣지 #7 뒤 절반)", async () => {
     const adminA = await createViewer(SYSADMIN_ROLE_ID, "관리자A");
     const adminB = await createViewer(SYSADMIN_ROLE_ID, "관리자B");
 
-    await Promise.all([confirmHolidayYear(adminA, 2027), confirmHolidayYear(adminB, 2027)]);
+    await Promise.all([confirmHolidayYear(adminA, 2027, FIXTURE_CLOCK), confirmHolidayYear(adminB, 2027, FIXTURE_CLOCK)]);
 
     const rows = await confirmationsOf(2027);
     expect(rows).toHaveLength(1);
@@ -135,12 +137,13 @@ describe("confirmHolidayYear — 연도 확정(04.2-11 · D-4220 · D-4223)", ()
 
     await expect(
       confirmHolidayYear(admin, 2027, {
+        ...FIXTURE_CLOCK,
         recordAction: () => Promise.reject(new Error("로그 쓰기 실패 흉내")),
       }),
     ).rejects.toThrow("로그 쓰기 실패 흉내");
     expect(await confirmationsOf(2027)).toHaveLength(0);
 
-    await confirmHolidayYear(admin, 2027);
+    await confirmHolidayYear(admin, 2027, FIXTURE_CLOCK);
     expect(await confirmationsOf(2027)).toHaveLength(1);
     expect(await confirmLogs()).toHaveLength(1);
   });
@@ -149,7 +152,7 @@ describe("confirmHolidayYear — 연도 확정(04.2-11 · D-4220 · D-4223)", ()
     const admin = await createViewer(SYSADMIN_ROLE_ID, "관리자");
     await setSettingValue(SYSTEM_VIEWER, ACTION_LOG_OPTIONAL_TYPES, []);
 
-    await confirmHolidayYear(admin, 2027);
+    await confirmHolidayYear(admin, 2027, FIXTURE_CLOCK);
 
     expect(await confirmLogs()).toHaveLength(1);
   });

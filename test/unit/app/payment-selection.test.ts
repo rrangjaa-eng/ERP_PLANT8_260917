@@ -5,6 +5,7 @@ import {
   editReason,
   editTransfer,
   firstOffPageIssue,
+  mergeOffPage,
   nextSumSeq,
   offPageSnapshotRows,
   otherPageCount,
@@ -236,5 +237,24 @@ describe("검토 반영 (06-17 독립 검토 · DOM 감사)", () => {
         { quoteLineId: null, prepaid: false },
       ]),
     ).toEqual({ lineCount: 2, prepaidCount: 2 });
+  });
+});
+
+describe("지금 쪽 밖 상태 합치기", () => {
+  const row = (version: number) => ({ id: "x", selectable: true, version });
+
+  it("더 새 합계 번호의 값이 이긴다 — 옛 응답은 새 값을 덮지 않고, 새 응답은 옛 값을 덮는다", () => {
+    const first = mergeOffPage(new Map(), [["x", row(1)]], 2);
+    expect(first.get("x")).toEqual({ ...row(1), seq: 2 });
+    expect(mergeOffPage(first, [["x", row(9)]], 1).get("x")).toEqual({ ...row(1), seq: 2 });
+    expect(mergeOffPage(first, [["x", row(3)]], 3).get("x")).toEqual({ ...row(3), seq: 3 });
+  });
+
+  it("같은 번호는 나중에 온 응답(다시 시도)이 이기고, 응답에 없는 행은 남는다", () => {
+    const first = mergeOffPage(new Map(), [["x", row(1)], ["y", { ...row(1), id: "y" }]], 2);
+    const next = mergeOffPage(first, [["x", row(2)]], 2);
+    expect(next.get("x")?.version).toBe(2);
+    expect(next.get("y")?.version).toBe(1);
+    expect(first.get("x")?.version).toBe(1);
   });
 });

@@ -690,7 +690,7 @@ case "$tool" in
     sub="$(printf '%s' "$payload" | jq -r '.tool_input.subagent_type // .subagent_type // empty' 2>/dev/null)"
     prompt="$(printf '%s' "$payload" | jq -r '((.tool_input.prompt // .prompt // "") + " " + (.tool_input.description // .description // ""))' 2>/dev/null)"
     is_gsd=0
-    case "$sub" in gsd-*) is_gsd=1 ;; esac
+    case "$sub" in gsd-*|plant8:gsd-*) is_gsd=1 ;; esac  # 플러그인(plant8:)으로 실린 GSD 에이전트만
     if [ -z "${model:-}" ] && [ "$is_gsd" -eq 0 ]; then
       block "서브에이전트는 model을 명시한다(CLAUDE.md §8). 판단·검토·계획 opus, 조사·실행·문서 sonnet, 단순 조회 haiku, fable은 최종 전체 검토·되돌리기 어려운 결정에만. model을 넣어 다시 호출하라."
     fi

@@ -291,18 +291,17 @@ async function makeAdmin(): Promise<Viewer> {
   return makeViewer(SYSADMIN_ROLE_ID);
 }
 
-// 13.1-01 B1 — 승인 견적 합(줄 합)은 금액 칸 상한이 없다. 예산 증감이 금액 칸을 넘는 프로젝트 하나가 목록 전체를 죽이지 않는다.
+// 13.1-01 B1 — 예산 증감이 금액 칸을 넘는 프로젝트 하나가 목록 전체를 죽이지 않는다. 고객 승인은 합계가 상한을 넘으면 거절되므로(아래)
+// 이 상태는 승인 거절 규칙 이전에 승인된 기존 데이터로만 생긴다 — 승인 표시를 직접 넣어 재현한다.
 describe("예산 증감 범위 밖 (13.1-01 B1)", () => {
   it("승인 견적 합 1.2조 · 원가율 100%인 줄 없는 프로젝트가 있어도 목록은 던지지 않고 그 행만 계산 불가 · 정상 행은 그대로", async () => {
-    // 원가율이 비었을 때 승인하면 예산 줄이 없다(사건 훅이 율 없음으로 건너뛴다) — 그 뒤 율이 생기면 목록이 증감을 셈한다.
-    await setCostRate(null);
+    await setCostRate(100);
     const big = await setupApproval();
     await addExecutionLine(big.revisionId, 600_000_000_000);
     await addExecutionLine(big.revisionId, 600_000_000_000);
-    await approve(big.pm, big.revisionId);
+    await db.update(quoteRevisions).set({ customerApprovedAt: new Date("2026-09-18T15:00:00.000Z") }).where(eq(quoteRevisions.id, big.revisionId));
     expect(await entriesOf(big.projectId)).toEqual([]);
 
-    await setCostRate(100);
     const viewer = await makeBudgetViewer();
     const ok = await setup();
     await savePo(ok, 1_000_000);
@@ -316,16 +315,45 @@ describe("예산 증감 범위 밖 (13.1-01 B1)", () => {
     expect(result.uncomputableCount).toBe(1);
     expect(result.totals).toEqual({ budgetKrw: 1_000_000, usedKrw: 0, remainingKrw: 1_000_000 });
   });
+});
 
-  it("쓰기 길은 그대로 거절 — 원가율 100% · 승인 견적 합 1.2조면 고객 승인이 범위 문구로 거절되고 승인 · 예산 줄 모두 없다", async () => {
-    await setCostRate(100);
-    const s = await setupApproval();
-    await addExecutionLine(s.revisionId, 600_000_000_000);
-    await addExecutionLine(s.revisionId, 600_000_000_000);
+// 13.1-01(사용자 결정 12/24 「승인 거절(금액 상한 문구)」) — 승인 견적 합계가 금액 칸 상한을 넘으면 원가율 · PO와 관계없이 같은 문구로 거절한다.
+describe("고객 승인 합계 상한 (13.1-01)", () => {
+  async function expectRejected(s: Awaited<ReturnType<typeof setupApproval>>, entriesBefore: Awaited<ReturnType<typeof entriesOf>>) {
     await expect(approve(s.pm, s.revisionId)).rejects.toThrow(KRW_RANGE_MESSAGE);
-    expect(await entriesOf(s.projectId)).toEqual([]);
+    expect(await entriesOf(s.projectId)).toEqual(entriesBefore);
     const [revision] = await db.select().from(quoteRevisions).where(eq(quoteRevisions.id, s.revisionId));
     expect(revision?.customerApprovedAt).toBeNull();
+  }
+
+  for (const rate of [null, 0, 40, 100]) {
+    it(`원가율 ${rate ?? "비움"} · 합계 1조(상한 + 1)이면 범위 문구로 거절 · 승인 · 예산 줄 없음`, async () => {
+      await setCostRate(rate);
+      const s = await setupApproval();
+      await addExecutionLine(s.revisionId, 500_000_000_000);
+      await addExecutionLine(s.revisionId, 500_000_000_000);
+      await expectRejected(s, []);
+    });
+  }
+
+  it("PO가 있어도(기준 = PO) 합계 1.2조 승인은 같은 문구로 거절", async () => {
+    await setCostRate(100);
+    const s = await setupApproval();
+    await savePo(s, 100_000_000, "in_progress");
+    const before = await entriesOf(s.projectId);
+    await addExecutionLine(s.revisionId, 600_000_000_000);
+    await addExecutionLine(s.revisionId, 600_000_000_000);
+    await expectRejected(s, before);
+  });
+
+  it("합계가 정확히 상한(999,999,999,999)이면 승인된다", async () => {
+    await setCostRate(null);
+    const s = await setupApproval();
+    await addExecutionLine(s.revisionId, 500_000_000_000);
+    await addExecutionLine(s.revisionId, 499_999_999_999);
+    await approve(s.pm, s.revisionId);
+    const [revision] = await db.select().from(quoteRevisions).where(eq(quoteRevisions.id, s.revisionId));
+    expect(revision?.customerApprovedAt).not.toBeNull();
   });
 });
 

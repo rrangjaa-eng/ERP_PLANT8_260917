@@ -22,6 +22,8 @@ fi
 
 echo "gsd-relativize: stripping prefix '$PREFIX'"
 grep -rlF "$PREFIX" $DIRS | xargs -r sed -i "s#${PREFIX}##g"
-LEFT="$(grep -rF "$PREFIX" $DIRS | wc -l)"
+# Count every absolute @-include, not just $PREFIX: a second prefix may remain.
+# grep exits 1 when nothing is left, which is success here; 2 is a real error.
+LEFT="$({ grep -rhoE '@(/|[A-Za-z]:/)[^ ]*\.claude/gsd-core/' $DIRS || [ $? -eq 1 ]; } | wc -l)"
 echo "gsd-relativize: done, remaining occurrences: $LEFT"
 [ "$LEFT" -eq 0 ]

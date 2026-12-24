@@ -53,6 +53,19 @@ export function firstOffPageIssue(
 // 지금 쪽 밖 행의 마지막 서버 상태(합 응답 rowStates 꼴).
 export type OffPageState = { id?: string; selectable?: boolean; version?: number; payableKrw?: number | null; quoteLineId?: string | null; prepaid?: boolean };
 
+// 늦게 온 옛 합이 더 새 값을 덮지 않게 행마다 그 값을 준 합계 번호를 함께 둔다. 같은 번호는 나중 응답(다시 시도)이 더 새 값이다.
+export function mergeOffPage<T extends object>(
+  current: ReadonlyMap<string, T & { seq: number }>,
+  states: readonly (readonly [string, T])[],
+  seq: number,
+): Map<string, T & { seq: number }> {
+  const next = new Map(current);
+  for (const [id, state] of states) {
+    if (seq >= (next.get(id)?.seq ?? seq)) next.set(id, { ...state, seq });
+  }
+  return next;
+}
+
 // 검토 L-1 · D-2 — 스냅숏의 지금 쪽 밖 행: 합 응답이 지금 고를 수 있다(selectable 참)고 한 id만, 그 응답의 version · 지급 총액 · 견적 줄 · 선결제로.
 export function offPageSnapshotRows(
   ids: readonly string[],

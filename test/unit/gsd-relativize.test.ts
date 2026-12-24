@@ -19,8 +19,9 @@ function repoWith(line: string) {
   return root;
 }
 
-function run(root: string) {
-  const result = spawnSync("/bin/bash", [SCRIPT], { cwd: root, encoding: "utf8" });
+function run(root: string, path = process.env.PATH) {
+  const env = { ...process.env, PATH: path };
+  const result = spawnSync("/bin/bash", [SCRIPT], { cwd: root, encoding: "utf8", env });
   return { status: result.status, stdout: result.stdout };
 }
 
@@ -43,6 +44,38 @@ describe("scripts/gsd-relativize.sh", () => {
     const { status, stdout } = run(root);
     expect(stdout).toContain("done, remaining occurrences: 3");
     expect(status).toBe(1);
+  });
+
+  it("다른 앞부분의 절대경로가 남으면 성공으로 보고하지 않고, 다시 돌리면 지운다", () => {
+    const root = repoWith("see @F:/X/.claude/gsd-core/a.md");
+    const other = join(root, ".claude/gsd-core/b.md");
+    writeFileSync(other, "see @/home/u/.claude/gsd-core/b.md\n");
+    const first = run(root);
+    expect(first.stdout).toMatch(/done, remaining occurrences: [1-9]/);
+    expect(first.status).toBe(1);
+    const second = run(root);
+    expect(second.stdout).toContain("done, remaining occurrences: 0");
+    expect(second.status).toBe(0);
+    expect(readFileSync(other, "utf8")).toBe("see @.claude/gsd-core/b.md\n");
+    expect(contents(root)).toEqual(DIRS.map(() => "see @.claude/gsd-core/a.md\n"));
+  });
+
+  it("남은 수를 세다 grep이 오류(2)를 내면 성공으로 보고하지 않는다", () => {
+    const root = repoWith("see @F:/X/.claude/gsd-core/a.md");
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    const grep = execFileSync("/bin/bash", ["-c", "command -v grep"], { encoding: "utf8" }).trim();
+    // 앞의 두 번(찾기·지울 파일 고르기)은 진짜 grep, 세 번째(남은 수 세기)만 오류를 낸다.
+    writeFileSync(
+      join(bin, "grep"),
+      `#!/bin/bash\necho x >> "${root}/calls"\n[ "$(wc -l < "${root}/calls")" -ge 3 ] && exit 2\nexec ${grep} "$@"\n`,
+      { mode: 0o755 },
+    );
+    const { status, stdout } = run(root, `${bin}:${process.env.PATH}`);
+    expect(contents(root)).toEqual(DIRS.map(() => "see @.claude/gsd-core/a.md\n"));
+    expect(readFileSync(join(root, "calls"), "utf8")).toBe("x\nx\nx\n");
+    expect(stdout).not.toContain("done, remaining occurrences");
+    expect(status).not.toBe(0);
   });
 
   it("절대경로가 없으면 바꾸지 않고 exit 0", () => {

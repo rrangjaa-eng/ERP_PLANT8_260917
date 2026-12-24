@@ -370,7 +370,7 @@ test.describe("지급 대상 · 일괄 지급 마감 (06-15 Task 3)", () => {
 
   test("막힌 행 — 합계 응답이 다른 사람 지급 뒤에 와도 모달 확정 버튼이 살아 있고 1건 처리 · 1건 막힘", async ({ browser, baseURL }) => {
     const fx = await setupExpenseE2E();
-    const a = await approvedTarget(fx, "tracer");
+    await approvedTarget(fx, "tracer");
     const b = await approvedTarget(fx, "hold");
     const payer = await makeTeamPayer(fx);
     const other = await makeTeamPayer(fx);
@@ -409,13 +409,9 @@ test.describe("지급 대상 · 일괄 지급 마감 (06-15 Task 3)", () => {
     });
     expect(first.processed).toBe(1);
     // 늦은 첫 합계가 b를 선택에서 빼면 a만 담은 둘째 합계를 다시 묻는다 — 그 응답까지 화면에 반영된 뒤에 누른다.
-    const secondSum = page.waitForResponse((response) => {
-      const body = response.request().postData() ?? "";
-      return Boolean(response.request().headers()["next-action"]) && body.includes('"seq"') && body.includes(a) && !body.includes(b);
-    });
+    // 응답을 잡아 기다리지 않는다: 붙잡힌 요청은 b가 빠지기 전 합계일 수도 있고, 액션 요청은 끊겨 끝날 수 있다(main f6ee896 e2e (1) 30초 초과).
+    // 「고른 1건」과 흐리지 않은 금액은 b가 빠진 뒤의 합계가 화면에 반영됐을 때만 나온다.
     release();
-    await (await secondSum).finished();
-    // 첫 합계만 반영된 동안 표 합계는 흐린 글자다 — 둘째 합계가 반영돼야 본문 색이 된다.
     const totals = page.getByRole("region", { name: "합계" });
     const amount = totals.getByText("고른 1건 · 이체액", { exact: true }).locator("xpath=following-sibling::span[1]");
     await expect(amount).toHaveText(/\d/);

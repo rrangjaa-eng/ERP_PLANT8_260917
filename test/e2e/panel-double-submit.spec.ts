@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@/test/e2e/helpers/test";
 import { loginAsSysadmin } from "./row-actions-helpers";
 
 // 04.6 PR #158 /review P2 — 옆 패널 폼의 동기 이중 제출 잠금은 `PanelForm.handleSubmit` 한 곳이 가진다.

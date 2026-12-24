@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { VIEWPORTS } from "../../scripts/codex-design-review/lib";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { loginAsAdmin } from "./people-list-helpers";

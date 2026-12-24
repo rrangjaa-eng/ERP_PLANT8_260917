@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { measureAll, visibleBox } from "./helpers/measure";
 import { db } from "@/db/client";
 import { notificationLog } from "@/db/schema";

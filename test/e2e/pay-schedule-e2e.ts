@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@/test/e2e/helpers/test";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
 import { approvalRoutes, approvalSteps, expenses, projects, vendors } from "@/db/schema";

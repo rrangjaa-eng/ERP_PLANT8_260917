@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { VIEWPORTS } from "../../scripts/codex-design-review/lib";
 import { runSeed } from "../../scripts/codex-design-review/seeds";
 import { measurePhoneRows } from "./helpers/phone-rows";

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "@/test/e2e/helpers/test";
 import { insertTempRole } from "./temp-roles";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { createOrgUnit, createTeam } from "@/domain/org";
@@ -280,7 +280,7 @@ async function rejectAndResubmit(fx: ExpenseE2E, expenseId: string, reason: stri
 
 // React 19 스트리밍의 경계 드러내기(`$RV`)를 ms만큼 늦춘다 — 숨은 조각을 재는 경쟁을 재현하는 장치. 처음 받은 함수만 한 번 감싸고,
 // 늦춘 드러내기가 실제로 돌았는지 `__revealDelayed`로 남긴다(React가 이름을 바꾸면 재현이 조용히 꺼지지 않게 호출부가 확인한다).
-async function delaySuspenseReveal(page: import("@playwright/test").Page, ms: number): Promise<void> {
+async function delaySuspenseReveal(page: import("@/test/e2e/helpers/test").Page, ms: number): Promise<void> {
   await page.addInitScript((delay) => {
     const marked = window as unknown as { __revealDelayed?: boolean };
     let reveal: unknown;
@@ -299,7 +299,7 @@ async function delaySuspenseReveal(page: import("@playwright/test").Page, ms: nu
   }, ms);
 }
 
-async function expectPreviousRejection(label: import("@playwright/test").Locator, reason: string): Promise<void> {
+async function expectPreviousRejection(label: import("@/test/e2e/helpers/test").Locator, reason: string): Promise<void> {
   await expect(label).toHaveCount(1);
   const value = label.locator("xpath=following-sibling::dd[1]");
   const lines = value.locator(":scope > span");

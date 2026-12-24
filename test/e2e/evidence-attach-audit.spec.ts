@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
-import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Locator, type Page } from "@/test/e2e/helpers/test";
 import { AxeBuilder } from "@axe-core/playwright";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";

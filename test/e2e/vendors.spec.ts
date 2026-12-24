@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "@/test/e2e/helpers/test";
 import { measureLocator, visibleBox } from "./helpers/measure";
 import { archiveE2EFieldDefinitions, createE2EFieldDefinition, createE2EVendorEditor, createFixtureUser, uniqueBusinessNo } from "./fixtures";
 import { waitForHydration } from "./leave-org";
@@ -644,7 +644,7 @@ test.describe("거래처 구분 (261006-biv)", () => {
 
 // 07-20 Task 1(J5 · V3 · D-745 · N6 · U12): 지급 기한 칸 · 동시 수정 FormAlert · 행동 줄 하단 고정.
 test.describe("거래처 지급 기한 · 동시 수정 (07-20 SC-17)", () => {
-  const panelOf = (page: import("@playwright/test").Page) => page.locator('dialog[data-ui="side-panel"]');
+  const panelOf = (page: import("@/test/e2e/helpers/test").Page) => page.locator('dialog[data-ui="side-panel"]');
 
   test("등록 갈래 기본 협력사 · 지급 기한 placeholder 60 · aux 1~180 · 30 저장 → 다시 열면 30 · 클라이언트로 바꾸면 칸이 사라진다", async ({ page }) => {
     const name = `E2E지급기한-${randomUUID()}`;
@@ -758,7 +758,7 @@ test.describe("거래처 지급 기한 · 동시 수정 (07-20 SC-17)", () => {
 
 // 07-20 Task 2(V5 · V6 · K20 · C-35 · R8): 사업자 번호 줄 · `열기` · `갈래` 용어 · 계좌번호 자릿수 · 계좌 권한 읽기 줄.
 test.describe("거래처 사업자 번호 · 계좌 칸 (07-20 SC-17)", () => {
-  const panelOf = (page: import("@playwright/test").Page) => page.locator('dialog[data-ui="side-panel"]');
+  const panelOf = (page: import("@/test/e2e/helpers/test").Page) => page.locator('dialog[data-ui="side-panel"]');
 
   test("검증합 틀린 번호는 blur에서 `사업자 번호 확인 · 다시 입력` · 입력 중 숫자 · 하이픈만 남는다", async ({ page }) => {
     await loginAsSysadmin(page);
@@ -987,7 +987,7 @@ test.describe("거래처 검색 · 파일 받기 (07-20 SC-16)", () => {
       try {
         await page.setViewportSize({ width, height: 800 });
         await loginAsSysadmin(page);
-        const tableTop = (target: import("@playwright/test").Page) =>
+        const tableTop = (target: import("@/test/e2e/helpers/test").Page) =>
           measureLocator(target.locator("table"), (element) => element.getBoundingClientRect().top);
 
         const ssr = await page.context().newPage();
@@ -1011,7 +1011,7 @@ test.describe("거래처 검색 · 파일 받기 (07-20 SC-16)", () => {
 
 // 07-23 Task 1(V9 · AQ-35 · SC-17 ⑩): 수정 패널 맨 아래 `계좌 변경 기록` — 변경 뒤 `····1234 → ····5678` · 변경한 사람 · 일시, 이력 없으면 `이력 없음`.
 test.describe("거래처 계좌 변경 기록 (07-23 SC-17 ⑩)", () => {
-  const panelOf = (page: import("@playwright/test").Page) => page.locator('dialog[data-ui="side-panel"]');
+  const panelOf = (page: import("@/test/e2e/helpers/test").Page) => page.locator('dialog[data-ui="side-panel"]');
 
   test("계좌번호를 바꿔 저장 → 다시 열면 맨 아래 `계좌 변경 기록`에 일시 · 변경한 사람 · `····1234 → ····5678` / 바꾸기 전은 `이력 없음` / 등록 패널에는 없음", async ({ page }) => {
     const name = `E2E계좌기록-${randomUUID()}`;
@@ -1056,7 +1056,7 @@ test.describe("거래처 계좌 변경 기록 (07-23 SC-17 ⑩)", () => {
 
 // 07-23 Task 2(V7 · V8 · V4 · N4 · U6 · U12): 수정 패널 담당자 줄(최대 5 · 폼 상태 삭제 · Enter 포커스) · 서류 두 자리 · 머리 확인 표시 · 목록 상태 한 값.
 test.describe("거래처 담당자 · 서류 · 확인 표시 (07-23 SC-17 ⑦⑨ · SC-16)", () => {
-  const panelOf = (page: import("@playwright/test").Page) => page.locator('dialog[data-ui="side-panel"]');
+  const panelOf = (page: import("@/test/e2e/helpers/test").Page) => page.locator('dialog[data-ui="side-panel"]');
   const isActionPost = (request: { method: () => string; url: () => string }) => request.method() === "POST" && request.url().includes("/admin/vendors");
 
   async function freshVendor(prefix: string) {
@@ -1323,12 +1323,12 @@ test.describe("거래처 담당자 · 서류 · 확인 표시 (07-23 SC-17 ⑦�
 
 // 07-20 게이트(2026-10-23): 패널 Form.Field + Select 줄 아래 간격(design-review P2) · 계좌 권한 없는 편집자의 등록 계좌 칸(사용자 결정).
 test.describe("거래처 패널 select 줄 간격 · 등록 계좌 권한 (07-20 게이트)", () => {
-  const panelOf = (page: import("@playwright/test").Page) => page.locator('dialog[data-ui="side-panel"]');
+  const panelOf = (page: import("@/test/e2e/helpers/test").Page) => page.locator('dialog[data-ui="side-panel"]');
   const WIDTHS = [375, 320, 768, 1280];
   const PREFIX = "E2E거래처간격";
 
   // 칸 줄(라벨의 부모) 아래 끝 → 폼에서 다음 라벨 위 끝. 패널 열림 모션 중에도 같은 순간을 재도록 한 번의 평가로 잰다.
-  async function gapsBelow(page: import("@playwright/test").Page, ids: string[]): Promise<Record<string, number>> {
+  async function gapsBelow(page: import("@/test/e2e/helpers/test").Page, ids: string[]): Promise<Record<string, number>> {
     return measureLocator(page.locator("#vendor-form"), (form, wanted) => {
       const labels = [...form.querySelectorAll("label[for]")];
       const out: Record<string, number> = {};
@@ -1343,7 +1343,7 @@ test.describe("거래처 패널 select 줄 간격 · 등록 계좌 권한 (07-20
     }, ids);
   }
 
-  async function login(page: import("@playwright/test").Page, account: { email: string; password: string }) {
+  async function login(page: import("@/test/e2e/helpers/test").Page, account: { email: string; password: string }) {
     await page.goto("/login");
     await page.getByLabel("이메일").fill(account.email);
     await page.getByLabel("비밀번호").fill(account.password);

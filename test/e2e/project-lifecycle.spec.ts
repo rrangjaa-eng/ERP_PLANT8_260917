@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { measurePage, visibleBox } from "./helpers/measure";
 import { waitForCardUsageSection } from "./fixtures";
 import { and, asc, eq, isNull } from "drizzle-orm";

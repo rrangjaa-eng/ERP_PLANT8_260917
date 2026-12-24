@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { placeInFundDivision } from "@/test/integration/fixtures/fund-scope";
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Page } from "@/test/e2e/helpers/test";
 import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
@@ -447,7 +447,7 @@ test.describe("지급 대상 · 일괄 지급 마감 (06-15 Task 3)", () => {
       release = resolve;
     });
     let held = 0;
-    const cut = async (route: import("@playwright/test").Route) => {
+    const cut = async (route: import("@/test/e2e/helpers/test").Route) => {
       if (route.request().method() !== "POST" || !route.request().headers()["next-action"]) return route.fallback();
       held += 1;
       await released;
@@ -719,7 +719,7 @@ test.describe("일괄 지급 마감 (06-17)", () => {
     const row = rowOf(page, fx.lines.tracer.itemName);
     await waitForHydration(row.getByRole("checkbox"));
     // 서버 액션(POST · next-action 머리)을 끊는다 — 고르기 뒤 나가는 요청은 합 액션 하나다.
-    const cut = (route: import("@playwright/test").Route) => (route.request().headers()["next-action"] ? route.abort() : route.fallback());
+    const cut = (route: import("@/test/e2e/helpers/test").Route) => (route.request().headers()["next-action"] ? route.abort() : route.fallback());
     await page.route("**/expenses**", cut);
     await row.getByRole("checkbox").check();
     const totals = page.getByRole("region", { name: "합계" });
@@ -1277,7 +1277,7 @@ test.describe("제자리 증빙 확인 · 보관 (06-17 Task 4)", () => {
     const page = await loginPage(browser, baseURL, payer, { width: 1280, height: 900 });
     await page.goto(payTargetsUrl(fx.teamId));
     await waitForHydration(rowOf(page, fx.lines.tracer.itemName).getByRole("button", { name: `${doc.number} 증빙 확인` }));
-    const cut = (route: import("@playwright/test").Route) => (route.request().headers()["next-action"] ? route.abort() : route.fallback());
+    const cut = (route: import("@/test/e2e/helpers/test").Route) => (route.request().headers()["next-action"] ? route.abort() : route.fallback());
     await page.route("**/expenses**", cut);
     const dialog = await openEvidence(page, fx.lines.tracer.itemName, doc.number);
     const confirmButton = dialog.getByRole("button", { name: /^공급가액과 같음/ });

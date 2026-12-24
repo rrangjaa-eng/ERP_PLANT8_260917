@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "@/test/e2e/helpers/test";
 import { loginAsSysadmin, tokenNumber } from "./row-actions-helpers";
 
 // 04.6-26 N-1(웨이브 5 재검사 reviews/04.6-W5-fix-recheck.md) — 폰에서 첫·끝 열이 숨으면 보이는 첫·끝 칸(머리글 · 주 행)에도

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@/test/e2e/helpers/test";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { createRole, DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { setPermissionCell, setVisibilityCell } from "@/domain/permissions/matrix";

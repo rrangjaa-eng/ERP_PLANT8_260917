@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Page } from "@/test/e2e/helpers/test";
 import { loginAsSysadmin, tokenNumber } from "./row-actions-helpers";
 import { setupLeaveOrg } from "./leave-org";
 import { onStableSeoulDay } from "./leave-dates";

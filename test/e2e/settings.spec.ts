@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "@/test/e2e/helpers/test";
 import { measurePage, visibleBox } from "./helpers/measure";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID, SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
@@ -239,7 +239,7 @@ test.describe("설정 화면 (ADMN-05, 성공 기준 4)", () => {
 
 // 07-08(SC-04 · D-734 · D-735): 지급 3키 · 원가율(비움 ≠ 0) · 수금 기한 일수가 설정 화면에서 바뀐다.
 test.describe("07-08 — 지급 · 프로젝트 새 설정 항목 (SC-04)", () => {
-  async function openSettingsAsAdmin(page: import("@playwright/test").Page, group = "지급") {
+  async function openSettingsAsAdmin(page: import("@/test/e2e/helpers/test").Page, group = "지급") {
     const admin = await createFixtureUser({ roleId: SYSADMIN_ROLE_ID });
     await page.goto("/login");
     await page.getByLabel("이메일").fill(admin.email);
@@ -251,7 +251,7 @@ test.describe("07-08 — 지급 · 프로젝트 새 설정 항목 (SC-04)", () =
   }
   const isServerAction = (response: { request: () => { method: () => string; headers: () => Record<string, string> } }) =>
     response.request().method() === "POST" && response.request().headers()["next-action"] !== undefined;
-  const section = (page: import("@playwright/test").Page, name: string) =>
+  const section = (page: import("@/test/e2e/helpers/test").Page, name: string) =>
     page.locator("section").filter({ has: page.getByRole("heading", { name, exact: true }) });
 
   async function restore(key: string, original: Awaited<ReturnType<typeof findSimpleValue>>) {
@@ -373,7 +373,7 @@ test.describe("07-08 — 지급 · 프로젝트 새 설정 항목 (SC-04)", () =
 // PR #104 후속 F(2) — ISSUE-001(/qa): 설정 칸의 힌트 <p>가 id를 갖고 칸(또는 묶음)의 aria-describedby가 그 id를 가리킨다.
 // DR-104-03(/design-review): 이력 목록 숫자가 쉼표 포맷터로 그려진다. 키에 점이 있어 id는 속성 선택자로 집는다.
 test.describe("PR #104 후속 — 설정 힌트 aria-describedby (ISSUE-001) · 이력 숫자 쉼표 (DR-104-03)", () => {
-  async function openSettings(page: import("@playwright/test").Page, group = "로그인 잠금") {
+  async function openSettings(page: import("@/test/e2e/helpers/test").Page, group = "로그인 잠금") {
     const admin = await createFixtureUser({ roleId: SYSADMIN_ROLE_ID });
     await page.goto("/login");
     await page.getByLabel("이메일").fill(admin.email);

@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Page, type Route } from "@playwright/test";
+import { test, expect, type Browser, type Page, type Route } from "@/test/e2e/helpers/test";
 import { getApprovalView, rejectDocument } from "@/domain/approvals";
 import { createExpenseFromLines, EXPENSE_DOCUMENT_KIND, saveExpenseDraft } from "@/domain/expenses";
 import { detachOwnEvidence } from "@/domain/evidence-records/attach";

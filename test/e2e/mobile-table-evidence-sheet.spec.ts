@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "@/test/e2e/helpers/test";
 import { visibleBox } from "./helpers/measure";
 import { runSeed } from "../../scripts/codex-design-review/seeds";
 import { expectPhoneRows } from "./helpers/phone-rows";

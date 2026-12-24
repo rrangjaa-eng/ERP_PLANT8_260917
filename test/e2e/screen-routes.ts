@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page } from "@/test/e2e/helpers/test";
 import { createExpenseFromLines } from "@/domain/expenses";
 import { submitLeave } from "@/domain/leave";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";

@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
-import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Locator, type Page } from "@/test/e2e/helpers/test";
 import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { evidenceRecords } from "@/db/schema";

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { createCardUsage, precheckCardUsage, type CardUsageInput } from "@/domain/corp-card-usages";
 import { createCorpCard } from "@/domain/corp-cards";
 import { cancelPurchaseRequest, precheckPurchaseCancel } from "@/domain/purchase-requests";

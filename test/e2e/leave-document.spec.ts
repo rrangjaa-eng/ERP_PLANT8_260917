@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import "@/domain/leave";
 import { approveDocument, rejectDocument, withdrawDocument } from "@/domain/approvals";
 import { getLeave, submitLeave } from "@/domain/leave";

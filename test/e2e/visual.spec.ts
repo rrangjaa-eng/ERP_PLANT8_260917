@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "@/test/e2e/helpers/test";
 import { VISUAL_SCREENS, VISUAL_SCREENSHOT_OPTIONS, loginForVisual, openForVisual } from "./visual-fixtures";
 
 // 04.6-13(SC 4 · R2) — 화면 사진 비교 · 폭 1280. 기준 사진은 CI의 Playwright Chromium에서만 유효하다(공통 §9 0단계가 만든다).

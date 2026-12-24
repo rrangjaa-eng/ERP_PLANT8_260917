@@ -126,6 +126,19 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // E2E는 공용 test를 쓴다 — 직접 가져오면 실패 때 증거가 안 남는다.
+  {
+    files: ["test/e2e/**/*.ts"],
+    ignores: ["test/e2e/helpers/test.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [{ name: "@playwright/test", message: "@playwright/test 직접 가져오기 금지 — test/e2e/helpers/test.ts를 쓴다(실패 때 증거 기록)" }],
+        },
+      ],
+    },
+  },
   // *.mjs는 tsconfig project service 밖(타입 정보 없음) — type-checked 규칙 제외.
   // money-boundary·no-row-type-escape는 타입 정보가 필수라 그 자체를 끈다
   // (설정 오류로 오인되지 않게).

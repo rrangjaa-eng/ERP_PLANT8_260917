@@ -1,5 +1,5 @@
 import { appendFileSync } from "node:fs";
-import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Locator, type Page } from "@/test/e2e/helpers/test";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
 import { STATUS_KIND } from "@/ui/status-tag/status-map";

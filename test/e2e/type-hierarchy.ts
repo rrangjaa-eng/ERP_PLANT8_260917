@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page } from "@/test/e2e/helpers/test";
 
 // 글자 위계 수집·판정 도우미(04.6-29 · SC 7). 테스트를 등록하지 않는다 — type-hierarchy.spec.ts(데스크톱)와 cert-design-gates.spec.ts(certs 프로젝트)가 함께 쓴다
 // (스펙 파일끼리 import하지 않는다 — 테스트가 두 번 등록된다).

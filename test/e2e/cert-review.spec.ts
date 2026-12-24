@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Browser, type Page, type Request } from "@playwright/test";
+import { test, expect, type Browser, type Page, type Request } from "@/test/e2e/helpers/test";
 import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { actionLog, certSubmissions, privacySessionActivity, sessions } from "@/db/schema";

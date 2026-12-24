@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@/test/e2e/helpers/test";
 import { measureAll, measureAttached, measureLocator, measurePage, visibleBox, waitForStreamSettled } from "./helpers/measure";
 
 // React 스트리밍(Suspense)이 완성 내용을 `<div hidden id="S:0">`에 실어 보냈다가 $RC로 몰아서 드러내는 것을 흉내 낸다.

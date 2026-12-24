@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { measureTypeHierarchy } from "./type-hierarchy";
 import {
   PANEL_ROUTES,

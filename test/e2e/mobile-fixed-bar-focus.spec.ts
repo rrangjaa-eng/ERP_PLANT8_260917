@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { createExpenseFromLines } from "@/domain/expenses";
 import "@/domain/leave";
 import { submitLeave } from "@/domain/leave";

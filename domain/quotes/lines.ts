@@ -1221,8 +1221,9 @@ const QUOTE_AMOUNT_OVER = "견적가 상한 초과 · 수량 · 단가 · 일수
 const SUBCATEGORY_NOT_LISTED = "고를 수 없는 소분류 · 새로 고침";
 
 // 04-40(엔지니어링 리뷰 B §2 · DR-9) — 단가·실행가를 한 규칙으로 정규화하고(거부는 그 칸의 셀 오류), 수량 × 단가의 계산
-// 견적가가 저장 상한 밖이면 수량·단가 두 칸 오류. 쓰기 전에 판정해 PG 22003이 화면에 닿지 않는다.
-function normalizeLineMoney(row: QuoteLineWriteRow, rowIndex: number): { row: QuoteLineWriteRow; errors: CellFormatError[] } {
+// 견적가가 저장 상한 밖이면 수량·단가 두 칸 오류. 쓰기 전에 판정해 PG 22003이 화면에 닿지 않는다. 수량·일수 칸이 이미 형식 오류면
+// 곱할 값이 없으므로 견적가·차익 계산을 하지 않는다(자리 넘는 수량은 계산이 던진다 — 그 칸 오류 하나로 충분하다).
+function normalizeLineMoney(row: QuoteLineWriteRow, rowIndex: number, factorsValid: boolean): { row: QuoteLineWriteRow; errors: CellFormatError[] } {
   const errors: CellFormatError[] = [];
   const normalize = (field: "unitPrice" | "execution") => {
     try {
@@ -1235,6 +1236,7 @@ function normalizeLineMoney(row: QuoteLineWriteRow, rowIndex: number): { row: Qu
   };
   const unitPrice = normalize("unitPrice");
   const execution = normalize("execution");
+  if (!factorsValid) return { row: { ...row, unitPrice, execution }, errors };
   if (errors.length === 0 && !quoteAmountWithinBound(row.quantity, unitPrice, row.days)) {
     for (const field of ["quantity", "unitPrice", "days"] as const) {
       errors.push({ rowIndex, rowId: row.id, field, label: CELL_LABELS[field], reason: QUOTE_AMOUNT_OVER });
@@ -1447,7 +1449,8 @@ export async function writeQuoteLinesInTx(
       });
       if (pairError) deny(ADJUSTMENT_PAIR_RULE, new UserFacingError(pairError));
       const kindRow = normalizeForKind(requested, kind);
-      formatErrors.push(...quoteLineFormatErrors(kindRow, rowIndex, kind));
+      const lineFormatErrors = quoteLineFormatErrors(kindRow, rowIndex, kind);
+      formatErrors.push(...lineFormatErrors);
       // quick 261002-3mx — 견적 줄의 소분류는 고를 수 있는 코드이거나 저장된 값 그대로다(기존 줄 · 재전송한 새 줄). 복제한 새 줄은 새 입력.
       const storedSubcategory = (current ?? (received.isNew ? presentById.get(received.id) : undefined))?.subcategory;
       if (kind === "quote" && !prepared.selectableSubcategories.has(kindRow.subcategory) && kindRow.subcategory !== storedSubcategory) {
@@ -1488,8 +1491,9 @@ export async function writeQuoteLinesInTx(
           }
         }
       }
-      const money = normalizeLineMoney(kindRow, rowIndex);
-      if (money.errors.length > 0) {
+      const factorsValid = !lineFormatErrors.some((cell) => cell.field === "quantity" || cell.field === "days");
+      const money = normalizeLineMoney(kindRow, rowIndex, factorsValid);
+      if (money.errors.length > 0 || !factorsValid) {
         formatErrors.push(...money.errors);
         continue;
       }

@@ -10,7 +10,7 @@ import { Table } from "@/ui/table/Table";
 import type { CellIssue, TableColumn } from "@/ui/table/types";
 import { formatKrw } from "@/lib/format-number";
 import { kstToday } from "@/lib/kst-date";
-import { AmountInput, NumberGroups } from "./revenue-section";
+import { AmountInput, NumberGroups, ReasonText } from "./revenue-section";
 import { issueRequestStatusWord } from "./issue-request-word";
 import styles from "./project-detail.module.css";
 
@@ -227,7 +227,7 @@ export function IssueRequestTable({
             // 부가세 · 합계는 서버 값이다 — 저장 전 편집한 줄에는 낡은 값이라 그리지 않는다.
             secondaryLine: (row: IssueRequestDraft) =>
               row.dirty ? null : row.vatBlockedReason ? (
-                <NumberGroups groups={[row.vatBlockedReason]} className={styles.pcSecondary} />
+                <ReasonText text={row.vatBlockedReason} className={styles.pcSecondary} />
               ) : typeof row.vatKrw === "number" && typeof row.totalKrw === "number" ? (
                 <NumberGroups groups={[`부가세 ${formatKrw(row.vatKrw)}`, `합계 ${formatKrw(row.totalKrw)}`]} className={styles.pcSecondary} />
               ) : null,

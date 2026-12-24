@@ -82,6 +82,12 @@ export function NumberGroups({ groups, className }: { groups: string[]; classNam
   );
 }
 
+// 이유 글(`계산 불가 · …`)은 숫자 묶음이 아니라 글이다. NumberGroups에 넣으면 묶음 하나(nowrap)가 돼 폰에서 꺾이지 않고
+// 문서를 가로로 넘친다. 숫자 칸의 nowrap을 물려받지 않고 줄바꿈한다.
+export function ReasonText({ text, className }: { text: string; className?: string }) {
+  return <span className={[styles.reasonText, className].filter(Boolean).join(" ")}>{text}</span>;
+}
+
 function paidNumberGroups(row: EntryDraft): string[] {
   const groups: string[] = [];
   if (row.foreignLine) groups.push(row.foreignLine);
@@ -107,7 +113,6 @@ function entryCellIssue(row: EntryDraft, columnKey: string): CellIssue | undefin
 
 // 04-16(D-84) — 계약 금액은 입력이 아니라 서버가 파생한 값이다. 2행은 ` · ` 묶음 사이에서만 줄바꿈한다.
 function contractNoteGroups(contract: ContractInfo): string[] {
-  if (contract.vatBlockedReason) return [contract.vatBlockedReason, contract.sourceLabel ?? ""];
   if (contract.amountKrw === null || contract.vatKrw === null || contract.totalKrw === null) {
     return contract.pendingLabel ? [contract.pendingLabel] : [];
   }
@@ -124,7 +129,11 @@ function ContractValue({ contract }: { contract: ContractInfo }) {
       <span className={styles.contractAmount}>
         <Num value={contract.amountKrw} />
       </span>
-      <NumberGroups groups={contractNoteGroups(contract)} className={styles.contractNote} />
+      {contract.vatBlockedReason ? (
+        <ReasonText text={[contract.vatBlockedReason, contract.sourceLabel].filter(Boolean).join(" · ")} className={styles.contractNote} />
+      ) : (
+        <NumberGroups groups={contractNoteGroups(contract)} className={styles.contractNote} />
+      )}
     </>
   );
 }

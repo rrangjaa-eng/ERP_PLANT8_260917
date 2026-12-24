@@ -119,6 +119,16 @@ describe("bootstrap-gcp.sh — 새 프로젝트", () => {
     expect(createIdx).toBeGreaterThan(gateIdx);
   });
 
+  it("조직 정책이 외부 IdP를 막으면 identity 리소스를 만들지 않고 멈춘다", () => {
+    const r = bootstrap(["--project", "test-proj", "--github-repo", "rrangjaa-eng/ERP_PLANT8_260917"], {
+      "no-vpc-peering": true,
+      "org-policy-blocks-wif": true,
+    });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("blocks GitHub OIDC");
+    expect(r.log).not.toContain("workload-identity-pools create");
+  });
+
   it("--github-repo가 없으면 exit 2", () => {
     const r = bootstrap(["--project", "test-proj"]);
     expect(r.status).toBe(2);
@@ -133,6 +143,7 @@ describe("bootstrap-gcp.sh — 새 프로젝트", () => {
       "address-exists": true,
     });
     expect(r.status).toBe(0);
+    expect(r.log).not.toContain("services vpc-peerings connect");
   });
 
   it("프로젝트가 없으면(D-03) exit 1, 아무 리소스도 만들지 않는다", () => {

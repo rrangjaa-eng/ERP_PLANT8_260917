@@ -189,11 +189,12 @@ expect_scan "안 닫힌 따옴표는 알린다" UNBALANCED "echo 'abc"
 
 echo "== 실제 훅·훅 시험·scripts =="
 hooks=0 tests=0 scripts=0
-for f in "$HOOKS"/plant8-*.sh "$SCRIPT_DIR"/plant8-*.test.sh "$REPO"/scripts/*.sh; do
+for f in "$HOOKS"/plant8-*.sh "$SCRIPT_DIR"/plant8-*.test.sh "$REPO"/scripts/*.sh "$REPO"/infra/*.sh; do
   [ -f "$f" ] || continue
   # scripts/는 pipefail을 켠 파일만 — 켜지 않으면 앞 명령의 Broken pipe가 결과를 바꾸지 않는다.
-  case "$f" in "$REPO"/scripts/*) grep -Eq '^[[:space:]]*set -.*pipefail' "$f" || continue ;; esac
-  case "$f" in *.test.sh) tests=$((tests + 1)) ;; "$REPO"/scripts/*) scripts=$((scripts + 1)) ;; *) hooks=$((hooks + 1)) ;; esac
+  # infra/는 pipefail을 켠 scripts/가 source하므로 모두 본다.
+  case "$f" in "$REPO"/scripts/*) grep -Eq '^(#!.*|[^#]*)pipefail' "$f" || continue ;; esac
+  case "$f" in *.test.sh) tests=$((tests + 1)) ;; "$REPO"/scripts/* | "$REPO"/infra/*) scripts=$((scripts + 1)) ;; *) hooks=$((hooks + 1)) ;; esac
   found="$(scan "$f")"
   if [ -z "$found" ]; then
     PASS=$((PASS + 1))

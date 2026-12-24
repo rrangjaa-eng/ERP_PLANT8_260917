@@ -19,6 +19,7 @@ import {
   type PaymentShared,
 } from "@/domain/payments";
 import { AMOUNT_HIDDEN, TRANSFER_FRACTION } from "@/domain/payments/action-row";
+import { KRW_COLUMN_MAX, KRW_RANGE_MESSAGE } from "@/domain/money";
 import { ACTION_TYPE_LABELS, ALWAYS_ON_ACTION_TYPES, CORE_ACTION_TYPES } from "@/domain/action-log/record";
 import { ACTION_LOG_OPTIONAL_TYPES } from "@/domain/settings/keys";
 import { approvalGateDecision, evidenceGateDecision, pairGateDecision, resolveExpenseActionRow, scheduleDirtyBar, type EvidenceGateInput } from "@/domain/payments/action-row";
@@ -423,6 +424,14 @@ describe("judgeLockedPayment — 이체액 · 차이 사유 (06-04 · D-605)", (
     expect([withholding.payable.diffKrw, withholding.payable.grossSupplyKrw]).toEqual([-67_000, null]);
   });
 
+  // 13.1-01(cso-alt F1) — 이체액도 금액 칸 범위 입구를 지난다. 부가세(역산)만 막히고 원천징수 · 회사 대납은 저장되던 비대칭을 없앤다.
+  it("이체액이 금액 칸 상한 밖이면 규칙 종류(부가세 · 원천징수)와 관계없이 범위 문구로 거부", async () => {
+    await expect(judgeTransfer({ transferKrw: KRW_COLUMN_MAX + 1, diffReason: "큰 이체" })).rejects.toThrow(KRW_RANGE_MESSAGE);
+    await expect(
+      judgeTransfer({ locked: { ...ROW, evidenceType: "business_income" }, transferKrw: KRW_COLUMN_MAX + 1, diffReason: "큰 이체", expectedPayableKrw: 967_000 }),
+    ).rejects.toThrow(KRW_RANGE_MESSAGE);
+  });
+
   it("이체액이 달라도 화면이 본 지급 총액 비교가 먼저다 — 낡으면 PayableChangedError", async () => {
     await expect(judgeTransfer({ transferKrw: 1_096_700, expectedPayableKrw: 1_000_000 })).rejects.toBeInstanceOf(PayableChangedError);
   });
@@ -627,5 +636,11 @@ describe("judgeTransferAmount (06.5 EP2-C5)", () => {
 
   it("소수 이체액은 기존 이체액 칸 문구", () => {
     expect(judgeTransferAmount({ payableKrw: 100_000, transferKrw: 1.5, diffReason: "x" })).toEqual({ ok: false, reason: TRANSFER_FRACTION });
+  });
+
+  it("이체액이 금액 칸 상한 밖이면 범위 문구 · 상한과 같으면 통과(13.1-01)", () => {
+    expect(judgeTransferAmount({ payableKrw: 100_000, transferKrw: KRW_COLUMN_MAX + 1, diffReason: "x" })).toEqual({ ok: false, reason: KRW_RANGE_MESSAGE });
+    expect(judgeTransferAmount({ payableKrw: 100_000, transferKrw: 9_000_000_000_000_000, diffReason: "x" })).toEqual({ ok: false, reason: KRW_RANGE_MESSAGE });
+    expect(judgeTransferAmount({ payableKrw: 100_000, transferKrw: KRW_COLUMN_MAX, diffReason: "x" })).toEqual({ ok: true, transferKrwToSend: KRW_COLUMN_MAX, diffReason: "x" });
   });
 });

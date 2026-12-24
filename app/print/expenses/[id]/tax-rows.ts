@@ -1,4 +1,5 @@
 import type { ExpenseDocumentDto } from "@/domain/expenses/dto";
+import { KRW_RANGE_UNAVAILABLE } from "@/domain/money";
 
 // 07.4-01 eng 재검토 R1 · 디자인 검토 F10 · B3: 지출결의서 명세 표의 세금 행 · 합계 행. 셈이 없다 — 값은 getExpense가 싣는 taxResult(상세 화면 taxLine과
 // 같은 result)이고 이 함수는 낱말 · 부호 · 어느 줄에 놓을지만 정한다. 낱말은 상세 화면 계산 한 줄(domain/expenses/tax.ts taxLineText)과 같다.
@@ -11,11 +12,12 @@ export type ExpenseTaxRows =
       tax: { name: "부가세" | "원천징수"; rate: number | null; exempt: boolean; amountKrw: number } | null;
       payable: { label: "지급 총액" | "실지급액"; amountKrw: number; borne: { rate: number | null; exempt: boolean; amountKrw: number } | null };
     }
-  | { kind: "unavailable"; text: "계산 불가 · 세율 없음" };
+  | { kind: "unavailable"; text: string };
 
 export function expenseTaxRows(taxResult: TaxResult | undefined): ExpenseTaxRows | null {
   if (!taxResult) return null;
-  if ("unavailable" in taxResult) return { kind: "unavailable", text: "계산 불가 · 세율 없음" };
+  // 범위 밖은 상세 화면 세금 줄(domain/expenses/tax.ts unavailableText)과 같은 글자 — 세율 없음과 섞지 않는다.
+  if ("unavailable" in taxResult) return { kind: "unavailable", text: taxResult.reason === "range" ? KRW_RANGE_UNAVAILABLE : "계산 불가 · 세율 없음" };
   switch (taxResult.ruleKind) {
     case "vat_surcharge":
       return {

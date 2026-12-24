@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { expenseTaxRows } from "@/app/print/expenses/[id]/tax-rows";
+import { KRW_RANGE_UNAVAILABLE } from "@/domain/money";
 
 type Result = Exclude<Parameters<typeof expenseTaxRows>[0], undefined | null | { unavailable: true }>;
 
@@ -49,6 +50,10 @@ describe("expenseTaxRows", () => {
     expect(expenseTaxRows({ unavailable: true })).toEqual({ kind: "unavailable", text: "계산 불가 · 세율 없음" });
     expect(expenseTaxRows(null)).toBeNull();
     expect(expenseTaxRows(undefined)).toBeNull();
+  });
+
+  it("지급 총액 · 세액이 금액 칸 범위 밖이면 상세 화면 세금 줄과 같은 범위 글자(세율 없음이 아니다)", () => {
+    expect(expenseTaxRows({ unavailable: true, reason: "range" })).toEqual({ kind: "unavailable", text: KRW_RANGE_UNAVAILABLE });
   });
 
   it("열 합 불변식: 공급가 + 세금 행 금액 = 합계 행 금액 (네 규칙)", () => {

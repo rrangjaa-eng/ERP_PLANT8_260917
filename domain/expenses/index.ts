@@ -1802,7 +1802,7 @@ export async function getNewExpenseDefaults(viewer: Viewer, deps?: { now?: Date;
 }
 
 function printableTaxResult(result: ExpenseTaxResult): NonNullable<ExpenseDocumentDto["taxResult"]> {
-  if (result.unavailable) return { unavailable: true };
+  if (result.unavailable) return result.reason === "range" ? { unavailable: true, reason: "range" } : { unavailable: true };
   const { ruleKind, rate, vatKrw, withholdingKrw, companyBorneKrw, payableKrw } = result;
   return { ruleKind, rate, vatKrw, withholdingKrw, companyBorneKrw, payableKrw };
 }

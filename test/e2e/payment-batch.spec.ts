@@ -368,6 +368,66 @@ test.describe("지급 대상 · 일괄 지급 마감 (06-15 Task 3)", () => {
     await page.context().close();
   });
 
+  test("막힌 행 — 합계 응답이 다른 사람 지급 뒤에 와도 모달 확정 버튼이 살아 있고 1건 처리 · 1건 막힘", async ({ browser, baseURL }) => {
+    const fx = await setupExpenseE2E();
+    const a = await approvedTarget(fx, "tracer");
+    const b = await approvedTarget(fx, "hold");
+    const payer = await makeTeamPayer(fx);
+    const other = await makeTeamPayer(fx);
+    const page = await loginPage(browser, baseURL, payer, { width: 1280, height: 900 });
+
+    await page.goto(payTargetsUrl(fx.teamId));
+    const rowA = rowOf(page, fx.lines.tracer.itemName);
+    const rowB = rowOf(page, fx.lines.hold.itemName);
+    await waitForHydration(rowA.getByRole("checkbox"));
+    // 서버 액션(합계 포함)을 붙잡아 두었다가 다른 사람의 지급이 끝난 뒤에 보낸다 — 합계 응답이 늦게 오는 순서를 고정한다.
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held = 0;
+    await page.route("**/*", async (route) => {
+      const request = route.request();
+      if (request.method() === "POST" && request.headers()["next-action"]) {
+        held += 1;
+        await released;
+      }
+      await route.continue();
+    });
+    await rowA.getByRole("checkbox").check();
+    await rowB.getByRole("checkbox").check();
+    await page.getByRole("button", { name: /^지급 완료 2/ }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByLabel("지급일")).toHaveValue(seoulToday());
+    await expect.poll(() => held).toBeGreaterThan(0);
+
+    const targetB = (await listAllPaymentTargets(other.viewer, {})).find((target) => target.row.id === b);
+    if (!targetB || targetB.payableKrw === null) throw new Error("b 지급 대상 없음");
+    const first = await completePaymentsBatch(other.viewer, {
+      payDate: seoulToday(),
+      rows: [{ expenseId: b, expenseVersion: targetB.row.version, expectedPayableKrw: targetB.payableKrw }],
+    });
+    expect(first.processed).toBe(1);
+    // 늦은 첫 합계가 b를 선택에서 빼면 a만 담은 둘째 합계를 다시 묻는다 — 그 응답까지 화면에 반영된 뒤에 누른다.
+    const secondSum = page.waitForResponse((response) => {
+      const body = response.request().postData() ?? "";
+      return Boolean(response.request().headers()["next-action"]) && body.includes('"seq"') && body.includes(a) && !body.includes(b);
+    });
+    release();
+    await (await secondSum).finished();
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+
+    await dialog.getByRole("button", { name: /^지급 완료 2건/ }).click();
+    await expect(dialog).toBeHidden();
+    const live = page.locator('p[aria-live="polite"]').filter({ hasText: "지급 완료" });
+    await expect(live).toHaveText(/^\d{2}:\d{2} 지급 완료 1건 · 막힘 1건$/);
+    await expect(rowA).toHaveCount(0);
+    await expect(rowB).toHaveCount(1);
+    const reasonLine = rowB.locator("xpath=following-sibling::tr[1]").locator('p[id$="-select-blocked"]');
+    await expect(reasonLine).toHaveText(/^이미 지급됨 · .+ · \d{2}:\d{2} · 새로 고침$/);
+    await page.context().close();
+  });
+
   test("미래 지급일 — 내일이면 대화상자 열린 채 지급일 칸 오류 `미래 지급일 · 오늘까지 날짜 고르기` · 지급 0건 → 오늘로 바꾸면 처리 / `2026-13-01` · `2026-02-30`은 둘 다 `날짜 형식 오류 · 2026-09-19처럼` · 모달 유지 · 지급 0건", async ({ browser, baseURL }) => {
     const fx = await setupExpenseE2E();
     const a = await approvedTarget(fx, "tracer");

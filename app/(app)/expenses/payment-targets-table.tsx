@@ -529,24 +529,33 @@ export function PaymentTargetsScreen(props: PaymentTargetsScreenProps) {
   const [sum, setSum] = useState<SelectedTransferSum | null>(null);
   const [sumFailedSeq, setSumFailedSeq] = useState<number | null>(null);
   const seqRef = useRef(seq);
+  // 모달 합계 — 연 순간 합계 번호의 응답만 담는다. 그 뒤 선택이 줄어(다른 사람 지급) 번호가 올라도 덮이지 않는다.
+  const [dialogSum, setDialogSum] = useState<SelectedTransferSum | "failed" | null>(null);
+  const dialogSeqRef = useRef<number | null>(null);
   const pendingSumRef = useRef<{ timer: ReturnType<typeof setTimeout>; send: () => void } | null>(null);
   useEffect(() => {
     seqRef.current = seq;
   });
 
   function requestSum(forSeq: number, requestRows: { id: string; transferKrw?: number }[], sumDate: string | null) {
-    setSumFailedSeq(null);
+    if (forSeq === seqRef.current) setSumFailedSeq(null);
     sumSelectedTransfersAction({ seq: forSeq, rows: requestRows, ...(sumDate ? { payDate: sumDate } : {}) }).then(
       (result) => {
+        const data = result?.data?.seq === forSeq ? result.data : null;
+        const states = data?.rowStates.flatMap((state) => (state.id ? [[state.id, state] as const] : [])) ?? [];
+        if (forSeq === dialogSeqRef.current) {
+          setDialogSum(data ?? "failed");
+          // 늦은 응답이어도 모달이 보낼 지금 쪽 밖 행은 알아야 한다 — 더 새 값이 있으면 그것을 남긴다.
+          setOffPage((current) => new Map([...states, ...current]));
+        }
         // 응답 번호가 지금 합계 번호가 아니면 버린다(늦게 온 옛 합).
         if (forSeq !== seqRef.current) return;
-        const data = result?.data;
-        if (!data || data.seq !== forSeq) {
+        if (!data) {
           setSumFailedSeq(forSeq);
           return;
         }
         setSum(data);
-        setOffPage((current) => new Map([...current, ...data.rowStates.flatMap((state) => (state.id ? [[state.id, state] as const] : []))]));
+        setOffPage((current) => new Map([...current, ...states]));
         // 되살리기 — 이 합에 물은 id 중 서버가 지금 고를 수 없다고 한 행(처리됨 · 막힘 · 범위 밖 · 응답에 없음)의 선택 · 편집은 버린다.
         // 묻지 않은 id(요청 뒤에 고른 행 · 고르지 않은 편집)는 그대로 둔다 — 다음 합이 판정한다.
         const asked = new Set(requestRows.map((row) => row.id));
@@ -560,6 +569,7 @@ export function PaymentTargetsScreen(props: PaymentTargetsScreenProps) {
         });
       },
       () => {
+        if (forSeq === dialogSeqRef.current) setDialogSum("failed");
         if (forSeq === seqRef.current) setSumFailedSeq(forSeq);
       },
     );
@@ -619,6 +629,12 @@ export function PaymentTargetsScreen(props: PaymentTargetsScreenProps) {
 
   function retrySum() {
     requestSum(seq, sumRequestRows(effective), sumPayDate);
+  }
+
+  // 모달의 `다시 시도`는 연 순간 선택 · 합계 번호로 묻는다(지금 선택은 이미 달라졌을 수 있다).
+  function retryDialogSum() {
+    setDialogSum(null);
+    requestSum(snapshot.seq, sumRequestRows({ selectedIds: snapshot.ids, edits: snapshot.edits }), sumPayDate);
   }
 
   const sumNow = sum !== null && sum.seq === seq ? sum : null;
@@ -724,6 +740,8 @@ export function PaymentTargetsScreen(props: PaymentTargetsScreenProps) {
     }
     if (goToOffPageIssue(effective)) return;
     flushSum();
+    dialogSeqRef.current = seq;
+    setDialogSum(sum?.seq === seq ? sum : sumFailedSeq === seq ? "failed" : null);
     setSnapshot({ ids: chosen, rows: chosenRows, edits: selection.edits, seq, otherPage: otherPageCount(chosen, props.rows.map((row) => row.id)) });
     setRejection(null);
     setDialogOpen(true);
@@ -1495,17 +1513,17 @@ export function PaymentTargetsScreen(props: PaymentTargetsScreenProps) {
           }}
           count={snapshot.ids.length}
           // 모달을 연 순간 합계 번호의 서버 합만(아직이면 undefined — 부제 `…` · 1차 막힘). 실패면 「거부 — 이체액 합계 응답 없음」.
-          totalKrw={sum !== null && sum.seq === snapshot.seq ? sum.totalKrw : undefined}
-          sumFailed={sumFailedSeq === snapshot.seq}
+          totalKrw={dialogSum !== null && dialogSum !== "failed" ? dialogSum.totalKrw : undefined}
+          sumFailed={dialogSum === "failed"}
           otherPageCount={snapshot.otherPage}
-          diffCount={sum !== null && sum.seq === snapshot.seq ? diffCount(snapshot.ids, sum.diffs) : 0}
+          diffCount={dialogSum !== null && dialogSum !== "failed" ? diffCount(snapshot.ids, dialogSum.diffs) : 0}
           payDate={payDate}
           today={props.today}
           onPayDateChange={(value) => {
             setPayDate(value);
             rememberPayDate(memoryKey, value);
           }}
-          onRetrySum={retrySum}
+          onRetrySum={retryDialogSum}
           lineCount={lineCount}
           subtotalLines={subtotalLines}
           prepaidCount={prepaidCount}

@@ -14,7 +14,8 @@ import { PNL_SEED_PERIOD, login, pnlProject, tapReach } from "./project-pnl-help
 import { makeEvidenceViewer } from "./pnl-evidence-helpers";
 import { measureLocator, measurePage } from "./helpers/measure";
 
-// 13-08(UI-SPEC S2 폭별 375 · 320) — 폰 `/pnl`: 프로젝트명(5em 이상) · 수익금 · 굳기 3열 + 접힌 줄(`{계산 불가 N건} · 담당 PM · 수익률 · 상태` — 열 순서),
+// 13-08(UI-SPEC S2 폭별 375 · 320) — 폰 `/pnl`: 프로젝트명(5em 이상) · 수익금 2열 + 접힌 줄(`{계산 불가 N건} · 담당 PM · 수익률 · 굳기 · 상태` — 열 순서,
+// 굳기는 13.1-01 사용자 결정 2026-12-24로 접힌 줄),
 // 합계 줄은 수익금 · 수익률만, 행 두 줄 이하 · 행 탭 44 이상(투명 히트 영역 — 보이는 크기 불변), 가로 넘침 0, 13자리 금액이 꺾이지 않는다.
 
 const B = () => makeEvidenceViewer({ viewScope: "team", hidden: ["pnl.amount"] });
@@ -45,7 +46,7 @@ for (const width of [375, 320]) {
   test.describe(`손익 목록 폰 ${width} (13-08)`, () => {
     test.use({ viewport: { width, height: 800 } });
 
-    test(`${width} — 3열(프로젝트명 · 수익금 · 굳기) + 접힌 줄 순서, 합계 줄 두 값, 가로 넘침 0, 13자리 금액 한 줄, 행 두 줄 이하 · 탭 44 이상`, async ({ page }) => {
+    test(`${width} — 2열(프로젝트명 · 수익금) + 접힌 줄 순서(굳기 포함), 합계 줄 두 값, 가로 넘침 0, 13자리 금액 한 줄, 행 두 줄 이하 · 탭 44 이상`, async ({ page }) => {
       const tag = `PM${randomUUID().slice(0, 8)}`;
       const pmName = `폰PM${randomUUID().slice(0, 8)}`;
       const freshName = await freshProject(tag, pmName);
@@ -53,17 +54,17 @@ for (const width of [375, 320]) {
       await login(page, await B());
       await page.goto(`/pnl?q=${tag}`);
 
-      // 3열 — 보이는 머리글.
+      // 2열 — 보이는 머리글.
       const visibleHeaders = await page.locator("main table thead th").evaluateAll((nodes) =>
         nodes.filter((node) => getComputedStyle(node).display !== "none").map((node) => node.textContent),
       );
-      expect(visibleHeaders).toEqual(["프로젝트명", "수익금", "굳기"]);
+      expect(visibleHeaders).toEqual(["프로젝트명", "수익금"]);
 
-      // 「접힌 줄 순서」 — 계산 불가 · 담당 PM · 수익률 · 상태(열 순서), 그 행 안 `계산 불가` 글자는 하나.
+      // 「접힌 줄 순서」 — 계산 불가 · 담당 PM · 수익률 · 굳기 · 상태(열 순서), 그 행 안 `계산 불가` 글자는 하나. 비용 행이 없어 굳기는 `—`.
       const fresh = rowGroup(page, freshName);
       const folded = fresh.locator("tr").nth(1);
       await expect(folded).toBeVisible();
-      expect((await folded.innerText()).trim()).toBe(`계산 불가 1건 · ${pmName} · — · 수주중`);
+      expect((await folded.innerText()).trim()).toBe(`계산 불가 1건 · ${pmName} · — · — · 수주중`);
       expect(((await fresh.innerText()).match(/계산 불가/g) ?? []).length).toBe(1);
 
       // 프로젝트명 칸 너비 ≥ 5em(계산된 글자 크기 × 5).

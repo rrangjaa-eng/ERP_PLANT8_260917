@@ -140,6 +140,15 @@ describe("원가율 키 (D-734 · C-P2-10)", () => {
     }
   });
 
+  it("소수 첫째 자리를 정확 비교한다 — 0 · 12.5 · 70 · 100 통과, 0.1 + 0.2(0.30000000000000004) · 12.35는 거부", () => {
+    for (const value of [0, 12.5, 70, 100]) {
+      expect(PROJECT_COST_RATE_PCT.schema.safeParse(value).success, String(value)).toBe(true);
+    }
+    for (const value of [0.1 + 0.2, 12.35]) {
+      expect(rejectionOf(PROJECT_COST_RATE_PCT.schema, value), String(value)).toBe("범위 0~100 · 다시 입력");
+    }
+  });
+
   it("설정 화면은 null 허용 숫자 키를 숫자 칸으로 서술한다 — 기존 키 서술은 그대로", () => {
     expect(describeSettingField(PROJECT_COST_RATE_PCT)).toEqual({ kind: "number", numberKind: undefined });
     expect(describeSettingField(AUTH_LOCKOUT_THRESHOLD)).toEqual({ kind: "number", numberKind: undefined });

@@ -3,7 +3,7 @@ import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { can as defaultCan } from "@/domain/permissions/can";
 import { visible as defaultVisible } from "@/domain/permissions/visible";
 import { registerDto } from "@/domain/permissions/dto-registry";
-import { round } from "@/domain/money";
+import { fractionKrw, toScaledInt } from "@/domain/money";
 import { PROJECT_COST_RATE_PCT } from "@/domain/settings/keys";
 import { PROJECT_STATUS_WORD } from "@/domain/projects/status-word";
 import type { ProjectStatus } from "@/domain/projects/status-transitions";
@@ -43,14 +43,13 @@ export const BUDGET_INACTIVE_STATUSES: readonly ProjectStatus[] = ["completed", 
 
 export class BudgetForbiddenError extends UserFacingError {}
 
-// 순수 산식(B-P1-5 · D-730) — (새 기준 − 사건 전 기준) × 율 ÷ 100을 정수 원으로 반올림(domain/money round 한 곳). 율이 비었거나
-// 결과가 0 이하면 null(줄 없음). 율은 소수 1자리(설정 스키마)라 10배 정수로 곱해 부동소수 곱 오차를 피한다.
+// 순수 산식(B-P1-5 · D-730) — (새 기준 − 사건 전 기준) × 율 ÷ 100을 정수 원으로 반올림(domain/money 정수 분수 끝처리 한 곳). 율이
+// 비었거나 결과가 0 이하면 null(줄 없음). 율은 소수 1자리(설정 스키마가 정확 비교로 강제)라 10배 정수로 곱해 부동소수 곱 오차를 피한다.
 export function budgetDelta(input: { newBasisKrw: number; prevBasisKrw: number; costRatePct: number | null }): number | null {
   if (input.costRatePct === null) return null;
   const increase = input.newBasisKrw - input.prevBasisKrw;
   if (increase <= 0) return null;
-  const rateTenths = Math.round(input.costRatePct * 10);
-  const delta = round((increase * rateTenths) / 1000, 1, "round");
+  const delta = fractionKrw(BigInt(increase) * toScaledInt(input.costRatePct, 1), BigInt(1000), 1, "round");
   return delta > 0 ? delta : null;
 }
 

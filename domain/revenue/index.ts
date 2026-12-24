@@ -9,7 +9,8 @@ import {
   moneyFromRow,
   moneyToColumns,
   MoneyInputError,
-  round,
+  fractionKrw,
+  rateToBp,
   roundingUnitOf,
   grossFromTotal,
   type Money,
@@ -103,7 +104,7 @@ async function computeGrossFromPayment(
   const vatRate = await getValue(TAX_VAT_RATE, { asOf: entryDate });
   const unit = roundingUnitOf(await getValue(TAX_ROUNDING_VAT_UNIT, { asOf: entryDate }));
   const grossKrw = grossFromTotal(totalKrw, vatRate, unit, "round");
-  const recomputedVat = round(grossKrw * vatRate, unit, "round");
+  const recomputedVat = fractionKrw(BigInt(grossKrw) * BigInt(rateToBp(vatRate)), BigInt(10_000), unit, "round");
   const recomputedTotal = grossKrw + recomputedVat;
   return { grossKrw, recomputeDeltaKrw: recomputedTotal - totalKrw };
 }

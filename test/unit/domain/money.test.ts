@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  round,
+  roundFraction,
   commissionAmount,
   toKrw,
   moneyFromRow,
@@ -28,27 +28,30 @@ import { recentFxRate, rememberFxRate } from "@/domain/money/currency";
 // Phase 4 Task 2 ⑫ — FX-01(반올림 4종 × 절사 표 기반), splitWithRemainder·
 // grossFromTotal은 이 플랜에 없다(04-02의 몫, `<behavior>`가 요구하는 다섯
 // 함수만 여기서 단언한다).
-describe("round", () => {
+describe("roundFraction", () => {
+  const frac = (numerator: number, denominator: number, unit: 1 | 10, method: "truncate" | "round" | "ceil"): number =>
+    Number(roundFraction(BigInt(numerator), BigInt(denominator), unit, method));
+
   it("단위 1 · round는 12345.6 → 12346", () => {
-    expect(round(12345.6, 1, "round")).toBe(12346);
+    expect(frac(123_456, 10, 1, "round")).toBe(12346);
   });
 
   it("단위 10 · truncate는 12345.6 → 12340", () => {
-    expect(round(12345.6, 10, "truncate")).toBe(12340);
+    expect(frac(123_456, 10, 10, "truncate")).toBe(12340);
   });
 
   it("단위 10 · ceil은 12341 → 12350", () => {
-    expect(round(12341, 10, "ceil")).toBe(12350);
+    expect(frac(12_341, 1, 10, "ceil")).toBe(12350);
   });
 
   it("E-23 올림은 딱 떨어지는 값을 한 단위 더 올리지 않는다 — 100,000 × 0.07 · 10원 올림 → 7,000", () => {
-    expect(round(100_000 * 0.07, 10, "ceil")).toBe(7_000);
+    expect(frac(100_000 * 700, 10_000, 10, "ceil")).toBe(7_000);
   });
 
-  it("큰 정수는 정규화로 바뀌지 않는다 — 899,165,132,913 절사 · 999,999,999,999 올림 · −899,165,132,913 절사", () => {
-    expect(round(899_165_132_913, 1, "truncate")).toBe(899_165_132_913);
-    expect(round(999_999_999_999, 1, "ceil")).toBe(999_999_999_999);
-    expect(round(-899_165_132_913, 1, "truncate")).toBe(-899_165_132_913);
+  it("큰 정수는 그대로다 — 899,165,132,913 절사 · 999,999,999,999 올림 · −899,165,132,913 절사", () => {
+    expect(frac(899_165_132_913, 1, 1, "truncate")).toBe(899_165_132_913);
+    expect(frac(999_999_999_999, 1, 1, "ceil")).toBe(999_999_999_999);
+    expect(frac(-899_165_132_913, 1, 1, "truncate")).toBe(-899_165_132_913);
   });
 });
 
@@ -183,7 +186,7 @@ describe("grossFromTotal", () => {
     expect(gross).toBe(90_913);
     expect(Number.isInteger(gross)).toBe(true);
 
-    const recomputedVat = round(gross * 0.1, 1, "truncate");
+    const recomputedVat = Number(roundFraction(BigInt(gross) * BigInt(1_000), BigInt(10_000), 1, "truncate"));
     const recomputedTotal = gross + recomputedVat;
     expect(recomputedTotal).not.toBe(100_005);
     expect(recomputedTotal).toBe(100_004);
@@ -390,7 +393,8 @@ describe("formatRatePercent", () => {
 
 // 05 /review A11 — 금액 같음 비교도 money 안에서(외화는 소수 둘째 자리 최소 단위, 원화는 원). 분할 지급 「마지막 회차」 판정이 쓴다.
 describe("sameAmountOn", () => {
-  const usd = (amount: number): Money => moneyFromRow({ currency: "USD", foreignAmount: amount.toFixed(2), fxRate: "1300.0000", amountKrw: toKrw({ currency: "USD", amount, fxRate: 1300 }) });
+  // 저장 행처럼 외화 금액을 소수 2자리 글자로 적은 뒤 그 값으로 환산한다 — toKrw는 소수 2자리를 넘는 외화를 받지 않는다.
+  const usd = (amount: number): Money => moneyFromRow({ currency: "USD", foreignAmount: amount.toFixed(2), fxRate: "1300.0000", amountKrw: toKrw({ currency: "USD", amount: Number(amount.toFixed(2)), fxRate: 1300 }) });
   const krw = (amount: number): Money => moneyFromRow({ currency: "KRW", foreignAmount: null, fxRate: "1.0000", amountKrw: amount });
 
   it("외화 기준은 소수 둘째 자리까지 같으면 같다(부동소수 오차 무시)", () => {

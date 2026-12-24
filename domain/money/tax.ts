@@ -3,7 +3,7 @@
 // taxRuleSchema다 — 여기서 새로 정의하지 않는다. 이 파일은 domain/money의
 // 일부라 `plant8/money-boundary` 경계 안이다.
 import type { TaxRule } from "@/domain/code-tables/tax-rule";
-import { fractionKrw, rateToBp, round, roundingUnitOf, type RoundingUnit } from "@/domain/money";
+import { fractionKrw, krwFromBigInt, rateToBp, roundFraction, roundingUnitOf, type RoundingUnit } from "@/domain/money";
 import {
   getSettingValue as defaultGetSettingValue,
   type SettingDef,
@@ -23,6 +23,9 @@ import {
   type TaxCompanyBorneMethod,
 } from "@/domain/settings/keys";
 import { seoulDateToUtcDate } from "@/lib/dates";
+
+// 세율 만분율(bp)의 분모.
+const BP_SCALE = BigInt(10_000);
 
 // ARCHITECTURE §4-2: 원천징수·회사 대납은 지급일, 부가세는 증빙일이
 // 기준일이다 — **어느 날짜를 넘길지는 호출자의 책임**이다. 이 두 날짜가
@@ -82,8 +85,9 @@ export async function applyTaxRule(
   if (rule.ruleKind === "vat_surcharge") {
     const vatRate = await readSetting(getValue, TAX_VAT_RATE, opts.evidenceDate);
     const unit = roundingUnitOf(await readSetting(getValue, TAX_ROUNDING_VAT_UNIT, opts.evidenceDate));
-    const vatKrw = fractionKrw(BigInt(supplyKrw) * BigInt(rateToBp(vatRate)), BigInt(10_000), unit, roundingMethod);
-    return { vatKrw, withholdingKrw: 0, companyBorneKrw: 0, payableKrw: supplyKrw + vatKrw };
+    const vatKrw = fractionKrw(BigInt(supplyKrw) * BigInt(rateToBp(vatRate)), BP_SCALE, unit, roundingMethod);
+    // 지급액도 BigInt로 더해 범위 입구를 지난다 — 세액이 범위 안이어도 합이 밖일 수 있다.
+    return { vatKrw, withholdingKrw: 0, companyBorneKrw: 0, payableKrw: krwFromBigInt(BigInt(supplyKrw) + BigInt(vatKrw)) };
   }
 
   // 06.5 D-6501: 받는 사람이 세금을 내는 현금 기타소득이 없어 원천징수는 사업소득 3.3% 하나다 — 기타소득은 company_borne.
@@ -92,10 +96,10 @@ export async function applyTaxRule(
     const unit = roundingUnitOf(await readSetting(getValue, TAX_ROUNDING_WITHHOLDING_UNIT, opts.paymentDate));
     const minWithholding = await readSetting(getValue, TAX_ROUNDING_MIN_WITHHOLDING, opts.paymentDate);
 
-    let withholdingKrw = round(supplyKrw * rate, unit, roundingMethod);
+    let withholdingKrw = fractionKrw(BigInt(supplyKrw) * BigInt(rateToBp(rate)), BP_SCALE, unit, roundingMethod);
     if (withholdingKrw < minWithholding) withholdingKrw = 0;
 
-    return { vatKrw: 0, withholdingKrw, companyBorneKrw: 0, payableKrw: supplyKrw - withholdingKrw };
+    return { vatKrw: 0, withholdingKrw, companyBorneKrw: 0, payableKrw: krwFromBigInt(BigInt(supplyKrw) - BigInt(withholdingKrw)) };
   }
 
   // company_borne — 수령자는 공급가를 온전히 받고, 회사가 그 위에 세금을
@@ -115,12 +119,16 @@ export async function applyTaxRule(
   const recipientCount = opts.recipientCount ?? 1;
   const base = Math.floor(supplyKrw / recipientCount);
   const extra = supplyKrw - base * recipientCount;
-  const personTax = (shareKrw: number): number => {
-    if (companyBorneExempt({ supplyKrw: shareKrw, rate, thresholdKrw, recipientCount: 1 })) return 0;
-    if (method === "flat") return round(shareKrw * rate, unit, roundingMethod);
-    return round(shareKrw / (1 - rate) - shareKrw, unit, roundingMethod);
+  // flat = 몫 × bp ÷ 10000, gross-up = 몫 ÷ (1 − 세율) − 몫 = 몫 × bp ÷ (10000 − bp) — 정수 분수로 한 번 끝처리. 사람별 세액은 BigInt로
+  // 두고 인원을 곱해 더한 합만 범위 입구를 지난다(한 사람 세액이 범위 안이어도 합이 밖일 수 있다).
+  const bp = rateToBp(rate, { max: 9_999 });
+  const personTax = (shareKrw: number): bigint => {
+    if (companyBorneExempt({ supplyKrw: shareKrw, rate, thresholdKrw, recipientCount: 1 })) return BigInt(0);
+    const numerator = BigInt(shareKrw) * BigInt(bp);
+    if (method === "flat") return roundFraction(numerator, BP_SCALE, unit, roundingMethod);
+    return roundFraction(numerator, BP_SCALE - BigInt(bp), unit, roundingMethod);
   };
-  const companyBorneKrw = extra * personTax(base + 1) + (recipientCount - extra) * personTax(base);
+  const companyBorneKrw = krwFromBigInt(BigInt(extra) * personTax(base + 1) + BigInt(recipientCount - extra) * personTax(base));
 
   return { vatKrw: 0, withholdingKrw: 0, companyBorneKrw, payableKrw: supplyKrw };
 }
@@ -130,7 +138,7 @@ export async function applyTaxRule(
 // 성립하지 않아 면제 아님.
 export function companyBorneExempt(input: { supplyKrw: number; rate: number; thresholdKrw: number; recipientCount: number }): boolean {
   const scale = BigInt(10000);
-  const rateBp = BigInt(Math.round(input.rate * 10000));
+  const rateBp = BigInt(rateToBp(input.rate));
   if (rateBp >= scale) return false;
   return BigInt(input.supplyKrw) * scale <= BigInt(input.thresholdKrw) * BigInt(input.recipientCount) * (scale - rateBp);
 }

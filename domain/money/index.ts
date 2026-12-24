@@ -1,8 +1,10 @@
 import type { Currency } from "@/domain/money/currency";
 import { UserFacingError } from "@/lib/actions/user-facing-error";
 import { formatKrw } from "@/lib/format-number";
+import { roundFraction } from "@/domain/money/fraction";
 
 export type { Currency } from "@/domain/money/currency";
+export { roundFraction, toScaledInt, rateToBp } from "@/domain/money/fraction";
 
 // Phase 4 — 금액 모델 단일 지점. `plant8/money-boundary` 린트가 이 모듈
 // 밖에서 `Money` 타입 산술을 막는다(eslint/rules/money-boundary.mjs). 문자열
@@ -87,6 +89,8 @@ export function toKrw(input: MoneyInput): number {
 // 더한 목록 합계도 bigint·2^53 안에 머문다. 하한은 옛 integer 범위처럼 한 칸 넓어 차익 상한 판정이 살아 있다.
 export const KRW_COLUMN_MIN = -1_000_000_000_000;
 export const KRW_COLUMN_MAX = 999_999_999_999;
+// 금액 칸 범위 밖 문구 하나 — 입력 정규화 · 조정 쌍 · 계산 결과 범위 검사가 같은 글자를 쓴다.
+export const KRW_RANGE_MESSAGE = `금액 상한 초과 · ${formatKrw(KRW_COLUMN_MAX)}원 이하`;
 // 04-40 검토 SF-1 — 외화 금액 numeric(14,2) · 환율 numeric(12,4)의 정수부 한계(db/schema/money-columns.ts).
 const FOREIGN_AMOUNT_COLUMN_LIMIT = 1e12;
 const FX_RATE_COLUMN_LIMIT = 1e8;
@@ -102,6 +106,23 @@ export class MoneyInputError extends UserFacingError {
   ) {
     super(message);
   }
+}
+
+// 계산한 금액(BigInt)을 Number로 바꾸는 한 입구 — 금액 칸 범위 밖이면 조용히 자르지 않고 던진다. 세액 · 지급액 · 합계가 모두 지난다.
+export function krwFromBigInt(value: bigint, field: "amount" | "fxRate" = "amount"): number {
+  if (value < BigInt(KRW_COLUMN_MIN) || value > BigInt(KRW_COLUMN_MAX)) throw new MoneyInputError("range", KRW_RANGE_MESSAGE, field);
+  return Number(value);
+}
+
+// 정수 분수 끝처리 뒤 범위 검사 — 돈 곱셈 · 나눗셈 결과가 지나는 길.
+export function fractionKrw(
+  numerator: bigint,
+  denominator: bigint,
+  unit: RoundingUnit,
+  method: RoundingMethod,
+  field: "amount" | "fxRate" = "amount",
+): number {
+  return krwFromBigInt(roundFraction(numerator, denominator, unit, method), field);
 }
 
 export function withinKrwColumn(value: number): boolean {
@@ -129,7 +150,7 @@ export function normalizeMoneyInput(input: MoneyInput): MoneyInput {
     if (Math.abs(normalized.amount) >= FOREIGN_AMOUNT_COLUMN_LIMIT) throw new MoneyInputError("range", "외화 금액 상한 초과 · 금액 수정");
   }
   if (!withinKrwColumn(toKrw(normalized))) {
-    throw new MoneyInputError("range", `금액 상한 초과 · ${formatKrw(KRW_COLUMN_MAX)}원 이하`);
+    throw new MoneyInputError("range", KRW_RANGE_MESSAGE);
   }
   return normalized;
 }
@@ -181,7 +202,7 @@ export function negateMoneyColumns(columns: { currency: Currency; foreignAmount:
   amountKrw: number;
 } {
   const amountKrw = 0 - columns.amountKrw;
-  if (!withinKrwColumn(amountKrw)) throw new MoneyInputError("range", `금액 상한 초과 · ${formatKrw(KRW_COLUMN_MAX)}원 이하`);
+  if (!withinKrwColumn(amountKrw)) throw new MoneyInputError("range", KRW_RANGE_MESSAGE);
   const foreign = columns.foreignAmount;
   const foreignAmount = foreign === null || Number(foreign) === 0 ? foreign : foreign.startsWith("-") ? foreign.slice(1) : `-${foreign}`;
   return { currency: columns.currency, foreignAmount, fxRate: columns.fxRate, amountKrw };

@@ -3,7 +3,7 @@
 // taxRuleSchema다 — 여기서 새로 정의하지 않는다. 이 파일은 domain/money의
 // 일부라 `plant8/money-boundary` 경계 안이다.
 import type { TaxRule } from "@/domain/code-tables/tax-rule";
-import { round, roundingUnitOf, type RoundingUnit } from "@/domain/money";
+import { fractionKrw, rateToBp, round, roundingUnitOf, type RoundingUnit } from "@/domain/money";
 import {
   getSettingValue as defaultGetSettingValue,
   type SettingDef,
@@ -82,7 +82,7 @@ export async function applyTaxRule(
   if (rule.ruleKind === "vat_surcharge") {
     const vatRate = await readSetting(getValue, TAX_VAT_RATE, opts.evidenceDate);
     const unit = roundingUnitOf(await readSetting(getValue, TAX_ROUNDING_VAT_UNIT, opts.evidenceDate));
-    const vatKrw = round(supplyKrw * vatRate, unit, roundingMethod);
+    const vatKrw = fractionKrw(BigInt(supplyKrw) * BigInt(rateToBp(vatRate)), BigInt(10_000), unit, roundingMethod);
     return { vatKrw, withholdingKrw: 0, companyBorneKrw: 0, payableKrw: supplyKrw + vatKrw };
   }
 

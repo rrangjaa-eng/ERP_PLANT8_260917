@@ -7,7 +7,7 @@ import { recordAction } from "@/domain/action-log/record";
 import { gate, GateBlockedError } from "@/domain/rules/gate";
 import "@/domain/rules/register";
 import { applyTaxRule, loadTaxRates as defaultLoadTaxRates, taxRatesReader, type TaxRates } from "@/domain/money/tax";
-import { diffKrw, grossFromTotal, moneyFromRow, remainingForInstallments, type Money } from "@/domain/money";
+import { diffKrw, grossFromTotal, KRW_RANGE_MESSAGE, MoneyInputError, moneyFromRow, remainingForInstallments, type Money } from "@/domain/money";
 import { taxRuleSchema, type TaxRule } from "@/domain/code-tables/tax-rule";
 import { getSettingValue as defaultGetSettingValue } from "@/domain/settings/registry";
 import { EVIDENCE_REQUIRED, PAYMENT_METHOD_EVIDENCE_PAIRS, TAX_BASIS_DATE_VAT, TAX_BASIS_DATE_WITHHOLDING, type TaxBasisDate } from "@/domain/settings/keys";
@@ -361,6 +361,21 @@ function payableOf(pre: PaymentInputs, transferKrw?: number): Promise<PayableDec
     { amount: pre.amount, taxRule: pre.tax.taxRule, applyOpts: pre.tax.dates.applyOpts, recipientCount: pre.tax.recipientCount, transferKrw },
     pre.tax.rates,
   );
+}
+
+// 지급 총액을 셈하지 못한 까닭을 정하는 한 곳 — 읽기 길(미리보기 · 지급 보기 · 지급 대상 목록)이 함께 쓴다. 금액 · 세금 규칙이 없으면
+// TAX_UNAVAILABLE, 지급 총액 · 세액이 금액 칸 범위 밖이면 KRW_RANGE_MESSAGE — 던지지 않고 그 문서 · 그 행만 막는다. 쓰기 길(지급 확정)은
+// 이 함수를 거치지 않아 범위 오류가 그대로 거절 문구로 올라간다.
+export type PayableOutcome = { decision: PayableDecision; blockedReason: null } | { decision: null; blockedReason: string };
+
+export async function payableOutcome(decision: Promise<PayableDecision> | null): Promise<PayableOutcome> {
+  if (decision === null) return { decision: null, blockedReason: TAX_UNAVAILABLE };
+  try {
+    return { decision: await decision, blockedReason: null };
+  } catch (error) {
+    if (error instanceof MoneyInputError && error.reason === "range") return { decision: null, blockedReason: KRW_RANGE_MESSAGE };
+    throw error;
+  }
 }
 
 // 잠금 뒤 기준일 바뀜 신호 — 그날 세율은 풀을 읽어야 하므로 트랜잭션을 되돌린 뒤 밖에서 새 지급 총액을 셈해 PayableChangedError로 바꾼다.
@@ -840,6 +855,8 @@ export type PayablePreview = {
   diffKrw: number | null;
   // 06.5 D-6520 — 공급가액 고침 칸을 고치는 동안(correctedSupplyAmount 입력)만: 서버 계산 한 줄(고친 공급가 기준).
   evidenceTaxLine?: TaxLinePart[] | null;
+  // 지급 총액을 셈하지 못한 까닭(payableOutcome) — 셈했으면 null. 화면이 「지급 완료」를 이 까닭으로 막는다.
+  blockedReason?: string | null;
 };
 
 export const PAYABLE_PREVIEW_DTO_SPEC: DtoSpec<PayablePreview, PayablePreview> = {
@@ -848,6 +865,7 @@ export const PAYABLE_PREVIEW_DTO_SPEC: DtoSpec<PayablePreview, PayablePreview> =
     { key: "payableKrw", from: "payableKrw", infoItem: "expense.amount" },
     { key: "diffKrw", from: "diffKrw", infoItem: "expense.amount" },
     { key: "evidenceTaxLine", from: "evidenceTaxLine", infoItem: "expense.amount" },
+    { key: "blockedReason", from: "blockedReason", infoItem: "expense.amount" },
   ],
 };
 
@@ -880,13 +898,14 @@ export async function previewPayable(
       pre = { ...loaded, amount: { source: "supply", amountKrw: columns.amountKrw } };
     }
   }
-  const payable = await payableOf(pre, input.transferKrw);
+  const { decision: payable, blockedReason } = await payableOutcome(payableOf(pre, input.transferKrw));
   return project(
     viewer,
     {
       payDate: input.payDate,
       payableKrw: payable?.payableKrw ?? null,
       diffKrw: payable && input.transferKrw !== undefined ? payable.diffKrw : null,
+      blockedReason,
       ...(corrected === undefined ? {} : { evidenceTaxLine: payable && pre.tax ? evidenceTaxLineOf(payable, pre.tax.taxRule, ruleLabelOf(shared, pre.evidenceType)) : null }),
     },
     PAYABLE_PREVIEW_DTO_SPEC,
@@ -1034,6 +1053,8 @@ export type PaymentViewDto = {
   // 06-06 — 증빙 지문(evidenceStampOf — 1차가 version과 함께 보낸다) · 서버 계산 한 줄(지급 전에만 — 06.5 D-6520 공급가 기준, Q-F 넘침 줄 없음).
   evidenceStamp?: string;
   evidenceTaxLine?: TaxLinePart[] | null;
+  // 지급 전 문서의 오늘 지급 총액을 셈하지 못한 까닭(payableOutcome) — 지급일 미리보기의 첫 값이다.
+  payableBlockedReason?: string | null;
   // 06-20(O-17) — 지급 권한자에게만 있는 키(projectPaymentAccounts). 없으면 S5 계좌 행 없음.
   account?: PaymentAccount;
   // 06-20(C-1) — `from=pay`로 연 문서 화면의 되돌림 · 다음 확인 전 링크. 서버([id]/page.tsx)가 만든 링크라 DTO 스펙(정보 항목)에 넣지 않는다.
@@ -1061,6 +1082,7 @@ export const PAYMENT_VIEW_DTO_SPEC: DtoSpec<PaymentViewDto, PaymentViewDto> = {
     { key: "prepaidDue", from: "prepaidDue", infoItem: "expense.value" },
     { key: "evidenceStamp", from: "evidenceStamp", infoItem: "expense.amount" },
     { key: "evidenceTaxLine", from: "evidenceTaxLine", infoItem: "expense.amount" },
+    { key: "payableBlockedReason", from: "payableBlockedReason", infoItem: "expense.amount" },
     { key: "account", from: "account", infoItem: "vendor.value" },
   ],
 };
@@ -1173,7 +1195,7 @@ export async function getPaymentView(viewer: Viewer, expenseId: string, deps?: {
   const vendorBlocked =
     actionRow.primary === "pay" && actionRow.blockReason === null && vendorPayee !== null && ((await findVendorById(viewer, vendorPayee))?.confirmedAt ?? null) === null;
   const bar = vendorBlocked ? { ...actionRow, blockReason: VENDOR_UNCONFIRMED } : actionRow;
-  const payable = await payableOf(pre);
+  const { decision: payable, blockedReason: payableBlockedReason } = await payableOutcome(payableOf(pre));
   // 서버 계산 한 줄은 지급 전 · 살아 있는 증빙일 때만(지급 뒤 문서에는 없다) — 06.5 D-6520: 공급가액 기준(UI-SPEC V8 「계산 한 줄 (S4)」).
   const evidenceTaxLine = payable && pre.tax && pre.hasLiveEvidence ? evidenceTaxLineOf(payable, pre.tax.taxRule, ruleLabelOf(shared, pre.evidenceType)) : null;
   return project(
@@ -1195,6 +1217,7 @@ export async function getPaymentView(viewer: Viewer, expenseId: string, deps?: {
       prepaidDue,
       evidenceStamp,
       evidenceTaxLine,
+      payableBlockedReason,
       ...accountPart,
     },
     PAYMENT_VIEW_DTO_SPEC,

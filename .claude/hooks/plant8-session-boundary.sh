@@ -112,7 +112,7 @@ case "$event" in
 
   pre-tool)
     [ -z "$agent" ] || exit 0
-    subagent="$(printf '%s' "$payload" | jq -r '.tool_input.subagent_type // empty')"
+    subagent="$(printf '%s' "$payload" | jq -r '.tool_input.subagent_type // empty' | normalize)"
     skill="$(printf '%s' "$payload" | jq -r '.tool_input.skill // empty' | normalize)"
 
     started="$(gate_reviews_started)"

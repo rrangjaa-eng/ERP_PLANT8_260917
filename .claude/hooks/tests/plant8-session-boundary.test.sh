@@ -170,6 +170,12 @@ hook plant8-session-boundary.sh pre-tool "$(payload_agent "$S" gsd-executor)" "$
 expect_rc "D-01 blocks Agent gsd-executor" 2 "$HOOK_RC"
 expect_contains "D-01 blocks Agent gsd-executor stderr" "$HOOK_STDERR" "게이트 리뷰"
 
+# 플러그인으로 실리면(프로젝트 스레드) 에이전트 이름에 plant8: 접두어가 붙는다 — 같은 경계가 걸려야 한다
+for sub in plant8:gsd-planner plant8:gsd-executor; do
+  hook plant8-session-boundary.sh pre-tool "$(payload_agent "$S" "$sub")" "$proj"
+  expect_rc "D-01 blocks Agent $sub (plugin prefix)" 2 "$HOOK_RC"
+done
+
 hook plant8-session-boundary.sh pre-tool "$(payload_skill "$S" plan-ceo-review)" "$proj"
 expect_rc "D-01 allows re-invoking the same review" 0 "$HOOK_RC"
 
@@ -319,6 +325,8 @@ expect_contains "plan done: post-tool announces 계획" "$HOOK_STDOUT" "계획(/
 hook plant8-session-boundary.sh pre-tool "$(payload_agent "$P" gsd-executor)" "$projP"
 expect_rc "plan done: gsd-executor blocked" 2 "$HOOK_RC"
 expect_contains "plan done: block message mentions 계획 완료" "$HOOK_STDERR" "계획 완료"
+hook plant8-session-boundary.sh pre-tool "$(payload_agent "$P" plant8:gsd-executor)" "$projP"
+expect_rc "plan done: plant8:gsd-executor blocked (plugin prefix)" 2 "$HOOK_RC"
 hook plant8-session-boundary.sh stop "$(payload_session "$P")" "$projP"
 expect_contains "plan done: stop blocks once" "$HOOK_STDOUT" '"decision":"block"'
 # Codex 지적(PR #122): 계획을 끝낸 세션이 같은 세션에서 게이트 리뷰·다른 계획·실행 단위를 시작하지 못한다(독립 검토)

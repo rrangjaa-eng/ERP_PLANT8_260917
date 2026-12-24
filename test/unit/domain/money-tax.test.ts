@@ -230,6 +230,18 @@ describe("applyTaxRule", () => {
     expect(result.payableKrw).toBe(775_200);
   });
 
+  it("부가세 940억 반례 — 세율 8.8% · 1원 절사 · 94,000,000,000 → 8,272,000,000(부동소수 곱이면 1원 모자람)", async () => {
+    const getSettingValue = fakeGetSettingValue({ "tax.vat.rate": 0.088, "tax.rounding.vat_unit": 1 });
+    const result = await applyTaxRule(
+      94_000_000_000,
+      { ...VAT_RULE, roundingMethod: "truncate" },
+      { paymentDate: PAYMENT_DATE, evidenceDate: EVIDENCE_DATE },
+      { getSettingValue: getSettingValue as never },
+    );
+    expect(result.vatKrw).toBe(8_272_000_000);
+    expect(result.payableKrw).toBe(102_272_000_000);
+  });
+
   it("E-23 회사 대납(flat) 712,500 · 8.8% · 10원 절사 → 62,700", async () => {
     const getSettingValue = fakeGetSettingValue();
     const result = await applyTaxRule(

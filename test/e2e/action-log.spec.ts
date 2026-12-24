@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@/test/e2e/helpers/test";
 import { createFixtureUser } from "./fixtures";
 import { loginAsSysadmin } from "./row-actions-helpers";
 import { recordAction } from "@/domain/action-log/record";

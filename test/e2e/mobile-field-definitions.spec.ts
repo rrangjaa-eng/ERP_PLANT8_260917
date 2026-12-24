@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { measureAll, visibleBox } from "./helpers/measure";
 import { archiveE2EFieldDefinitions } from "./fixtures";
 import { expectNoRowOverflow, loginAsSysadmin } from "./row-actions-helpers";

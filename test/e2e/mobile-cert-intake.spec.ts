@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page, type Request } from "@playwright/test";
+import { test, expect, type Locator, type Page, type Request } from "@/test/e2e/helpers/test";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { certEvents, certSubmissions } from "@/db/schema";

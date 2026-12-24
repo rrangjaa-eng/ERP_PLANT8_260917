@@ -1,4 +1,4 @@
-import type { Page, Response, Route } from "@playwright/test";
+import type { Page, Response, Route } from "@/test/e2e/helpers/test";
 
 // 04.3-15 Task 1 ① — 수령자 쪽 가액 누수 검사 공용 도우미(04.3-16 · 04.3-10이 import한다).
 // 규약 C4 — @playwright/test는 `import type`만: 통합 테스트가 순수 함수(leakPatternsFor · scanForLeaks ·

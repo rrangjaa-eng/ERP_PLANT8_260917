@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { collectPrinciplesSnapshot, evaluatePrinciples, isStrict, PRINCIPLE_SELECTORS } from "./design-principles";
 import { checkPrinciples } from "./principles-check";
 import {

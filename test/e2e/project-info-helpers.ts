@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@/test/e2e/helpers/test";
 
 // 07-18 — 프로젝트 상세 정보 면(`#project-info`)을 여는 공용 도우미. 기존 스펙이 머리 3차 버튼
 // (`기간 바꾸기` · `총 매출 예상가 바꾸기`) 대신 이 길로 면을 열고 고친다. 이름은 면 안에서 찾는다(D-P3-1).

@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { test, expect, type Browser, type BrowserContext, type Page } from "@/test/e2e/helpers/test";
 import { measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";

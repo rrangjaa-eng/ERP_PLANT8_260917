@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@/test/e2e/helpers/test";
 import { db } from "@/db/client";
 import { users } from "@/db/schema";
 import { createExpenseFromLines } from "@/domain/expenses";

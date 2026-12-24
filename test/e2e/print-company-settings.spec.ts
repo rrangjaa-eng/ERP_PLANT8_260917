@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { getSettingValue, setSettingValue, type SettingDef } from "@/domain/settings/registry";
 import { PRINT_COMPANY_ADDRESS, PRINT_COMPANY_BUSINESS_NO, PRINT_COMPANY_NAME, PRINT_COMPANY_PHONE, PRINT_COMPANY_REPRESENTATIVE } from "@/domain/settings/keys";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
@@ -53,7 +53,7 @@ async function saveField(page: Page, field: ReturnType<Page["getByLabel"]>, valu
   await saved;
 }
 
-async function openPaper(browser: import("@playwright/test").Browser, baseURL: string | undefined) {
+async function openPaper(browser: import("@/test/e2e/helpers/test").Browser, baseURL: string | undefined) {
   const page = await loginPage(browser, baseURL, fx.pm, { width: 1280, height: 900 });
   await page.goto(`/print/expenses/${expenseId}`);
   await expect(page.locator("main[data-ready]")).toHaveCount(1);

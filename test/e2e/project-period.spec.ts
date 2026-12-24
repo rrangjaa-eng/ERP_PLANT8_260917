@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@/test/e2e/helpers/test";
 import { visibleBox } from "./helpers/measure";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, type Locator } from "@playwright/test";
+import { expect, type Locator } from "@/test/e2e/helpers/test";
 import { createCodeItem, setCodeItemActive } from "@/domain/code-tables";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 

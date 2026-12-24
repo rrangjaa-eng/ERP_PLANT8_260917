@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "@/test/e2e/helpers/test";
 import { createTeamExpenseDraft } from "@/domain/expenses";
 import { loginPage, waitForHydration } from "./leave-org";
 import { setupExpenseE2E } from "./expense-fixture";

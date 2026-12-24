@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { test } from "@/test/e2e/helpers/test";
 import { SYSTEM_VIEWER } from "@/domain/viewer";
 import { SYSADMIN_ROLE_ID } from "@/domain/permissions/roles";
 import { createAccount } from "@/domain/auth/accounts";

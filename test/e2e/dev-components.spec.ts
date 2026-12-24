@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "@/test/e2e/helpers/test";
 import { AxeBuilder } from "@axe-core/playwright";
 import { createFixtureUser } from "./fixtures";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
@@ -513,10 +513,10 @@ test.describe("로그인한 뒤", () => {
 
   // 06.2-07 Task 2 — SP-62-1 다중 변형의 나머지 상태. 표본은 「골라내기 — 다중(SP-62-1)」 단추 다섯이다.
   test.describe("다중 고르기(SP-62-1) — 상태", () => {
-    const dialogOf = (page: import("@playwright/test").Page) => page.locator("dialog:modal");
-    const openerOf = (page: import("@playwright/test").Page, name: string) => page.getByRole("button", { name, exact: true });
-    const primaryOf = (page: import("@playwright/test").Page) => dialogOf(page).getByRole("button", { name: /^참여자 더하기/ });
-    const optionOf = (page: import("@playwright/test").Page, id: string) => dialogOf(page).locator(`[data-pick-id="${id}"]`);
+    const dialogOf = (page: import("@/test/e2e/helpers/test").Page) => page.locator("dialog:modal");
+    const openerOf = (page: import("@/test/e2e/helpers/test").Page, name: string) => page.getByRole("button", { name, exact: true });
+    const primaryOf = (page: import("@/test/e2e/helpers/test").Page) => dialogOf(page).getByRole("button", { name: /^참여자 더하기/ });
+    const optionOf = (page: import("@/test/e2e/helpers/test").Page, id: string) => dialogOf(page).locator(`[data-pick-id="${id}"]`);
 
     test("후보 0 — 목록 자리 한 줄(뒤 · 3차 없음), 1차 aria-describedby가 그 줄을 가리키고 바닥 줄 `고른 사람 없음`은 없다", async ({ page }) => {
       const dialog = dialogOf(page);
@@ -666,7 +666,7 @@ test.describe("로그인한 뒤", () => {
 
   // 06.1-03 Task 3 — SP-6106 고르기 목록 확장 다섯(낱말 셋 · preselect · maxSelected · 단일 거부 · limit). 표본은 「고르기 목록」 절의 단추 둘이고 `?pick=document|evidence`로 연 채 렌더한다.
   test.describe("고르기 목록 확장(SP-6106)", () => {
-    type PwPage = import("@playwright/test").Page;
+    type PwPage = import("@/test/e2e/helpers/test").Page;
     const dialogOf = (page: PwPage) => page.locator("dialog:modal");
     const optionOf = (page: PwPage, id: string) => dialogOf(page).locator(`[data-pick-id="${id}"]`);
     const documentPrimary = (page: PwPage) => dialogOf(page).getByRole("button", { name: /^이 문서에 붙이기/ });

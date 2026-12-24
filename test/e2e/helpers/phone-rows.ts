@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@/test/e2e/helpers/test";
 import { measureLocator } from "./measure";
 
 // 07.1-18 — 폰 표 행 실측 도우미(mobile-table-two-line · design-capture-07.1-18이 함께 쓴다). 스펙 파일끼리 import하지 않는다.

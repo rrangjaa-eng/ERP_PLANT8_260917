@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { and, eq, gte, inArray, isNull, lte } from "drizzle-orm";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { createFixtureUser } from "./fixtures";
 import { isStrict } from "./design-principles";
 import { checkPrinciples } from "./principles-check";

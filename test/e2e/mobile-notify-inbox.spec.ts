@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "@/test/e2e/helpers/test";
 import { measureAll, measureLocator, measurePage, visibleBox } from "./helpers/measure";
 import { createAccount } from "@/domain/auth/accounts";
 import { DEFAULT_ROLE_ID } from "@/domain/permissions/roles";
@@ -113,7 +113,7 @@ test.describe("알림함 목록 완성 — 폰 375 (Task 3 · S1-inbox-list/long
 });
 
 test.describe("알림함 링크 — 폰 375 (07-19 U10)", () => {
-  async function loginPm(page: import("@playwright/test").Page, person: { email: string; password: string }): Promise<void> {
+  async function loginPm(page: import("@/test/e2e/helpers/test").Page, person: { email: string; password: string }): Promise<void> {
     await page.goto("/login");
     await page.getByLabel("이메일").fill(person.email);
     await page.getByLabel("비밀번호").fill(person.password);
@@ -121,7 +121,7 @@ test.describe("알림함 링크 — 폰 375 (07-19 U10)", () => {
     await expect(page).toHaveURL(/\/account$/);
   }
 
-  function tokenAsColor(page: import("@playwright/test").Page, name: string): Promise<string> {
+  function tokenAsColor(page: import("@/test/e2e/helpers/test").Page, name: string): Promise<string> {
     return page.evaluate((token) => {
       const probe = document.createElement("span");
       probe.style.color = `var(${token})`;

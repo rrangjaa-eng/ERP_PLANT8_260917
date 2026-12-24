@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Page } from "@/test/e2e/helpers/test";
 import { createTeamExpenseDraft } from "@/domain/expenses";
 import { INACTIVE_EVIDENCE_TYPE } from "@/domain/expenses/gate";
 import { createCodeItem, setCodeItemActive } from "@/domain/code-tables";

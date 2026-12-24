@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test, expect, type Locator, type Page, type Request } from "@playwright/test";
+import { test, expect, type Locator, type Page, type Request } from "@/test/e2e/helpers/test";
 import { eq, like } from "drizzle-orm";
 import { db } from "@/db/client";
 import { certSignatureUploads, certSubmissions } from "@/db/schema";

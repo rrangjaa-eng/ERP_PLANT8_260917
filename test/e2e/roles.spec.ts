@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Page, type Locator } from "@playwright/test";
+import { test, expect, type Page, type Locator } from "@/test/e2e/helpers/test";
 import { createFixtureUser } from "./fixtures";
 import { SYSADMIN_ROLE_ID, createRole } from "@/domain/permissions/roles";
 import { archive } from "@/domain/archive";

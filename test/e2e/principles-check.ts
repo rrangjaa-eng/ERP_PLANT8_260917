@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { collectPrinciplesSnapshot, evaluatePrinciples, PRINCIPLE_SELECTORS, type Warning } from "./design-principles";
 
 // 화면 사용성 원칙 점검 도우미(04.6-06 · R11 · 공통 §10). 화면 플랜은 자기 스펙에서 `strict: isStrict(process.env.DESIGN_PRINCIPLES_STRICT)`로 부른다.

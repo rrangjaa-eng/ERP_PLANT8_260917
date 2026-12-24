@@ -2,7 +2,7 @@
 // Found by /qa on 2026-10-17
 // Report: /mnt/project-files/06.1-exec/pr-b/qa.md
 // 2026-10-22 e2e 연쇄 실패 — 무작위 재시도가 빈 3칸을 30초 안에 못 맞혔고, 본문 안 정리가 돌지 않아 채움 카드가 남았다(원인: /mnt/project-files/07-review/e2e-card-fixture-flake.md).
-import { test, expect } from "@playwright/test";
+import { test, expect } from "@/test/e2e/helpers/test";
 import { and, eq, isNull, like } from "drizzle-orm";
 import { db } from "@/db/client";
 import { corpCards } from "@/db/schema";

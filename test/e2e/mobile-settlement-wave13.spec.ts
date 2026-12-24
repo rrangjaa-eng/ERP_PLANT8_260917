@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Locator, type Page } from "@/test/e2e/helpers/test";
 import { loginPage, waitForHydration, type Person } from "./leave-org";
 import { moveToInProgressE2E, setupSettlementE2E, submitSettlementE2E } from "./settlement-fixture";
 import { setupExpenseE2E, submitLineExpense } from "./expense-fixture";

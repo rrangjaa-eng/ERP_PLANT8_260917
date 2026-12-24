@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Page } from "@/test/e2e/helpers/test";
 import { createAccount } from "@/domain/auth/accounts";
 import { createOrgUnit, createTeam } from "@/domain/org";
 import { INFO_ITEMS } from "@/domain/permissions/info-items";

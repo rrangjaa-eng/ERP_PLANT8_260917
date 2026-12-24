@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { actionLog, corpCardUsages, quoteLines } from "@/db/schema";
@@ -693,7 +693,7 @@ test.describe("법인카드 사용 등록 (06-05)", () => {
     await createCardUsage(holder.person.viewer, input, await precheckCardUsage(holder.person.viewer, input));
 
     // 한 줄 말줄임 + title — 넘침(scrollWidth > clientWidth)이 실제로 잘리고, 줄 높이가 한 줄이다.
-    const expectEllipsis = async (target: import("@playwright/test").Locator, label: string) => {
+    const expectEllipsis = async (target: import("@/test/e2e/helpers/test").Locator, label: string) => {
       await expect(target, `${label} title 있는 칸`).toBeVisible();
       const measured = await measureLocator(target, (element) => {
         const style = getComputedStyle(element);
@@ -789,7 +789,7 @@ test.describe("프로젝트 상세 「법인카드 사용」 (06-07 S15)", () =>
     const holder = await makeCardHolder();
     const target = await seedProjectLine(holder);
     const page = await loginPage(browser, baseURL, holder.person);
-    const failActions = (route: import("@playwright/test").Route) =>
+    const failActions = (route: import("@/test/e2e/helpers/test").Route) =>
       route.request().method() === "POST" && route.request().headers()["next-action"] ? route.abort() : route.fallback();
     await page.route("**/*", failActions);
     await page.goto(`/projects/${target.projectId}`);

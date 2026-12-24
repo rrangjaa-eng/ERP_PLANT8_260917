@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@/test/e2e/helpers/test";
 import { closeExpense, createTeamExpenseDraft, listExpenseFormOptions, saveExpenseDraft, withdrawExpense } from "@/domain/expenses";
 import { approveDocument } from "@/domain/approvals";
 import { getCurrentQuoteRevision } from "@/domain/quotes/lines";
